@@ -21,10 +21,14 @@ Without these secrets CI still builds, but with the debug key; good for testing,
 
 ## Every release
 
+Put the new version in the `VERSION` file and push to `main`:
+
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+echo 1.1.0 > VERSION
+git commit -am "Release 1.1.0" && git push
 ```
+
+When `main` holds a version that has no `v<version>` tag yet, CI creates the tag and the release. Pushing a tag `vX.Y.Z` yourself works too. A release is only published when the release key is present, so a debug-signed APK can never become a release.
 
 The workflow builds the APK, fails if `INTERNET` shows up in its permissions, verifies the signature, and publishes a GitHub Release with:
 

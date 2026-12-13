@@ -4,7 +4,7 @@ plugins {
 }
 
 // CI passes -PvName=1.2.0 -PvCode=42; local builds fall back to these.
-val vName = (project.findProperty("vName") as String?) ?: "1.0.0"
+val vName = (project.findProperty("vName") as String?) ?: rootProject.file("VERSION").readText().trim()
 val vCode = (project.findProperty("vCode") as String?)?.toIntOrNull() ?: 1
 
 android {
