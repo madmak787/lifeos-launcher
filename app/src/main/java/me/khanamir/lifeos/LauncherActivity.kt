@@ -70,6 +70,7 @@ class LauncherActivity : Activity(), Host, CellGrid.Callbacks, DrawerView.Callba
     private lateinit var awm: AppWidgetManager
 
     private lateinit var root: HomeRoot
+    private lateinit var bg: me.khanamir.lifeos.home.HoloBackground
     private lateinit var content: LinearLayout
     private lateinit var header: HudHeader
     private lateinit var pager: PagedView
@@ -94,6 +95,7 @@ class LauncherActivity : Activity(), Host, CellGrid.Callbacks, DrawerView.Callba
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Ui.init(this)
+        me.khanamir.lifeos.ui.Fx.refresh(this)
         prefs = Prefs.get(this)
         repo = AppRepository.get(this)
         awm = AppWidgetManager.getInstance(this)
@@ -102,15 +104,18 @@ class LauncherActivity : Activity(), Host, CellGrid.Callbacks, DrawerView.Callba
         setupWindow()
 
         root = HomeRoot(this)
+        bg = me.khanamir.lifeos.home.HoloBackground(this)
+        if (prefs.bgMode == 1) bg.wallpaperDim = prefs.dim
+        root.addView(bg, FrameLayout.LayoutParams(-1, -1))
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         header = HudHeader(this)
         pager = PagedView(this)
         indicator = PageIndicator(this)
         dock = DockView(this)
-        content.addView(header, LinearLayout.LayoutParams(-1, Ui.dpi(56)))
+        content.addView(header, LinearLayout.LayoutParams(-1, Ui.dpi(68)))
         content.addView(pager, LinearLayout.LayoutParams(-1, 0, 1f))
         content.addView(indicator, LinearLayout.LayoutParams(-1, Ui.dpi(24)))
-        content.addView(dock, LinearLayout.LayoutParams(-1, Ui.dpi(88)))
+        content.addView(dock, LinearLayout.LayoutParams(-1, Ui.dpi(100)))
         root.addView(content, FrameLayout.LayoutParams(-1, -1))
 
         editBar = TextView(this).apply {
@@ -130,7 +135,9 @@ class LauncherActivity : Activity(), Host, CellGrid.Callbacks, DrawerView.Callba
         setContentView(root)
 
         pager.onPageChanged = { p -> indicator.page = p; updateHeader() }
-        layout = LayoutStore.load(this) ?: defaultLayout().also { LayoutStore.save(this, it) }
+        pager.onScroll = { x -> bg.parallax = x.toFloat() }
+        layout = LayoutStore.load(this)?.takeIf { prefs.layoutVersion >= LAYOUT_VERSION }
+            ?: defaultLayout(LayoutStore.load(this)?.dock).also { LayoutStore.save(this, it); prefs.layoutVersion = LAYOUT_VERSION }
         buildHome()
 
         repo.addListener(appsChanged)
@@ -142,7 +149,15 @@ class LauncherActivity : Activity(), Host, CellGrid.Callbacks, DrawerView.Callba
         }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(tick, f, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(tick, f)
 
-        if (!prefs.onboarded) root.post { onboarding() }
+        if (savedInstanceState == null && prefs.boot && me.khanamir.lifeos.ui.Fx.animate) {
+            val apps = repo.apps.size
+            val boot = me.khanamir.lifeos.home.BootView(this, listOf(
+                "INITIALIZING CORE", "LOADING $apps APPLICATIONS", "SYNCING TIME STREAM",
+                "CALIBRATING HUD", "NETWORK ACCESS: NONE", "STATUS: ACTIVE"))
+            root.addView(boot, FrameLayout.LayoutParams(-1, -1))
+            me.khanamir.lifeos.ui.Fx.entranceDelay = 1500
+            boot.run { me.khanamir.lifeos.ui.Fx.entranceDelay = 0; if (!prefs.onboarded) onboarding() }
+        } else if (!prefs.onboarded) root.post { onboarding() }
     }
 
     override fun onStart() { super.onStart(); try { widgetHost.startListening() } catch (_: Exception) {} }
@@ -151,6 +166,8 @@ class LauncherActivity : Activity(), Host, CellGrid.Callbacks, DrawerView.Callba
     override fun onResume() {
         super.onResume()
         resumed = true
+        me.khanamir.lifeos.ui.Fx.refresh(this)
+        me.khanamir.lifeos.ui.Fx.visible = true
         if (prefs.sp.getInt("rev", 0) != rev) { recreate(); return }
         applyStatusBar()
         refreshWidgets()
@@ -158,7 +175,7 @@ class LauncherActivity : Activity(), Host, CellGrid.Callbacks, DrawerView.Callba
         drawer.refresh()
     }
 
-    override fun onPause() { super.onPause(); resumed = false }
+    override fun onPause() { super.onPause(); resumed = false; me.khanamir.lifeos.ui.Fx.visible = false }
 
     override fun onDestroy() {
         repo.removeListener(appsChanged)
@@ -202,10 +219,10 @@ class LauncherActivity : Activity(), Host, CellGrid.Callbacks, DrawerView.Callba
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         if (prefs.bgMode == 1) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
-            window.setBackgroundDrawable(ColorDrawable(Ui.withAlpha(Ui.BG, prefs.dim / 100f)))
+            window.setBackgroundDrawable(ColorDrawable(0))
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
-            window.setBackgroundDrawable(ColorDrawable(Ui.BG))
+            window.setBackgroundDrawable(ColorDrawable(me.khanamir.lifeos.ui.Fx.DEEP))
         }
     }
 
@@ -246,11 +263,17 @@ class LauncherActivity : Activity(), Host, CellGrid.Callbacks, DrawerView.Callba
 
     // Building the home screen -------------------------------------------------
 
-    private fun defaultLayout(): Layout {
+    private fun defaultLayout(keepDock: List<String>? = null): Layout {
         fun w(kind: String, x: Int, y: Int, ww: Int, hh: Int) = Item(LayoutStore.newId(), Item.TYPE_WIDGET, x, y, ww, hh, kind = kind)
-        val p0 = mutableListOf(w("clock", 0, 0, 4, 2), w("lifespan", 0, 2, 4, 2), w("directives", 0, 4, 4, 2), w("principles", 0, 6, 4, 1))
-        val p1 = mutableListOf(w("focus", 0, 0, 4, 2), w("cycles", 0, 2, 4, 2), w("streak", 0, 4, 4, 2), w("scroll", 0, 6, 4, 1))
-        val p2 = mutableListOf(w("telemetry", 0, 0, 4, 2), w("month", 0, 2, 4, 3))
+        val rows = prefs.rows
+        val p0 = mutableListOf(w("core", 0, 0, 4, 3), w("lifespan", 0, 3, 4, 2))
+        if (rows >= 7) p0.add(w("terminal", 0, 5, 4, 2))
+        val p1 = mutableListOf(w("clock", 0, 0, 4, 2), w("status", 0, 2, 4, 2), w("directives", 0, 4, 4, 2))
+        if (rows >= 7) p1.add(w("principles", 0, 6, 4, 1))
+        val p2 = mutableListOf(w("focus", 0, 0, 4, 2), w("cycles", 0, 2, 4, 2), w("streak", 0, 4, 4, 2))
+        if (rows >= 7) p2.add(w("scroll", 0, 6, 4, 1))
+        val p3 = mutableListOf(w("telemetry", 0, 0, 4, 2), w("month", 0, 2, 4, 3))
+        if (!keepDock.isNullOrEmpty()) return Layout(mutableListOf(p0, p1, p2, p3), keepDock.toMutableList())
         val dockKeys = mutableListOf<String>()
         val intents = listOf(
             Intent(Intent.ACTION_DIAL),
@@ -259,7 +282,7 @@ class LauncherActivity : Activity(), Host, CellGrid.Callbacks, DrawerView.Callba
             Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
         )
         for (i in intents) repo.defaultPackageFor(i)?.let { pkg -> repo.findByPackage(pkg)?.let { if (it.key !in dockKeys) dockKeys.add(it.key) } }
-        return Layout(mutableListOf(p0, p1, p2), dockKeys)
+        return Layout(mutableListOf(p0, p1, p2, p3), dockKeys)
     }
 
     private fun buildHome() {
@@ -734,6 +757,8 @@ class LauncherActivity : Activity(), Host, CellGrid.Callbacks, DrawerView.Callba
 
     companion object {
         const val HOST_ID = 0x4C49
+        /** Bump to replace older default layouts with the current one on update. */
+        const val LAYOUT_VERSION = 2
         const val REQ_BIND = 11; const val REQ_CONFIG = 12; const val REQ_ROLE = 13
     }
 }

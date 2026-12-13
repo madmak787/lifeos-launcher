@@ -22,7 +22,7 @@ class Prefs private constructor(ctx: Context) {
     var bgMode: Int get() = int("bgMode", 0); set(v) = put { putInt("bgMode", v) }          // 0 graphite, 1 wallpaper
     var dim: Int get() = int("dim", 55); set(v) = put { putInt("dim", v) }                  // 0..90 %
     var fontChoice: Int get() = int("font", 0); set(v) = put { putInt("font", v) }
-    var iconStyle: Int get() = int("iconStyle", 2); set(v) = put { putInt("iconStyle", v) } // 0 original 1 mono 2 framed 3 glyph
+    var iconStyle: Int get() = int("iconStyle", 4); set(v) = put { putInt("iconStyle", v) } // 0 original 1 mono 2 framed 3 glyph 4 holo
     var iconPack: String get() = str("iconPack", ""); set(v) = put { putString("iconPack", v) }
     var iconSize: Int get() = int("iconSize", 48); set(v) = put { putInt("iconSize", v) }
     var showLabels: Boolean get() = bool("labels", true); set(v) = put { putBoolean("labels", v) }
@@ -67,6 +67,11 @@ class Prefs private constructor(ctx: Context) {
         catch (e: Exception) { DEFAULT_PRINCIPLES }
     }
     fun setPrinciples(list: List<String>) = put { putString("principles", JSONArray(list).toString()) }
+
+    var motion: Int get() = int("motion", 0); set(v) = put { putInt("motion", v) }        // 0 full, 1 reduced, 2 off
+    var boot: Boolean get() = bool("boot", true); set(v) = put { putBoolean("boot", v) }
+    var background: Int get() = int("holoBg", 0); set(v) = put { putInt("holoBg", v) }  // 0 holo grid, 1 starfield, 2 plain
+    var layoutVersion: Int get() = int("layoutV", 1); set(v) = put { putInt("layoutV", v) }
 
     var onboarded: Boolean get() = bool("onboarded", false); set(v) = put { putBoolean("onboarded", v) }
 

@@ -18,6 +18,7 @@ import me.khanamir.lifeos.data.AppRepository
 import me.khanamir.lifeos.data.Item
 import me.khanamir.lifeos.data.Prefs
 import me.khanamir.lifeos.ui.Fonts
+import me.khanamir.lifeos.ui.Fx
 import me.khanamir.lifeos.ui.Ui
 import kotlin.math.abs
 
@@ -27,7 +28,7 @@ class AppIconView(ctx: Context, var entry: AppEntry, private val showLabel: Bool
         set(v) { if (field != v) { field = v; invalidate() } }
     var marked = false
         set(v) { field = v; invalidate() }
-    private val labelP = Ui.text(Ui.T1, 12f).apply { textAlign = Paint.Align.CENTER }
+    private val labelP = Fx.label(Ui.T1, 10f).apply { textAlign = Paint.Align.CENTER; letterSpacing = 0.06f }
     private val badgeP = Ui.text(Ui.T1, 10f, Fonts.mono, tabular = true).apply { textAlign = Paint.Align.CENTER }
 
     init {
@@ -43,9 +44,9 @@ class AppIconView(ctx: Context, var entry: AppEntry, private val showLabel: Bool
         val left = (width - size) / 2f
         val bmp = AppRepository.get(context).icon(entry, size)
         c.drawBitmap(bmp, left, top, null)
-        if (marked) Ui.brackets(c, RectF(left - Ui.dp(4), top - Ui.dp(4), left + size + Ui.dp(4), top + size + Ui.dp(4)), Ui.accent, 6f)
+        if (marked || isPressed) Ui.brackets(c, RectF(left - Ui.dp(4), top - Ui.dp(4), left + size + Ui.dp(4), top + size + Ui.dp(4)), Ui.accent, 6f, 2f)
         if (showLabel) {
-            var t = entry.label
+            var t = entry.label.uppercase()
             val max = width - Ui.dp(4)
             if (labelP.measureText(t) > max) {
                 val n = labelP.breakText(t, true, max - labelP.measureText("…"), null)
@@ -66,6 +67,7 @@ class AppIconView(ctx: Context, var entry: AppEntry, private val showLabel: Bool
 
     override fun setPressed(pressed: Boolean) {
         super.setPressed(pressed)
+        invalidate()
         animate().scaleX(if (pressed) 0.95f else 1f).scaleY(if (pressed) 0.95f else 1f)
             .setDuration(Ui.FAST).setInterpolator(Ui.EASE).start()
     }
@@ -149,6 +151,8 @@ class PagedView(ctx: Context) : ViewGroup(ctx) {
     var current = 0
         private set
     var onPageChanged: ((Int) -> Unit)? = null
+    var onScroll: ((Int) -> Unit)? = null
+    override fun onScrollChanged(l: Int, t: Int, ol: Int, ot: Int) { super.onScrollChanged(l, t, ol, ot); onScroll?.invoke(l) }
     private val scroller = OverScroller(ctx, Ui.EASE)
     private val slop = ViewConfiguration.get(ctx).scaledTouchSlop
     private val minFling = ViewConfiguration.get(ctx).scaledMinimumFlingVelocity * 4
@@ -262,62 +266,124 @@ class HostedFrame(ctx: Context, val hostView: AppWidgetHostView, private val onL
     }
 }
 
-/** Header band: wordmark in brackets, page position, battery. */
+/** Header: glowing [ LIFE.OS ] wordmark, tagline, live readout and a day-progress line. */
 class HudHeader(ctx: Context) : View(ctx) {
     var right: String = ""
         set(v) { if (v != field) { field = v; invalidate() } }
-    private val mark = Ui.text(Ui.T1, 15f, Fonts.monoMedium)
-    private val meta = Ui.text(Ui.T2, 12f, Fonts.mono, tabular = true).apply { textAlign = Paint.Align.RIGHT }
+    private val mark = Fx.glowText(Ui.T1, 17f, Fonts.displayBold, 10f, 0.06f)
+    private val tagP = Fx.label(Ui.T3, 8f).apply { letterSpacing = 0.3f }
+    private val meta = Fx.glowText(Ui.T2, 12f, Fonts.mono, 0f).apply { textAlign = Paint.Align.RIGHT; fontFeatureSettings = "'tnum' 1" }
+    private val clock = Fx.glowText(Ui.accent, 14f, Fonts.display, 8f).apply { textAlign = Paint.Align.RIGHT; fontFeatureSettings = "'tnum' 1" }
+    private val frame: (Long) -> Unit = { invalidate() }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); Fx.subscribe(frame) }
+    override fun onDetachedFromWindow() { Fx.unsubscribe(frame); super.onDetachedFromWindow() }
 
     override fun onDraw(c: Canvas) {
-        val cy = height / 2f
+        val cy = height / 2f - Ui.dp(4)
         val word = "LIFE.OS"
         val f = mark.fontMetrics
-        val x = paddingLeft + Ui.dp(10)
+        val x = paddingLeft + Ui.dp(12)
         c.drawText(word, x, cy - (f.ascent + f.descent) / 2f, mark)
         val w = mark.measureText(word)
-        Ui.brackets(c, RectF(paddingLeft.toFloat(), cy - Ui.dp(14), x + w + Ui.dp(10), cy + Ui.dp(14)), Ui.withAlpha(Ui.T1, 0.5f), 5f, 1.25f)
-        val mf = meta.fontMetrics
-        c.drawText(right, (width - paddingRight).toFloat(), cy - (mf.ascent + mf.descent) / 2f, meta)
+        Ui.brackets(c, RectF(paddingLeft.toFloat(), cy - Ui.dp(15), x + w + Ui.dp(12), cy + Ui.dp(15)), Ui.accent, 6f, 1.5f)
+        c.drawText("THE ARCHITECTURE OF SUCCESS", paddingLeft.toFloat(), cy + Ui.dp(28), tagP)
+        val now = java.time.LocalTime.now()
+        val hhmmss = String.format(java.util.Locale.US, "%02d:%02d:%02d", now.hour, now.minute, now.second)
+        val rx = (width - paddingRight).toFloat()
+        c.drawText(hhmmss, rx, cy + Ui.dp(2), clock)
+        c.drawText(right, rx, cy + Ui.dp(20), meta)
+        // day progress line under the header
+        val dayP = now.toSecondOfDay() / 86400f
+        val ly = height - Ui.dp(2)
+        c.drawLine(paddingLeft.toFloat(), ly, rx, ly, Ui.stroke(Ui.withAlpha(Ui.accent, 0.15f), 1f))
+        c.drawLine(paddingLeft.toFloat(), ly, paddingLeft + (rx - paddingLeft) * dayP, ly, Fx.glowStroke(Ui.accent, 1.5f, 5f))
     }
 }
 
-/** "02 / 03" page position instead of dots. */
+/** Page position as glowing segments plus 01 / 03. */
 class PageIndicator(ctx: Context) : View(ctx) {
     var page = 0; set(v) { field = v; invalidate() }
     var count = 1; set(v) { field = v; invalidate() }
-    private val cur = Ui.text(Ui.T1, 12f, Fonts.mono, tabular = true)
-    private val rest = Ui.text(Ui.T3, 12f, Fonts.mono, tabular = true)
+    private val cur = Fx.glowText(Ui.accent, 11f, Fonts.monoMedium, 6f).apply { fontFeatureSettings = "'tnum' 1" }
+    private val rest = Ui.text(Ui.T3, 11f, Fonts.mono, tabular = true)
 
     override fun onDraw(c: Canvas) {
         if (count <= 1) return
+        val segW = Ui.dp(18); val gap = Ui.dp(6)
+        val total = count * segW + (count - 1) * gap
+        var x = (width - total) / 2f
+        val y = height / 2f
+        for (i in 0 until count) {
+            val p = if (i == page) Fx.glowStroke(Ui.accent, 2.5f, 6f) else Ui.stroke(Ui.withAlpha(Ui.accent, 0.25f), 2f)
+            c.drawLine(x, y, x + segW, y, p); x += segW + gap
+        }
         val a = String.format("%02d", page + 1); val b = " / " + String.format("%02d", count)
-        val w = cur.measureText(a) + rest.measureText(b)
-        val x = (width - w) / 2f
         val f = cur.fontMetrics
-        val y = height / 2f - (f.ascent + f.descent) / 2f
-        c.drawText(a, x, y, cur)
-        c.drawText(b, x + cur.measureText(a), y, rest)
+        val tx = (width + total) / 2f + Ui.dp(12)
+        c.drawText(a, tx, y - (f.ascent + f.descent) / 2f, cur)
+        c.drawText(b, tx + cur.measureText(a), y - (f.ascent + f.descent) / 2f, rest)
     }
 }
 
-/** Dock: a hairline above a single row of icons. */
+/** Dock: glowing rail with a holographic pad under each icon. */
 class DockView(ctx: Context) : ViewGroup(ctx) {
-    private val line = Ui.stroke(Ui.HAIR, 1f)
+    private val rail = Fx.glowStroke(Ui.withAlpha(Ui.accent, 0.5f), 1f, 5f)
+    private val frame: (Long) -> Unit = { invalidate() }
     init { setWillNotDraw(false) }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); Fx.subscribe(frame) }
+    override fun onDetachedFromWindow() { Fx.unsubscribe(frame); super.onDetachedFromWindow() }
     override fun onMeasure(w: Int, h: Int) {
         val W = MeasureSpec.getSize(w); val H = MeasureSpec.getSize(h)
         setMeasuredDimension(W, H)
         val n = childCount.coerceAtLeast(1)
         val cw = (W - paddingLeft - paddingRight) / n
-        for (i in 0 until childCount) getChildAt(i).measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(H - Ui.dpi(8), MeasureSpec.EXACTLY))
+        for (i in 0 until childCount) getChildAt(i).measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(H - Ui.dpi(16), MeasureSpec.EXACTLY))
     }
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         val n = childCount.coerceAtLeast(1)
         val cw = (width - paddingLeft - paddingRight) / n
-        for (i in 0 until childCount) { val x = paddingLeft + i * cw; getChildAt(i).layout(x, Ui.dpi(8), x + cw, height) }
+        for (i in 0 until childCount) { val x = paddingLeft + i * cw; getChildAt(i).layout(x, Ui.dpi(6), x + cw, height - Ui.dpi(10)) }
     }
     override fun onDraw(c: Canvas) {
-        c.drawLine(paddingLeft.toFloat(), 0.5f, (width - paddingRight).toFloat(), 0.5f, line)
+        val l = paddingLeft.toFloat(); val r = (width - paddingRight).toFloat()
+        c.drawLine(l + Ui.dp(24), 0.5f, r - Ui.dp(24), 0.5f, rail)
+        c.drawLine(l, 0.5f, l + Ui.dp(12), 0.5f, rail); c.drawLine(r - Ui.dp(12), 0.5f, r, 0.5f, rail)
+        val n = childCount.coerceAtLeast(1)
+        val cw = (r - l) / n
+        val t = if (Fx.animate) Fx.t else 0f
+        for (i in 0 until childCount) {
+            val cx = l + cw * i + cw / 2f
+            val py = height - Ui.dp(12)
+            val pulse = 0.55f + 0.25f * kotlin.math.sin(t * 2f + i)
+            val pad = RectF(cx - Ui.dp(30), py - Ui.dp(5), cx + Ui.dp(30), py + Ui.dp(5))
+            c.drawOval(pad, Fx.glowStroke(Ui.withAlpha(Ui.accent, pulse), 1.2f, 8f))
+            c.drawOval(RectF(cx - Ui.dp(18), py - Ui.dp(2.5f), cx + Ui.dp(18), py + Ui.dp(2.5f)), Fx.glowFill(Ui.withAlpha(Ui.accent, pulse * 0.5f), 6f))
+        }
+    }
+}
+
+/** Holographic reveal: content is uncovered top-down behind a bright scan line. */
+class ScanReveal(private val v: View) {
+    var progress = 1f
+        private set
+    fun start() {
+        progress = 0f
+        android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = if (Fx.animate) 420 else 0
+            interpolator = Ui.EASE
+            addUpdateListener { progress = it.animatedValue as Float; v.invalidate() }
+            start()
+        }
+    }
+    /** Call around super.dispatchDraw. Returns the save count to restore, or -1. */
+    fun before(c: Canvas): Int {
+        if (progress >= 1f) return -1
+        val sc = c.save(); c.clipRect(0f, 0f, v.width.toFloat(), v.height * progress + Ui.dp(2)); return sc
+    }
+    fun after(c: Canvas, sc: Int) {
+        if (sc < 0) return
+        c.restoreToCount(sc)
+        val y = v.height * progress
+        c.drawLine(0f, y, v.width.toFloat(), y, Fx.glowStroke(Ui.accent, 2f, 12f))
     }
 }

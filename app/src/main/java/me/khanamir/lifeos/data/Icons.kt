@@ -95,8 +95,8 @@ class IconPackManager private constructor(private val ctx: Context) {
  * Styles: 0 original (re-masked to a soft square), 1 mono, 2 framed, 3 glyph.
  */
 object IconRenderer {
-    const val ORIGINAL = 0; const val MONO = 1; const val FRAMED = 2; const val GLYPH = 3
-    val NAMES = arrayOf("Original", "Mono", "Framed", "Glyph")
+    const val ORIGINAL = 0; const val MONO = 1; const val FRAMED = 2; const val GLYPH = 3; const val HOLO = 4
+    val NAMES = arrayOf("Original", "Mono", "Framed", "Glyph", "Hologram")
 
     fun render(ctx: Context, d: Drawable, style: Int, size: Int, label: String): Bitmap {
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -105,6 +105,56 @@ object IconRenderer {
         val radius = s * 0.2f
         val box = RectF(0f, 0f, s, s)
         when (style) {
+            HOLO -> {
+                val a = Ui.accent
+                val inset = s * 0.09f
+                val tile = RectF(inset, inset, s - inset, s - inset)
+                val cut = s * 0.16f
+                val path = Path().apply {
+                    moveTo(tile.left + cut, tile.top); lineTo(tile.right, tile.top); lineTo(tile.right, tile.bottom - cut)
+                    lineTo(tile.right - cut, tile.bottom); lineTo(tile.left, tile.bottom); lineTo(tile.left, tile.top + cut); close()
+                }
+                c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = android.graphics.LinearGradient(0f, tile.top, 0f, tile.bottom, 0xE6102226.toInt(), 0xE6060C0E.toInt(), android.graphics.Shader.TileMode.CLAMP)
+                })
+                val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    this.style = Paint.Style.STROKE; strokeWidth = s * 0.025f; color = Ui.withAlpha(a, 0.85f)
+                    maskFilter = null; setShadowLayer(s * 0.07f, 0f, 0f, a)
+                }
+                c.drawPath(path, edge)
+                // scan lines inside the tile
+                val scan = Paint().apply { color = Ui.withAlpha(a, 0.07f) }
+                c.save(); c.clipPath(path)
+                var y = tile.top; while (y < tile.bottom) { c.drawRect(tile.left, y, tile.right, y + s * 0.012f, scan); y += s * 0.05f }
+                c.restore()
+                val mono = if (Build.VERSION.SDK_INT >= 33 && d is AdaptiveIconDrawable) d.monochrome else null
+                val glowLayer = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+                val gc = Canvas(glowLayer)
+                if (mono != null) {
+                    gc.save(); gc.translate(s * 0.19f, s * 0.19f)
+                    drawLayer(gc, mono, s * 0.62f, 0f, PorterDuffColorFilter(a, PorterDuff.Mode.SRC_IN)); gc.restore()
+                } else {
+                    val k = 1.35f / 255f
+                    val ar = ((a shr 16) and 255) * k; val ag = ((a shr 8) and 255) * k; val ab = (a and 255) * k
+                    val m = ColorMatrix(floatArrayOf(
+                        0.30f * ar * 255 / 255, 0.59f * ar, 0.11f * ar, 0f, 0f,
+                        0.30f * ag, 0.59f * ag, 0.11f * ag, 0f, 0f,
+                        0.30f * ab, 0.59f * ab, 0.11f * ab, 0f, 0f,
+                        0f, 0f, 0f, 1f, 0f))
+                    drawInner(gc, d, s, 0.56f, ColorMatrixColorFilter(m), roundness = 0.22f)
+                }
+                // glow = blurred copy under the crisp icon
+                val blur = Paint().apply { maskFilter = android.graphics.BlurMaskFilter(s * 0.06f, android.graphics.BlurMaskFilter.Blur.NORMAL) }
+                val alphaMap = glowLayer.extractAlpha(blur, null)
+                c.drawBitmap(alphaMap, (s - alphaMap.width) / 2f, (s - alphaMap.height) / 2f, Paint().apply { color = Ui.withAlpha(a, 0.7f) })
+                c.drawBitmap(glowLayer, 0f, 0f, null)
+                glowLayer.recycle(); alphaMap.recycle()
+                // corner ticks
+                val tk = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.style = Paint.Style.STROKE; strokeWidth = s * 0.035f; color = a }
+                val t = s * 0.14f
+                c.drawLine(tile.right - t, tile.top, tile.right, tile.top, tk); c.drawLine(tile.right, tile.top, tile.right, tile.top + t, tk)
+                c.drawLine(tile.left, tile.bottom - t, tile.left, tile.bottom, tk); c.drawLine(tile.left, tile.bottom, tile.left + t, tile.bottom, tk)
+            }
             MONO -> {
                 Ui.panel(c, inset(box, 0.5f), radius, Ui.S2, Ui.HAIR_STRONG)
                 val mono = if (Build.VERSION.SDK_INT >= 33 && d is AdaptiveIconDrawable) d.monochrome else null

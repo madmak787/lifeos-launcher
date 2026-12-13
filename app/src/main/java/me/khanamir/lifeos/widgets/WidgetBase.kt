@@ -12,6 +12,7 @@ import android.view.ViewGroup
 import me.khanamir.lifeos.data.Item
 import me.khanamir.lifeos.data.Prefs
 import me.khanamir.lifeos.ui.Fonts
+import me.khanamir.lifeos.ui.Fx
 import me.khanamir.lifeos.ui.Ui
 
 /** What widgets and home views may ask of the launcher. */
@@ -23,24 +24,54 @@ interface Host {
     fun vibrateTick()
 }
 
-/** Base for built-in instrument widgets: one panel, hairline, quiet corner brackets. */
+/** Base for built-in widgets: a glass HUD panel with chamfered corners, glowing edge and a light sweep. */
 abstract class WidgetView(ctx: Context, val host: Host, val item: Item) : View(ctx) {
     protected val prefs: Prefs = Prefs.get(ctx)
     protected val pad = Ui.dp(16)
     protected val content = RectF()
     private val frame = RectF()
 
-    protected val titleP = Ui.text(Ui.T2, 13f)
+    /** false: widget draws its own scene with no panel (e.g. the core). */
+    open val framed = true
+    /** true: redraw every animation frame. Others redraw on ticks and get only the panel sweep. */
+    open val animated = false
+
+    protected val titleP = Fx.label(Ui.T2, 11f)
     protected val metaP = Ui.text(Ui.T3, 12f, Fonts.mono, tabular = true)
     protected val metaRight = Ui.text(Ui.T3, 12f, Fonts.mono, tabular = true).apply { textAlign = Paint.Align.RIGHT }
+    private val sweepOffset = ((item.id % 997) / 997f)
+    private var lastSweepFrame = -1L
 
     private val gd = GestureDetector(ctx, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent) = true
-        override fun onSingleTapUp(e: MotionEvent): Boolean { onTap(e.x, e.y); return true }
+        override fun onSingleTapUp(e: MotionEvent): Boolean { flash = 1f; onTap(e.x, e.y); invalidate(); return true }
         override fun onLongPress(e: MotionEvent) { performHapticFeedback(HAPTIC_LONG); host.onItemLongPress(item, this@WidgetView) }
     })
+    private var flash = 0f
+
+    private val tick: (Long) -> Unit = {
+        // Non-animated widgets only redraw while their sweep is passing or a tap flash fades.
+        val ph = sweepPhase()
+        if (animated || (ph in -0.05f..1.05f) || flash > 0f) invalidate()
+    }
 
     init { isClickable = true }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow(); Fx.subscribe(tick)
+        if (Fx.animate) {
+            alpha = 0f; translationY = Ui.dp(18)
+            animate().alpha(1f).translationY(0f).setStartDelay(Fx.entranceDelay + (item.y * 70L).coerceAtMost(420L))
+                .setDuration(420).setInterpolator(Ui.EASE).start()
+        }
+    }
+    override fun onDetachedFromWindow() { Fx.unsubscribe(tick); super.onDetachedFromWindow() }
+
+    private fun sweepPhase(): Float {
+        if (!Fx.animate) return -1f
+        val cycle = 9f
+        return Fx.fract(Fx.t / cycle + sweepOffset) * cycle / 1.6f - 0.1f   // passes in ~1.6 s, then rests
+    }
 
     /** Extra rows shown in this widget's long-press sheet. */
     open fun configActions(): List<Pair<String, () -> Unit>> = emptyList()
@@ -55,10 +86,13 @@ abstract class WidgetView(ctx: Context, val host: Host, val item: Item) : View(c
     }
 
     override fun onDraw(c: Canvas) {
-        val m = Ui.dp(4)
+        val m = Ui.dp(5)
         frame.set(m, m, width - m, height - m)
-        Ui.panel(c, frame, Ui.dp(14), Ui.S1, Ui.HAIR)
-        Ui.brackets(c, frame, Ui.withAlpha(Ui.T3, 0.6f), armDp = 6f, widthDp = 1f)
+        if (framed) {
+            Fx.hudPanel(c, frame, Ui.accent, 0.38f + flash * 0.5f)
+            if (Fx.rich) Fx.sweep(c, frame, sweepPhase(), Ui.accent)
+            if (flash > 0f) flash = (flash - 0.12f).coerceAtLeast(0f)
+        }
         content.set(frame.left + pad, frame.top + pad - Ui.dp(2), frame.right - pad, frame.bottom - pad + Ui.dp(2))
         drawContent(c, content)
     }
@@ -66,12 +100,14 @@ abstract class WidgetView(ctx: Context, val host: Host, val item: Item) : View(c
     protected fun baseline(p: Paint, centerY: Float): Float { val f = p.fontMetrics; return centerY - (f.ascent + f.descent) / 2f }
     protected fun capTop(p: Paint, top: Float): Float = top - p.fontMetrics.ascent * 0.78f
 
-    /** Draws "label" at left and "meta" at right on one line; returns the line bottom. */
+    /** Poster-style header: small glowing marker, UPPERCASE tracked label, meta at right. */
     protected fun header(c: Canvas, r: RectF, label: String, meta: String?): Float {
         val y = capTop(titleP, r.top)
-        c.drawText(label, r.left, y, titleP)
+        val mk = Fx.glowFill(Ui.accent, 4f)
+        c.drawRect(r.left, y - Ui.dp(8), r.left + Ui.dp(3), y + Ui.dp(1), mk)
+        c.drawText(label.uppercase(), r.left + Ui.dp(10), y, titleP)
         if (meta != null) c.drawText(meta, r.right, y, metaRight)
-        return y + Ui.dp(6)
+        return y + Ui.dp(8)
     }
 
     companion object {
@@ -85,6 +121,9 @@ object WidgetCatalog {
                val make: (Context, Host, Item) -> WidgetView)
 
     val kinds = listOf(
+        Kind("core", "LIFE.OS core", "Rotating 3D core with live readouts", listOf(4 to 3, 4 to 4, 3 to 3)) { c, h, i -> CoreWidget(c, h, i) },
+        Kind("terminal", "Terminal", "while (alive) { learn(); build(); improve(); } with your real numbers", listOf(4 to 2, 4 to 3, 3 to 2)) { c, h, i -> TerminalWidget(c, h, i) },
+        Kind("status", "Status", "Status, mission, mode and time, like the poster", listOf(4 to 2, 2 to 2, 3 to 2)) { c, h, i -> StatusWidget(c, h, i) },
         Kind("lifespan", "Lifespan", "Share of your life elapsed, weeks lived and left", listOf(4 to 2, 4 to 1, 3 to 2)) { c, h, i -> LifespanWidget(c, h, i) },
         Kind("clock", "Clock", "Time, date, week and day of year", listOf(4 to 2, 4 to 1, 3 to 2, 2 to 2)) { c, h, i -> ClockWidget(c, h, i) },
         Kind("cycles", "Cycles", "Day, week, month and year progress", listOf(4 to 2, 2 to 2, 3 to 2)) { c, h, i -> CyclesWidget(c, h, i) },

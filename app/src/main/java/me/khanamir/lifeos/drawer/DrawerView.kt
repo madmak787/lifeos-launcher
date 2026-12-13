@@ -33,6 +33,13 @@ import java.util.Locale
 
 /** The index: every app, plus a command line. */
 class DrawerView(ctx: Context, private val cb: Callbacks) : FrameLayout(ctx) {
+    private val reveal = me.khanamir.lifeos.home.ScanReveal(this)
+    override fun dispatchDraw(c: android.graphics.Canvas) {
+        val sc = reveal.before(c)
+        super.dispatchDraw(c)
+        reveal.after(c, sc)
+    }
+
     interface Callbacks {
         fun launch(e: AppEntry, v: View)
         fun appMenu(e: AppEntry, v: View)
@@ -82,20 +89,20 @@ class DrawerView(ctx: Context, private val cb: Callbacks) : FrameLayout(ctx) {
     )
 
     init {
-        setBackgroundColor(Ui.BG)
+        setBackgroundColor(0xF2030709.toInt())
         isClickable = true
         visibility = GONE
         val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
 
         val bar = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = me.khanamir.lifeos.ui.panelBackground(Ui.S1, 12f, Ui.HAIR_STRONG)
+            background = me.khanamir.lifeos.ui.panelBackground(0xFF07110F.toInt(), 4f, Ui.withAlpha(Ui.accent, 0.6f))
             setPadding(Ui.dpi(4), 0, Ui.dpi(4), 0)
         }
         val prompt = GlyphButton(ctx, Glyphs.PROMPT, Ui.accent).apply { isClickable = false }
         Ui.style(field, Ui.T1, 16f, Fonts.mono)
         field.setHintTextColor(Ui.T3)
-        field.hint = "Search apps or type :"
+        field.hint = "SEARCH OR TYPE :COMMAND"
         field.background = null
         field.isSingleLine = true
         field.imeOptions = EditorInfo.IME_ACTION_GO
@@ -141,8 +148,8 @@ class DrawerView(ctx: Context, private val cb: Callbacks) : FrameLayout(ctx) {
         field.setText("")
         rebuild()
         visibility = VISIBLE
-        alpha = 0f; translationY = Ui.dp(24)
-        animate().alpha(1f).translationY(0f).setDuration(Ui.ENTER).setInterpolator(Ui.EASE).start()
+        alpha = 1f; translationY = 0f
+        reveal.start()
         list.setSelection(0)
         if (prefs.drawerKeyboard && !vaultMode) {
             field.requestFocus()

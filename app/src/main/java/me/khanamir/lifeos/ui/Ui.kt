@@ -134,6 +134,9 @@ object Fonts {
     lateinit var uiMedium: Typeface
     lateinit var mono: Typeface
     lateinit var monoMedium: Typeface
+    /** Orbitron: display face for the wordmark, clock and big figures. */
+    lateinit var display: Typeface
+    lateinit var displayBold: Typeface
     private var loadedChoice = -1
 
     /** choice: 0 Space Grotesk, 1 JetBrains Mono everywhere, 2 system font */
@@ -143,6 +146,11 @@ object Fonts {
         fun load(name: String, fallback: Typeface) = try {
             Typeface.createFromAsset(am, "fonts/$name")
         } catch (e: Exception) { fallback }
+        fun variable(w: Int) = try {
+            Typeface.Builder(am, "fonts/Orbitron.ttf").setFontVariationSettings("'wght' $w").build()
+        } catch (e: Exception) { Typeface.create("sans-serif-medium", Typeface.NORMAL) }
+        display = variable(500)
+        displayBold = variable(700)
         mono = load("JetBrainsMono-Regular.ttf", Typeface.MONOSPACE)
         monoMedium = load("JetBrainsMono-Medium.ttf", Typeface.create(Typeface.MONOSPACE, Typeface.BOLD))
         when (choice) {

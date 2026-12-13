@@ -1,6 +1,6 @@
 # LIFE.OS Launcher
 
-A home screen for Android that turns your phone into an instrument panel: how your time is going, what you said you'd do today, and the app you need — without browsing. It doesn't look like stock Android and it doesn't imitate an iPhone.
+A sci-fi home screen for Android, built from the LIFE.OS poster: a live holographic HUD with a rotating 3D core, glowing panels and animated widgets that show how your time is going, what you said you'd do today, and the app you need. It doesn't look like stock Android and it doesn't imitate an iPhone.
 
 **[Download the latest APK](https://github.com/madmak787/lifeos-launcher/releases/latest/download/LifeOS-Launcher.apk)** · Android 10 or newer · ~1 MB · no internet permission
 
@@ -22,6 +22,14 @@ A home screen for Android that turns your phone into an instrument panel: how yo
 - [Credits and licence](#credits-and-licence)
 
 ## What it does
+
+**Look and motion**
+- Live holographic background: perspective grid floor moving toward you, drifting particles, scanline, edge rulers, parallax between pages
+- The LIFE.OS core: two wireframe cubes turning around a neural icosahedron on a holographic platform, with data traces to live readouts
+- Glass HUD panels with chamfered corners, glowing edges and a light sweep; poster-style uppercase labels; Orbitron display type
+- Hologram app icons: every icon re-rendered as an accent-tinted hologram in a glowing tile
+- Boot sequence on cold start, holographic scan reveal for the index and signal feed, staggered widget entrance
+- Animation Full / Reduced / Off; runs only while the home screen is visible, drops to reduced in battery saver, follows Android's "remove animations"
 
 **Home screen**
 - 1–7 pages, each a grid of 3–6 columns × 4–8 rows; apps and widgets snap to cells
@@ -70,6 +78,9 @@ All built-in widgets are drawn by LIFE.OS, work offline, and show only real data
 
 | Widget | Shows | Needs |
 |---|---|---|
+| **LIFE.OS core** | Rotating 3D core with readouts: life %, focus today, streak, battery, free memory, week | — |
+| **Terminal** | `while (alive) { learn(); build(); improve(); }` typing itself out, with your focus count, build time and streak as comments | Usage access for build time (optional) |
+| **Status** | STATUS, MISSION (your directives), MODE (deep work while a focus session runs), TIME | — |
 | **Lifespan** | % of life elapsed as a segmented bar, weeks lived and left | Your birth date (stored on the phone only) |
 | **Clock** | Time, date, ISO week, day of year. Tap opens alarms | — |
 | **Cycles** | Day, week, month and year progress | — |
@@ -82,7 +93,7 @@ All built-in widgets are drawn by LIFE.OS, work offline, and show only real data
 | **Month** | This month, today in brackets. Tap opens your calendar app | — |
 | **Any Android widget** | Hosted from your other apps; keeps that app's own look | Android asks once per app |
 
-Default layout on first launch: page 1 clock, lifespan, directives, principles · page 2 focus, cycles, streak, scroll meter · page 3 telemetry, month · dock with your phone, messages, browser and camera apps.
+Default layout: page 1 core, lifespan, terminal · page 2 clock, status, directives, principles · page 3 focus, cycles, streak, scroll meter · page 4 telemetry, month · dock with your phone, messages, browser and camera apps.
 
 ## Permissions — the complete list
 
@@ -176,7 +187,7 @@ app/src/main/java/me/khanamir/lifeos/
 docs/PLAN.md            design direction and internal audit
 ```
 
-Design: one graphite neutral ramp, three text roles, a single accent, hairlines instead of shadows, a 4 dp spacing grid, 400/500 weights, tabular figures, one easing curve, no gradients, glows or looping animation. The one signature detail is the corner bracket from the `[ LIFE.OS ]` wordmark, used for focus, selection and widget corners.
+Design: the poster's world — deep teal-black glass, one signal colour with glow, Orbitron for display, JetBrains Mono for data, chamfered HUD panels and the `[ LIFE.OS ]` corner brackets. Everything is drawn in code on a shared frame clock, so the APK stays small and there are no image or animation libraries.
 
 ## Known limits
 
@@ -188,6 +199,6 @@ Design: one graphite neutral ramp, three text roles, a single accent, hairlines 
 ## Credits and licence
 
 - Code: MIT, see [LICENSE](LICENSE)
-- Fonts: [Space Grotesk](https://github.com/floriankarsten/space-grotesk) and [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), SIL Open Font License 1.1 (licence texts in `app/src/main/assets/fonts/`)
+- Fonts: [Orbitron](https://github.com/theleagueof/orbitron), [Space Grotesk](https://github.com/floriankarsten/space-grotesk) and [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), SIL Open Font License 1.1 (licence texts in `app/src/main/assets/fonts/`)
 - Design rules adapted from [unslop by @heydamir](https://github.com/heydamir/unslop), CC BY 4.0
 - Built by Mohd Amir Khan ([@madmak787](https://github.com/madmak787), [khanamir.me](https://khanamir.me))

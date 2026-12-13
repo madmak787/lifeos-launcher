@@ -161,7 +161,7 @@ class SettingsActivity : Activity() {
             choose("Wallpaper dim", steps.map { "$it%" }, steps.indexOf(prefs.dim - prefs.dim % 10)) { prefs.dim = steps[it] }
         }
         row("Interface font", Fonts.NAMES[prefs.fontChoice.coerceIn(0, 2)]) { choose("Interface font", Fonts.NAMES.toList(), prefs.fontChoice) { prefs.fontChoice = it } }
-        row("Icon style", IconRenderer.NAMES[prefs.iconStyle.coerceIn(0, 3)], "Framed and glyph styles replace the stock Android look") {
+        row("Icon style", IconRenderer.NAMES[prefs.iconStyle.coerceIn(0, 4)], "Hologram, framed and glyph replace the stock Android look") {
             choose("Icon style", IconRenderer.NAMES.toList(), prefs.iconStyle) { prefs.iconStyle = it }
         }
         val packs = IconPackManager.get(this).installedPacks()
@@ -176,6 +176,15 @@ class SettingsActivity : Activity() {
         }
         row("App labels", onOff(prefs.showLabels)) { prefs.showLabels = !prefs.showLabels; changed() }
         row("Notification counts on icons", onOff(prefs.showBadges), "Needs notification access") { prefs.showBadges = !prefs.showBadges; changed() }
+
+        section("Motion and effects")
+        row("Animation", listOf("Full", "Reduced", "Off")[prefs.motion.coerceIn(0, 2)], "Full runs at about 45 fps while the home screen is visible and stops when it isn't. Battery saver switches to reduced automatically") {
+            choose("Animation", listOf("Full", "Reduced (15 fps, fewer effects)", "Off (still frames)"), prefs.motion) { prefs.motion = it }
+        }
+        row("Background", listOf("Holo grid", "Starfield", "Plain")[prefs.background.coerceIn(0, 2)]) {
+            choose("Background", listOf("Holo grid", "Starfield", "Plain"), prefs.background) { prefs.background = it }
+        }
+        row("Boot sequence", onOff(prefs.boot), "Short system start-up animation when the launcher starts fresh. Tap to skip it") { prefs.boot = !prefs.boot; changed() }
 
         section("Home")
         row("Columns", "${prefs.cols}") { val o = (3..6).toList(); choose("Columns", o.map { "$it" }, o.indexOf(prefs.cols)) { prefs.cols = o[it]; fitLayout() } }
@@ -277,7 +286,7 @@ class SettingsActivity : Activity() {
         val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "?" }
         row("Version", ver)  {}
         row("Source code", "GitHub", "Open source, MIT licence. Every permission is listed in the README") { open(Intent(Intent.ACTION_VIEW, Uri.parse(SOURCE_URL))) }
-        row("Licences", null, "Space Grotesk and JetBrains Mono, SIL Open Font License 1.1. Design rules adapted from unslop by @heydamir, CC BY 4.0") {}
+        row("Licences", null, "Orbitron, Space Grotesk and JetBrains Mono, SIL Open Font License 1.1. Design rules adapted from unslop by @heydamir, CC BY 4.0") {}
     }
 
     /** Keeps every item inside the grid after columns or rows change. */

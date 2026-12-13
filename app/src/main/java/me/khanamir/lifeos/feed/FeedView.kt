@@ -38,6 +38,13 @@ import me.khanamir.lifeos.ui.panelBackground
  * Android does not allow replacing the system shade; this panel is opened from the home screen.
  */
 class FeedView(ctx: Context, private val startSafely: (Intent) -> Unit, private val expandShade: () -> Unit) : FrameLayout(ctx) {
+    private val reveal = me.khanamir.lifeos.home.ScanReveal(this)
+    override fun dispatchDraw(c: android.graphics.Canvas) {
+        val sc = reveal.before(c)
+        super.dispatchDraw(c)
+        reveal.after(c, sc)
+    }
+
     var isOpen = false
         private set
     private val repo = AppRepository.get(ctx)
@@ -56,7 +63,7 @@ class FeedView(ctx: Context, private val startSafely: (Intent) -> Unit, private 
     }
 
     init {
-        setBackgroundColor(Ui.BG)
+        setBackgroundColor(0xF2030709.toInt())
         isClickable = true
         visibility = GONE
         setPadding(Ui.dpi(24), Ui.dpi(16), Ui.dpi(24), 0)
@@ -119,8 +126,8 @@ class FeedView(ctx: Context, private val startSafely: (Intent) -> Unit, private 
         try { cam.registerTorchCallback(torchCb, Handler(Looper.getMainLooper())) } catch (_: Exception) {}
         buildTiles(); rebuild(); media.attach()
         visibility = VISIBLE
-        alpha = 0f; translationY = -Ui.dp(24)
-        animate().alpha(1f).translationY(0f).setDuration(Ui.ENTER).setInterpolator(Ui.EASE).start()
+        alpha = 1f; translationY = 0f
+        reveal.start()
     }
 
     fun close() {

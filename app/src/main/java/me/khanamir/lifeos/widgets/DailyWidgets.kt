@@ -18,6 +18,7 @@ import me.khanamir.lifeos.data.AppRepository
 import me.khanamir.lifeos.data.Item
 import me.khanamir.lifeos.data.Prefs
 import me.khanamir.lifeos.ui.Fonts
+import me.khanamir.lifeos.ui.Fx
 import me.khanamir.lifeos.ui.Glyphs
 import me.khanamir.lifeos.ui.Sheet
 import me.khanamir.lifeos.ui.Ui
@@ -30,7 +31,7 @@ import java.util.concurrent.Executors
 
 /** Deep-work timer. The countdown is derived from a stored end time, so it survives restarts. */
 class FocusWidget(ctx: Context, host: Host, item: Item) : WidgetView(ctx, host, item) {
-    private val bigP = Ui.text(Ui.T1, 40f, Fonts.ui, tabular = true)
+    private val bigP = Fx.glowText(Ui.T1, 40f, Fonts.display, 12f).apply { fontFeatureSettings = "'tnum' 1" }
     private val chipP = Ui.text(Ui.T1, 14f, Fonts.mono, tabular = true).apply { textAlign = Paint.Align.CENTER }
     private val chips = listOf(25, 50, 90)
     private val chipRects = chips.map { RectF() }
@@ -54,7 +55,7 @@ class FocusWidget(ctx: Context, host: Host, item: Item) : WidgetView(ctx, host, 
             val p = ((total - (s.end - now)) / total).coerceIn(0.0, 1.0)
             val barY = by + Ui.dp(16)
             c.drawRect(r.left, barY, r.right, barY + Ui.dp(4), Ui.fill(Ui.S3))
-            c.drawRect(r.left, barY, r.left + (r.width() * p).toFloat(), barY + Ui.dp(4), Ui.fill(Ui.accent))
+            c.drawRect(r.left, barY, r.left + (r.width() * p).toFloat(), barY + Ui.dp(4), Fx.glowFill(Ui.accent, 6f))
             c.drawText("Tap to stop", r.left, r.bottom - Ui.dp(2), metaP)
             removeCallbacks(tick); postDelayed(tick, 1000 - (now % 1000))
         } else {
@@ -67,7 +68,7 @@ class FocusWidget(ctx: Context, host: Host, item: Item) : WidgetView(ctx, host, 
             chips.forEachIndexed { i, m ->
                 val x = if (compactW) r.left + i * (chipW + Ui.dp(8)) else r.right - (3 - i) * chipW - (2 - i) * Ui.dp(8)
                 chipRects[i].set(x, y, x + chipW, y + chipH)
-                Ui.panel(c, chipRects[i], Ui.dp(8), Ui.S2, Ui.HAIR_STRONG)
+                Fx.hudPanel(c, chipRects[i], Ui.accent, 0.5f, Fx.GLASS_HI, 6f)
                 c.drawText("$m m", chipRects[i].centerX(), baseline(chipP, chipRects[i].centerY()), chipP)
             }
         }
@@ -160,10 +161,10 @@ class DirectivesWidget(ctx: Context, host: Host, item: Item) : WidgetView(ctx, h
             val t = o.optString("t")
             val d = o.optBoolean("d")
             if (d && t.isNotBlank()) {
-                c.drawRoundRect(box, Ui.dp(4), Ui.dp(4), Ui.fill(Ui.accent))
+                c.drawRoundRect(box, Ui.dp(4), Ui.dp(4), Fx.glowFill(Ui.accent, 6f))
                 Glyphs.draw(c, Glyphs.CHECK, box.centerX(), box.centerY(), Ui.dp(16), Ui.ON_ACCENT, 2f)
             } else {
-                c.drawRoundRect(box, Ui.dp(4), Ui.dp(4), Ui.stroke(Ui.HAIR_STRONG.let { if (t.isBlank()) it else Ui.T3 }, 1.25f))
+                c.drawRoundRect(box, Ui.dp(4), Ui.dp(4), Fx.glowStroke(Ui.withAlpha(Ui.accent, if (t.isBlank()) 0.3f else 0.7f), 1.25f, 3f))
             }
             val tx = r.left + Ui.dp(30)
             val p = when { t.isBlank() -> emptyP; d -> doneP; else -> textP }
@@ -190,8 +191,8 @@ class DirectivesWidget(ctx: Context, host: Host, item: Item) : WidgetView(ctx, h
 /** 18-week grid for one habit. */
 class StreakGridWidget(ctx: Context, host: Host, item: Item) : WidgetView(ctx, host, item) {
     private val key get() = "streak_${item.id}"
-    private val on = Ui.fill(Ui.accent)
-    private val off = Ui.fill(Ui.S3)
+    private val on = Fx.glowFill(Ui.accent, 4f)
+    private val off = Ui.fill(0xFF1A2629.toInt())
 
     private fun days(): MutableSet<Long> {
         val a = prefs.json(key).optJSONArray("days") ?: JSONArray()
