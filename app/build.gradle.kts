@@ -23,7 +23,7 @@ android {
         create("release") {
             // Set by CI from repository secrets. See docs/RELEASING.md.
             val ks = System.getenv("LIFEOS_KEYSTORE")
-            if (ks != null && file(ks).exists()) {
+            if (!ks.isNullOrBlank() && file(ks).isFile) {
                 storeFile = file(ks)
                 storePassword = System.getenv("LIFEOS_KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("LIFEOS_KEY_ALIAS")
