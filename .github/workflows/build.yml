@@ -51,7 +51,13 @@ jobs:
           LIFEOS_KEYSTORE_PASSWORD: ${{ secrets.LIFEOS_KEYSTORE_PASSWORD }}
           LIFEOS_KEY_ALIAS: ${{ secrets.LIFEOS_KEY_ALIAS }}
           LIFEOS_KEY_PASSWORD: ${{ secrets.LIFEOS_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon assembleRelease -PvName=${{ steps.ver.outputs.name }} -PvCode=${{ steps.ver.outputs.code }}
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon assembleRelease -PvName=${{ steps.ver.outputs.name }} -PvCode=${{ steps.ver.outputs.code }} 2>&1 | tee build.log
+      - name: Report build errors as annotations
+        if: failure()
+        run: |
+          grep -E "^e: |error:|What went wrong|Exception|> " build.log | grep -v "^> Task" | head -40 | while IFS= read -r l; do echo "::error::${l}"; done
 
       - name: Audit permissions and signature
         id: audit
