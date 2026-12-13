@@ -1,0 +1,67 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+// CI passes -PvName=1.2.0 -PvCode=42; local builds fall back to these.
+val vName = (project.findProperty("vName") as String?) ?: "1.0.0"
+val vCode = (project.findProperty("vCode") as String?)?.toIntOrNull() ?: 1
+
+android {
+    namespace = "me.khanamir.lifeos"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "me.khanamir.lifeos"
+        minSdk = 29          // Android 10
+        targetSdk = 35       // Android 15: avoids the "built for an older version" install warning
+        versionCode = vCode
+        versionName = vName
+    }
+
+    signingConfigs {
+        create("release") {
+            // Set by CI from repository secrets. See docs/RELEASING.md.
+            val ks = System.getenv("LIFEOS_KEYSTORE")
+            if (ks != null && file(ks).exists()) {
+                storeFile = file(ks)
+                storePassword = System.getenv("LIFEOS_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("LIFEOS_KEY_ALIAS")
+                keyPassword = System.getenv("LIFEOS_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            // No obfuscation: the shipped bytecode stays readable for anyone auditing it.
+            isMinifyEnabled = false
+            isShrinkResources = false
+            val release = signingConfigs.getByName("release")
+            signingConfig = if (release.storeFile != null) release else signingConfigs.getByName("debug")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+
+    dependenciesInfo {
+        // Don't embed the Google-encrypted dependency block; the APK has no third-party libraries anyway.
+        includeInApk = false
+        includeInBundle = false
+    }
+
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
+    packaging {
+        resources.excludes += setOf("META-INF/*.kotlin_module", "kotlin/**", "DebugProbesKt.bin")
+    }
+}
+
+// Intentionally no dependencies besides the Kotlin standard library.

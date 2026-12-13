@@ -1,0 +1,40 @@
+# Security
+
+## Reporting a vulnerability
+
+Please open a private report through **Security → Report a vulnerability** on this repository (GitHub private vulnerability reporting). Don't file public issues for security problems. Expect a first reply within 7 days.
+
+## What the app can and can't do
+
+| Can | Can't |
+|---|---|
+| List launchable apps through `LauncherApps` | Use the network: there is no `INTERNET` permission |
+| Read notifications, **only** after you enable notification access | Read SMS, contacts, call logs, location, files, photos, camera or microphone |
+| Read app usage time, **only** after you enable usage access | See your screen or other apps' content: no accessibility service |
+| Ask Android to show the uninstall dialog | Uninstall anything without your confirmation |
+| Host widgets you choose | Run in the background on its own: no foreground service, no alarms, no jobs |
+
+## Verifying a download
+
+Each release lists:
+
+- the SHA-256 of the APK (`SHA256SUMS.txt`)
+- the SHA-256 of the signing certificate
+- the permissions in that exact build, dumped by `aapt2`
+
+Check on a computer:
+
+```bash
+sha256sum LifeOS-Launcher.apk
+apksigner verify --print-certs LifeOS-Launcher.apk   # from Android build-tools
+aapt2 dump permissions LifeOS-Launcher.apk
+```
+
+Every future version is signed with the same certificate. If an update ever shows a different certificate digest, don't install it.
+
+## Supply chain
+
+- No third-party libraries. The only build inputs are the Android Gradle Plugin, the Kotlin Gradle plugin and the Kotlin standard library.
+- `gradle-wrapper.jar` is validated against Gradle's published checksums on every CI run.
+- Releases are built only by `.github/workflows/build.yml` from a tagged commit; the signing key lives in repository secrets, never in the repository.
+- R8 minification is off so the shipped bytecode can be compared against this source.

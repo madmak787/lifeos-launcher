@@ -1,0 +1,200 @@
+package me.khanamir.lifeos.data
+
+import android.app.AppOpsManager
+import android.app.usage.UsageStatsManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.LauncherActivityInfo
+import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
+import android.content.pm.ShortcutInfo
+import android.graphics.Bitmap
+import android.graphics.Rect
+import android.graphics.drawable.Drawable
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
+import android.os.UserHandle
+import android.os.UserManager
+import java.text.Collator
+import java.util.Locale
+
+class AppEntry(
+    val key: String,
+    val component: ComponentName,
+    val user: UserHandle,
+    val info: LauncherActivityInfo,
+    val originalLabel: String,
+    var label: String,
+    val isWork: Boolean
+) {
+    val pkg: String get() = component.packageName
+}
+
+/**
+ * App list from LauncherApps (no QUERY_ALL_PACKAGES needed).
+ * Keys look like "pkg/cls#userSerial" so work-profile apps stay distinct.
+ */
+class AppRepository private constructor(private val ctx: Context) {
+    private val la = ctx.getSystemService(LauncherApps::class.java)!!
+    private val um = ctx.getSystemService(UserManager::class.java)!!
+    private val main = Handler(Looper.getMainLooper())
+    private val listeners = mutableSetOf<() -> Unit>()
+    private val iconCache = HashMap<String, Bitmap>()
+
+    var apps: List<AppEntry> = emptyList()
+        private set
+    private var byKey: Map<String, AppEntry> = emptyMap()
+
+    private val callback = object : LauncherApps.Callback() {
+        override fun onPackageRemoved(p: String, u: UserHandle) = changed(p)
+        override fun onPackageAdded(p: String, u: UserHandle) = changed(p)
+        override fun onPackageChanged(p: String, u: UserHandle) = changed(p)
+        override fun onPackagesAvailable(p: Array<out String>, u: UserHandle, r: Boolean) = changed(null)
+        override fun onPackagesUnavailable(p: Array<out String>, u: UserHandle, r: Boolean) = changed(null)
+        override fun onShortcutsChanged(p: String, s: MutableList<ShortcutInfo>, u: UserHandle) {}
+    }
+
+    init {
+        la.registerCallback(callback, main)
+        reload()
+    }
+
+    private fun changed(pkg: String?) {
+        if (pkg != null) invalidateIcons(pkg) else iconCache.clear()
+        reload(); notifyListeners()
+    }
+
+    fun addListener(l: () -> Unit) { listeners.add(l) }
+    fun removeListener(l: () -> Unit) { listeners.remove(l) }
+    fun notifyListeners() = listeners.toList().forEach { it() }
+
+    fun reload() {
+        val renames = Prefs.get(ctx).renames()
+        val me = Process.myUserHandle()
+        val list = ArrayList<AppEntry>()
+        for (user in la.profiles) {
+            val serial = um.getSerialNumberForUser(user)
+            for (info in la.getActivityList(null, user)) {
+                if (info.componentName.packageName == ctx.packageName && user == me) continue
+                val key = "${info.componentName.flattenToString()}#$serial"
+                val orig = info.label?.toString() ?: info.componentName.packageName
+                list.add(AppEntry(key, info.componentName, user, info, orig, renames.optString(key, orig), user != me))
+            }
+        }
+        val col = Collator.getInstance(Locale.getDefault())
+        list.sortWith { a, b -> col.compare(a.label, b.label) }
+        apps = list
+        byKey = list.associateBy { it.key }
+    }
+
+    fun find(key: String?): AppEntry? = key?.let { byKey[it] }
+    fun findByPackage(pkg: String): AppEntry? = apps.firstOrNull { it.pkg == pkg && !it.isWork }
+
+    fun visible(): List<AppEntry> {
+        val hidden = Prefs.get(ctx).hidden
+        return apps.filter { it.key !in hidden }
+    }
+    fun hiddenApps(): List<AppEntry> {
+        val hidden = Prefs.get(ctx).hidden
+        return apps.filter { it.key in hidden }
+    }
+
+    fun launch(e: AppEntry, bounds: Rect? = null, opts: Bundle? = null) {
+        try { la.startMainActivity(e.component, e.user, bounds, opts) } catch (ex: Exception) {
+            try { ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(e.pkg)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
+        }
+    }
+
+    fun openInfo(e: AppEntry) {
+        try { la.startAppDetailsActivity(e.component, e.user, null, null) } catch (_: Exception) {}
+    }
+
+    fun shortcuts(e: AppEntry): List<ShortcutInfo> {
+        if (!la.hasShortcutHostPermission()) return emptyList()
+        return try {
+            val q = LauncherApps.ShortcutQuery().setPackage(e.pkg).setActivity(e.component)
+                .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED)
+            (la.getShortcuts(q, e.user) ?: emptyList()).sortedBy { it.rank }.take(5)
+        } catch (ex: Exception) { emptyList() }
+    }
+
+    fun startShortcut(s: ShortcutInfo) {
+        try { la.startShortcut(s, null, null) } catch (_: Exception) {}
+    }
+
+    fun rawIcon(e: AppEntry): Drawable =
+        IconPackManager.get(ctx).iconFor(e.component) ?: e.info.getIcon(ctx.resources.displayMetrics.densityDpi)
+
+    fun icon(e: AppEntry, sizePx: Int): Bitmap {
+        val p = Prefs.get(ctx)
+        val k = "${e.key}|${p.iconStyle}|$sizePx|${p.accent}|${p.iconPack}"
+        return iconCache.getOrPut(k) {
+            IconRenderer.render(ctx, rawIcon(e), p.iconStyle, sizePx, e.label)
+        }
+    }
+
+    fun clearIcons() = iconCache.clear()
+    private fun invalidateIcons(pkg: String) {
+        val it = iconCache.keys.iterator()
+        while (it.hasNext()) if (it.next().startsWith("$pkg/")) it.remove()
+    }
+
+    // Usage access ------------------------------------------------------------
+
+    fun hasUsageAccess(): Boolean {
+        val ops = ctx.getSystemService(AppOpsManager::class.java)!!
+        val mode = ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), ctx.packageName)
+        return mode == AppOpsManager.MODE_ALLOWED
+    }
+
+    /** Foreground minutes per package between two times. Empty when usage access is off. */
+    fun usage(from: Long, to: Long): Map<String, Long> {
+        if (!hasUsageAccess()) return emptyMap()
+        return try {
+            val usm = ctx.getSystemService(UsageStatsManager::class.java)!!
+            usm.queryAndAggregateUsageStats(from, to).mapValues { it.value.totalTimeInForeground }
+        } catch (e: Exception) { emptyMap() }
+    }
+
+    /**
+     * Exact foreground time per package inside [from, to], computed from resume/pause events.
+     * Aggregated stats use whole-day buckets, which would make "yesterday by this time" wrong.
+     */
+    fun usageExact(from: Long, to: Long): Map<String, Long> {
+        if (!hasUsageAccess()) return emptyMap()
+        val out = HashMap<String, Long>()
+        try {
+            val usm = ctx.getSystemService(UsageStatsManager::class.java)!!
+            val events = usm.queryEvents(from, to)
+            val ev = android.app.usage.UsageEvents.Event()
+            val resumed = HashMap<String, Long>()
+            while (events.hasNextEvent()) {
+                events.getNextEvent(ev)
+                val pkg = ev.packageName ?: continue
+                when (ev.eventType) {
+                    android.app.usage.UsageEvents.Event.ACTIVITY_RESUMED -> resumed[pkg] = ev.timeStamp
+                    android.app.usage.UsageEvents.Event.ACTIVITY_PAUSED,
+                    android.app.usage.UsageEvents.Event.ACTIVITY_STOPPED -> {
+                        val s = resumed.remove(pkg) ?: continue
+                        out[pkg] = (out[pkg] ?: 0L) + (ev.timeStamp - s).coerceAtLeast(0L)
+                    }
+                }
+            }
+            for ((pkg, s) in resumed) out[pkg] = (out[pkg] ?: 0L) + (to - s).coerceAtLeast(0L)
+        } catch (e: Exception) {}
+        return out
+    }
+
+    fun defaultPackageFor(intent: Intent): String? = try {
+        ctx.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+            ?.takeIf { it != "android" }
+    } catch (e: Exception) { null }
+
+    companion object {
+        @Volatile private var inst: AppRepository? = null
+        fun get(ctx: Context): AppRepository = inst ?: synchronized(this) { inst ?: AppRepository(ctx.applicationContext).also { inst = it } }
+    }
+}

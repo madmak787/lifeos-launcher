@@ -1,0 +1,128 @@
+package me.khanamir.lifeos.ui
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.view.View
+
+/**
+ * One line-icon set, drawn in code: 24-unit grid, 1.5 dp stroke, text-role colour.
+ * No emoji, no filled colour icons.
+ */
+object Glyphs {
+    const val SEARCH = "search"; const val CLOSE = "close"; const val TORCH = "torch"
+    const val WIFI = "wifi"; const val BLUETOOTH = "bluetooth"; const val VOLUME = "volume"
+    const val GLOBE = "globe"; const val MOON = "moon"; const val BATTERY = "battery"
+    const val DISPLAY = "display"; const val GEAR = "gear"; const val PLUS = "plus"
+    const val LOCK = "lock"; const val CHECK = "check"; const val PROMPT = "prompt"
+    const val PLAY = "play"; const val PAUSE = "pause"; const val NEXT = "next"; const val PREV = "prev"
+    const val GRID = "grid"; const val TRASH = "trash"; const val CHEVRON = "chevron"; const val BELL = "bell"
+
+    fun draw(c: Canvas, name: String, cx: Float, cy: Float, sizePx: Float, color: Int, strokeDp: Float = 1.5f) {
+        val s = sizePx / 24f
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; this.color = color
+            strokeWidth = Ui.dp(strokeDp); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+        }
+        c.save()
+        c.translate(cx - 12f * s, cy - 12f * s)
+        c.scale(s, s)
+        p.strokeWidth = Ui.dp(strokeDp) / s
+        val path = Path()
+        when (name) {
+            SEARCH -> { c.drawCircle(10.5f, 10.5f, 6.5f, p); path.moveTo(15.5f, 15.5f); path.lineTo(20f, 20f) }
+            CLOSE -> { path.moveTo(6f, 6f); path.lineTo(18f, 18f); path.moveTo(18f, 6f); path.lineTo(6f, 18f) }
+            PLUS -> { path.moveTo(12f, 5f); path.lineTo(12f, 19f); path.moveTo(5f, 12f); path.lineTo(19f, 12f) }
+            CHECK -> { path.moveTo(5f, 12.5f); path.lineTo(10f, 17.5f); path.lineTo(19f, 7f) }
+            PROMPT -> { path.moveTo(5f, 7f); path.lineTo(10f, 12f); path.lineTo(5f, 17f); path.moveTo(12f, 17f); path.lineTo(19f, 17f) }
+            CHEVRON -> { path.moveTo(9f, 6f); path.lineTo(15f, 12f); path.lineTo(9f, 18f) }
+            TORCH -> {
+                path.moveTo(8f, 3f); path.lineTo(16f, 3f); path.lineTo(16f, 7f); path.lineTo(14f, 11f)
+                path.lineTo(14f, 21f); path.lineTo(10f, 21f); path.lineTo(10f, 11f); path.lineTo(8f, 7f); path.close()
+                path.moveTo(12f, 14f); path.lineTo(12f, 16f)
+            }
+            WIFI -> {
+                c.drawArc(RectF(2f, 5f, 22f, 25f), 225f, 90f, false, p)
+                c.drawArc(RectF(6f, 9f, 18f, 21f), 225f, 90f, false, p)
+                c.drawCircle(12f, 18.5f, 0.6f, p)
+            }
+            BLUETOOTH -> {
+                path.moveTo(7f, 7f); path.lineTo(17f, 16f); path.lineTo(12f, 21f); path.lineTo(12f, 3f)
+                path.lineTo(17f, 8f); path.lineTo(7f, 17f)
+            }
+            VOLUME -> {
+                path.moveTo(4f, 9f); path.lineTo(8f, 9f); path.lineTo(13f, 5f); path.lineTo(13f, 19f)
+                path.lineTo(8f, 15f); path.lineTo(4f, 15f); path.close()
+                c.drawArc(RectF(12f, 8f, 20f, 16f), -60f, 120f, false, p)
+            }
+            GLOBE -> {
+                c.drawCircle(12f, 12f, 9f, p); c.drawOval(RectF(8f, 3f, 16f, 21f), p)
+                path.moveTo(3f, 12f); path.lineTo(21f, 12f)
+            }
+            MOON -> { path.moveTo(20f, 14.5f); path.cubicTo(15f, 17f, 8f, 13f, 9.5f, 4f); path.cubicTo(3f, 6f, 2.5f, 17f, 10f, 20.5f); path.cubicTo(14f, 22f, 18.5f, 19f, 20f, 14.5f) }
+            BATTERY -> {
+                c.drawRoundRect(RectF(3f, 7f, 19f, 17f), 1.5f, 1.5f, p)
+                path.moveTo(21.5f, 10.5f); path.lineTo(21.5f, 13.5f)
+                path.moveTo(6f, 10f); path.lineTo(6f, 14f); path.moveTo(9f, 10f); path.lineTo(9f, 14f)
+            }
+            DISPLAY -> {
+                c.drawRoundRect(RectF(3f, 4f, 21f, 16f), 1.5f, 1.5f, p)
+                path.moveTo(9f, 20f); path.lineTo(15f, 20f); path.moveTo(12f, 16f); path.lineTo(12f, 20f)
+            }
+            GEAR -> {
+                c.drawCircle(12f, 12f, 3f, p)
+                for (i in 0 until 8) {
+                    val a = Math.toRadians(i * 45.0)
+                    val x1 = 12f + (6.5f * Math.cos(a)).toFloat(); val y1 = 12f + (6.5f * Math.sin(a)).toFloat()
+                    val x2 = 12f + (9f * Math.cos(a)).toFloat(); val y2 = 12f + (9f * Math.sin(a)).toFloat()
+                    path.moveTo(x1, y1); path.lineTo(x2, y2)
+                }
+                c.drawCircle(12f, 12f, 6.5f, p)
+            }
+            LOCK -> {
+                c.drawRoundRect(RectF(5f, 11f, 19f, 21f), 1.5f, 1.5f, p)
+                path.moveTo(8f, 11f); path.lineTo(8f, 7.5f); path.cubicTo(8f, 2.5f, 16f, 2.5f, 16f, 7.5f); path.lineTo(16f, 11f)
+            }
+            PLAY -> { path.moveTo(8f, 5f); path.lineTo(19f, 12f); path.lineTo(8f, 19f); path.close() }
+            PAUSE -> { path.moveTo(9f, 5f); path.lineTo(9f, 19f); path.moveTo(15f, 5f); path.lineTo(15f, 19f) }
+            NEXT -> { path.moveTo(6f, 6f); path.lineTo(15f, 12f); path.lineTo(6f, 18f); path.close(); path.moveTo(18f, 6f); path.lineTo(18f, 18f) }
+            PREV -> { path.moveTo(18f, 6f); path.lineTo(9f, 12f); path.lineTo(18f, 18f); path.close(); path.moveTo(6f, 6f); path.lineTo(6f, 18f) }
+            GRID -> { for (r in listOf(RectF(4f, 4f, 10f, 10f), RectF(14f, 4f, 20f, 10f), RectF(4f, 14f, 10f, 20f), RectF(14f, 14f, 20f, 20f))) c.drawRect(r, p) }
+            TRASH -> {
+                path.moveTo(4f, 7f); path.lineTo(20f, 7f); path.moveTo(9f, 7f); path.lineTo(9f, 4f); path.lineTo(15f, 4f); path.lineTo(15f, 7f)
+                path.moveTo(6f, 7f); path.lineTo(7f, 20f); path.lineTo(17f, 20f); path.lineTo(18f, 7f)
+            }
+            BELL -> {
+                path.moveTo(6f, 17f); path.lineTo(6f, 11f); path.cubicTo(6f, 4f, 18f, 4f, 18f, 11f); path.lineTo(18f, 17f)
+                path.moveTo(4f, 17f); path.lineTo(20f, 17f); path.moveTo(10f, 20f); path.lineTo(14f, 20f)
+            }
+        }
+        c.drawPath(path, p)
+        c.restore()
+    }
+}
+
+/** A small square button that draws one glyph. */
+class GlyphButton(ctx: Context, var glyph: String, var tint: Int = Ui.T2) : View(ctx) {
+    var active = false
+        set(v) { field = v; invalidate() }
+    init {
+        isClickable = true; isFocusable = true
+        contentDescription = glyph
+    }
+    override fun onMeasure(w: Int, h: Int) {
+        val s = Ui.dpi(40)
+        setMeasuredDimension(resolveSize(s, w), resolveSize(s, h))
+    }
+    override fun onDraw(c: Canvas) {
+        if (active) Ui.brackets(c, RectF(0f, 0f, width.toFloat(), height.toFloat()), Ui.accent, 6f)
+        Glyphs.draw(c, glyph, width / 2f, height / 2f, Ui.dp(20), if (active) Ui.accent else tint)
+    }
+    override fun setPressed(pressed: Boolean) {
+        super.setPressed(pressed)
+        animate().scaleX(if (pressed) 0.94f else 1f).scaleY(if (pressed) 0.94f else 1f)
+            .setDuration(Ui.FAST).setInterpolator(Ui.EASE).start()
+    }
+}
