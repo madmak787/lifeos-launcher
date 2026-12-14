@@ -8,11 +8,13 @@ Please open a private report through **Security → Report a vulnerability** on 
 
 | Can | Can't |
 |---|---|
-| List launchable apps through `LauncherApps` | Use the network: there is no `INTERNET` permission |
+| List launchable apps through `LauncherApps` | Use the network in the offline build (no `INTERNET` permission) |
+| Fetch public news lists from dev.to, hn.algolia.com, api.github.com and lobste.rs (standard build, feed only, HTTPS) | Contact any other host: the code rejects every other host and redirects are not followed |
 | Read notifications, **only** after you enable notification access | Read SMS, contacts, call logs, location, files, photos, camera or microphone |
 | Read app usage time, **only** after you enable usage access | See your screen or other apps' content: no accessibility service |
 | Ask Android to show the uninstall dialog | Uninstall anything without your confirmation |
 | Host widgets you choose | Run in the background on its own: no foreground service, no alarms, no jobs |
+| Lock the screen, if you allow the optional device admin (force-lock policy only) | Wipe the phone, change passwords, disable cameras or read data |
 
 ## Verifying a download
 
@@ -20,7 +22,7 @@ Each release lists:
 
 - the SHA-256 of the APK (`SHA256SUMS.txt`)
 - the SHA-256 of the signing certificate
-- the permissions in that exact build, dumped by `aapt2`
+- the permissions in each build, dumped by `aapt2` (the offline build fails CI if INTERNET appears; the standard build fails if it adds anything other than INTERNET)
 
 Check on a computer:
 

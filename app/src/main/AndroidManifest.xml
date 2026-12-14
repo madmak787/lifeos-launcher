@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  LIFE.OS Launcher — complete permission list.
-  There is deliberately NO android.permission.INTERNET: the app cannot send data anywhere.
-  CI fails the build if INTERNET ever appears in the merged manifest.
+  LIFE.OS Launcher — complete permission list (shared by both builds).
+  The "offline" build has NO internet permission; CI fails if it ever appears there.
+  The "standard" build adds INTERNET in src/standard/AndroidManifest.xml for the news feed only.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
@@ -12,6 +12,7 @@
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />  <!-- "Uninstall" opens the system dialog -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />            <!-- vault unlock -->
     <uses-permission android:name="android.permission.VIBRATE" />                  <!-- haptic ticks -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />     <!-- Wi-Fi / mobile icons in the LIFE.OS status bar -->
 
     <!-- Special access, OFF until you enable it in Android settings -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
@@ -26,6 +27,11 @@
         <intent><action android:name="android.intent.action.DIAL" /></intent>
         <intent><action android:name="android.media.action.STILL_IMAGE_CAMERA" /></intent>
         <intent><action android:name="android.intent.action.WEB_SEARCH" /></intent>
+        <intent><action android:name="android.intent.action.SEND" /><data android:mimeType="text/plain" /></intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.APP_GALLERY" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.APP_MESSAGING" />
@@ -79,6 +85,40 @@
             android:label="LIFE.OS config"
             android:windowSoftInputMode="adjustResize"
             android:taskAffinity="me.khanamir.lifeos.config" />
+
+        <!-- Standby: always-on style screen; can show over the lock screen when you open it. -->
+        <activity
+            android:name=".standby.StandbyActivity"
+            android:exported="false"
+            android:showWhenLocked="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity="me.khanamir.lifeos.standby"
+            android:theme="@style/Theme.LifeOS.Standby" />
+
+        <!-- The same face as Android's screen saver (Settings > Display > Screen saver). Only the system can bind it. -->
+        <service
+            android:name=".standby.StandbyDream"
+            android:exported="true"
+            android:label="LIFE.OS standby"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data android:name="android.service.dream" android:resource="@xml/dream" />
+        </service>
+
+        <!-- Optional, off until you allow it: lets a gesture lock the screen. Policy: force-lock only. -->
+        <receiver
+            android:name=".lock.LockAdmin"
+            android:exported="true"
+            android:label="LIFE.OS screen lock"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data android:name="android.app.device_admin" android:resource="@xml/device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Optional notification access. Bound by the system only after you enable it. -->
         <service

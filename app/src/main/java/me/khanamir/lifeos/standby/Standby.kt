@@ -1,0 +1,196 @@
+package me.khanamir.lifeos.standby
+
+import android.app.Activity
+import android.app.AlarmManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.os.BatteryManager
+import android.os.Build
+import android.os.Bundle
+import android.service.dreams.DreamService
+import android.text.format.DateFormat
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.view.WindowManager
+import me.khanamir.lifeos.data.AppRepository
+import me.khanamir.lifeos.data.Prefs
+import me.khanamir.lifeos.feed.SignalService
+import me.khanamir.lifeos.theme.Theme
+import me.khanamir.lifeos.theme.Type
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.random.Random
+
+/**
+ * Always-on style standby face: pure black, large clock, date, next alarm, battery, notification icons.
+ * Moves a few dp every minute so nothing burns into an AMOLED panel.
+ */
+class StandbyView(ctx: Context) : View(ctx) {
+    private val prefs = Prefs.get(ctx)
+    private val dim = 0xFFB9BCC2.toInt()
+    private val big = Theme.text(0xFFE6E7EA.toInt(), 96f, Type.display, tabular = true).apply { textAlign = Paint.Align.CENTER }
+    private val mid = Theme.text(dim, 18f, Type.regular).apply { textAlign = Paint.Align.CENTER }
+    private val small = Theme.text(0xFF8A8D94.toInt(), 14f, Type.regular, tabular = true).apply { textAlign = Paint.Align.CENTER }
+    private var battery = -1; private var charging = false
+    private var shiftX = 0f; private var shiftY = 0f
+    private val rnd = Random(System.currentTimeMillis())
+
+    private val tick = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            if (i.action == Intent.ACTION_BATTERY_CHANGED) {
+                val l = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1); val s = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+                battery = if (l >= 0) l * 100 / s.coerceAtLeast(1) else -1
+                val st = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+                charging = st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL
+            } else {
+                shiftX = (rnd.nextFloat() - 0.5f) * Theme.dp(24); shiftY = (rnd.nextFloat() - 0.5f) * Theme.dp(40)
+            }
+            invalidate()
+        }
+    }
+    private val sig: () -> Unit = { invalidate() }
+
+    init { setBackgroundColor(0xFF000000.toInt()); keepScreenOn = true }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        val f = IntentFilter().apply { addAction(Intent.ACTION_TIME_TICK); addAction(Intent.ACTION_TIME_CHANGED); addAction(Intent.ACTION_BATTERY_CHANGED) }
+        if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(tick, f, Context.RECEIVER_NOT_EXPORTED) else context.registerReceiver(tick, f)
+        SignalService.addListener(sig)
+    }
+    override fun onDetachedFromWindow() { try { context.unregisterReceiver(tick) } catch (_: Exception) {}; SignalService.removeListener(sig); super.onDetachedFromWindow() }
+
+    override fun onDraw(c: Canvas) {
+        val cx = width / 2f + shiftX; var y = height * 0.36f + shiftY
+        val now = LocalDateTime.now()
+        val clockCol = if (prefs.standbyAccentClock) Theme.p.accent else 0xFFE6E7EA.toInt()
+        big.color = clockCol
+        val h24 = DateFormat.is24HourFormat(context)
+        when (prefs.standbyStyle) {
+            1 -> { val r = minOf(width, height) * 0.28f; drawAnalog(c, cx, y, r, now); y += r + Theme.dp(40) }
+            2 -> { // stacked hours over minutes
+                big.textSize = minOf(Theme.sp(150f), width * 0.42f)
+                val hh = now.format(DateTimeFormatter.ofPattern(if (h24) "HH" else "hh")); val mm = now.format(DateTimeFormatter.ofPattern("mm"))
+                c.drawText(hh, cx, y - big.textSize * 0.08f, big)
+                c.drawText(mm, cx, y + big.textSize * 0.82f, big.apply { color = Theme.withAlpha(clockCol, 0.6f) })
+                y += big.textSize * 0.82f + Theme.dp(40)
+            }
+            3 -> { // words
+                val wp = Theme.text(clockCol, 34f, Type.medium).apply { textAlign = Paint.Align.CENTER }
+                words(now).forEachIndexed { i, w -> c.drawText(w, cx, y - Theme.dp(40) + i * Theme.dp(46), wp) }
+                y += Theme.dp(80)
+            }
+            else -> {
+                big.textSize = minOf(Theme.sp(110f), width * 0.26f)
+                c.drawText(now.format(DateTimeFormatter.ofPattern(if (h24) "HH:mm" else "h:mm")), cx, y, big)
+                y += Theme.dp(44)
+            }
+        }
+        if (prefs.standbyDate) { c.drawText(now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault())), cx, y, mid); y += Theme.dp(30) }
+        val parts = ArrayList<String>()
+        if (prefs.standbyAlarm) nextAlarm(context)?.let { parts.add("Alarm $it") }
+        if (prefs.standbyBattery && battery >= 0) parts.add(if (charging) "Charging $battery%" else "$battery%")
+        if (prefs.standbyFocus) me.khanamir.lifeos.widgets.Focus.remaining(prefs)?.let { parts.add("Focus $it") }
+        if (parts.isNotEmpty()) { c.drawText(parts.joinToString("  ·  "), cx, y, small); y += Theme.dp(28) }
+        if (prefs.standbyMedia) nowPlaying()?.let { c.drawText("♪  $it", cx, y, small); y += Theme.dp(28) }
+        if (prefs.standbyLife && prefs.birthEpochDay >= 0) {
+            val b = java.time.LocalDate.ofEpochDay(prefs.birthEpochDay)
+            val total = java.time.temporal.ChronoUnit.DAYS.between(b, b.plusYears(prefs.horizonYears.toLong())).toDouble()
+            val pct = (java.time.temporal.ChronoUnit.DAYS.between(b, java.time.LocalDate.now()) / total).coerceIn(0.0, 1.0)
+            val w = minOf(width * 0.5f, Theme.dp(220)); val h = Theme.dp(4)
+            c.drawRoundRect(cx - w / 2, y, cx + w / 2, y + h, h, h, Theme.fill(0xFF2A2C30.toInt()))
+            c.drawRoundRect(cx - w / 2, y, cx - w / 2 + (w * pct).toFloat(), y + h, h, h, Theme.fill(Theme.withAlpha(Theme.p.accent, 0.8f)))
+            c.drawText(String.format(Locale.US, "%.1f%% of life", pct * 100), cx, y + Theme.dp(22), small); y += Theme.dp(44)
+        }
+        if (prefs.standbyNotifs) {
+            val repo = AppRepository.get(context)
+            val pk = SignalService.signals.map { it.pkg }.distinct().take(6)
+            val s = Theme.dpi(18); val gap = Theme.dp(10)
+            var x = cx - (pk.size * s + (pk.size - 1) * gap) / 2
+            val p = Paint().apply { alpha = 170 }
+            pk.forEach { pkg -> repo.findByPackage(pkg)?.let { e -> c.drawBitmap(repo.icon(e, s), x, y, p); x += s + gap } }
+        }
+    }
+
+    private fun nowPlaying(): String? = try {
+        val msm = context.getSystemService(android.media.session.MediaSessionManager::class.java)
+        val mc = msm?.getActiveSessions(SignalService.component(context))?.firstOrNull { it.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING }
+        mc?.metadata?.let { md -> listOfNotNull(md.getString(android.media.MediaMetadata.METADATA_KEY_TITLE), md.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)).joinToString(" — ").ifBlank { null } }
+    } catch (e: Exception) { null }
+
+    private fun words(t: LocalDateTime): List<String> {
+        val n = listOf("twelve", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven")
+        val m = (t.minute + 2) / 5 * 5
+        val h = if (m > 30) (t.hour + 1) % 12 else t.hour % 12
+        val mins = mapOf(5 to "five", 10 to "ten", 15 to "quarter", 20 to "twenty", 25 to "twenty-five", 30 to "half")
+        return when {
+            m == 0 || m == 60 -> listOf("it's", n[if (m == 60) (t.hour + 1) % 12 else h], "o'clock")
+            m <= 30 -> listOf(mins[m] ?: "", "past", n[h])
+            else -> listOf(mins[60 - m] ?: "", "to", n[h])
+        }
+    }
+
+    private fun drawAnalog(c: Canvas, cx: Float, cy: Float, r: Float, now: LocalDateTime) {
+        val tickP = Theme.stroke(0xFF5A5D63.toInt(), 1.5f); val major = Theme.stroke(dim, 2f)
+        for (i in 0 until 60) {
+            val a = Math.toRadians(i * 6.0 - 90)
+            val inner = if (i % 5 == 0) r * 0.86f else r * 0.93f
+            c.drawLine(cx + (inner * cos(a)).toFloat(), cy + (inner * sin(a)).toFloat(), cx + (r * cos(a)).toFloat(), cy + (r * sin(a)).toFloat(), if (i % 5 == 0) major else tickP)
+        }
+        val hA = Math.toRadians((now.hour % 12 + now.minute / 60.0) * 30 - 90)
+        val mA = Math.toRadians(now.minute * 6.0 - 90)
+        c.drawLine(cx, cy, cx + (r * 0.5f * cos(hA)).toFloat(), cy + (r * 0.5f * sin(hA)).toFloat(), Theme.stroke(0xFFE6E7EA.toInt(), 5f))
+        c.drawLine(cx, cy, cx + (r * 0.78f * cos(mA)).toFloat(), cy + (r * 0.78f * sin(mA)).toFloat(), Theme.stroke(0xFFE6E7EA.toInt(), 3f))
+        c.drawCircle(cx, cy, Theme.dp(4), Theme.fill(Theme.p.accent))
+    }
+
+    companion object {
+        fun nextAlarm(ctx: Context): String? {
+            val info = ctx.getSystemService(AlarmManager::class.java)?.nextAlarmClock ?: return null
+            val t = Instant.ofEpochMilli(info.triggerTime).atZone(ZoneId.systemDefault())
+            val sameDay = t.toLocalDate() == java.time.LocalDate.now()
+            val within = info.triggerTime - System.currentTimeMillis() < 24 * 3600_000L
+            val time = t.format(DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(ctx)) "HH:mm" else "h:mm a"))
+            return when { sameDay || within -> time; else -> t.format(DateTimeFormatter.ofPattern("EEE", Locale.getDefault())) + " " + time }
+        }
+    }
+}
+
+/** Standby screen you open from the launcher. Can show over the lock screen; tap to leave. */
+class StandbyActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Theme.init(this)
+        setShowWhenLocked(true)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val v = StandbyView(this)
+        v.setOnClickListener { finish() }
+        setContentView(v)
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.setDecorFitsSystemWindows(false)
+            window.insetsController?.let { it.hide(WindowInsets.Type.systemBars()); it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE }
+        }
+        // Low brightness for an always-on feel (your setting).
+        window.attributes = window.attributes.apply { screenBrightness = Prefs.get(this@StandbyActivity).standbyBrightness / 100f }
+    }
+}
+
+/** The same face as an Android screen saver ("Screen saver" in Display settings), shown while charging or docked. */
+class StandbyDream : DreamService() {
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        Theme.init(this)
+        isInteractive = false; isFullscreen = true; isScreenBright = false
+        setContentView(StandbyView(this))
+    }
+}

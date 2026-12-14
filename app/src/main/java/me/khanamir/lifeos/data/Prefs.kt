@@ -4,105 +4,153 @@ import android.content.Context
 import android.content.SharedPreferences
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.properties.ReadWriteProperty
+import kotlin.reflect.KProperty
 
 /**
- * All settings live in one private SharedPreferences file on the device.
- * Nothing is synced or uploaded (the app has no INTERNET permission and allowBackup=false).
+ * All settings, in one private SharedPreferences file on the device.
+ * Nothing is synced or uploaded (no INTERNET permission, allowBackup=false).
  */
 class Prefs private constructor(ctx: Context) {
     val sp: SharedPreferences = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
-    private fun int(k: String, d: Int) = sp.getInt(k, d)
-    private fun bool(k: String, d: Boolean) = sp.getBoolean(k, d)
-    private fun str(k: String, d: String) = sp.getString(k, d) ?: d
     private fun put(block: SharedPreferences.Editor.() -> Unit) { sp.edit().apply(block).apply() }
+    private fun i(k: String, d: Int) = object : ReadWriteProperty<Any?, Int> {
+        override fun getValue(thisRef: Any?, property: KProperty<*>) = sp.getInt(k, d)
+        override fun setValue(thisRef: Any?, property: KProperty<*>, value: Int) = put { putInt(k, value) }
+    }
+    private fun b(k: String, d: Boolean) = object : ReadWriteProperty<Any?, Boolean> {
+        override fun getValue(thisRef: Any?, property: KProperty<*>) = sp.getBoolean(k, d)
+        override fun setValue(thisRef: Any?, property: KProperty<*>, value: Boolean) = put { putBoolean(k, value) }
+    }
+    private fun s(k: String, d: String) = object : ReadWriteProperty<Any?, String> {
+        override fun getValue(thisRef: Any?, property: KProperty<*>) = sp.getString(k, d) ?: d
+        override fun setValue(thisRef: Any?, property: KProperty<*>, value: String) = put { putString(k, value) }
+    }
 
-    // Appearance
-    var accent: Int get() = int("accent", 0); set(v) = put { putInt("accent", v) }
-    var bgMode: Int get() = int("bgMode", 0); set(v) = put { putInt("bgMode", v) }          // 0 graphite, 1 wallpaper
-    var dim: Int get() = int("dim", 55); set(v) = put { putInt("dim", v) }                  // 0..90 %
-    var fontChoice: Int get() = int("font", 0); set(v) = put { putInt("font", v) }
-    var iconStyle: Int get() = int("iconStyle", 4); set(v) = put { putInt("iconStyle", v) } // 0 original 1 mono 2 framed 3 glyph 4 holo
-    var iconPack: String get() = str("iconPack", ""); set(v) = put { putString("iconPack", v) }
-    var iconSize: Int get() = int("iconSize", 48); set(v) = put { putInt("iconSize", v) }
-    var showLabels: Boolean get() = bool("labels", true); set(v) = put { putBoolean("labels", v) }
-    var showBadges: Boolean get() = bool("badges", true); set(v) = put { putBoolean("badges", v) }
+    // Theme
+    var theme by i("theme", 0)            // 0 auto (graphite/paper), 1 graphite, 2 paper, 3 amoled, 4 signal
+    var wallpaperColors by b("wpColors", true)
+    var accent by i("accent2", 0)         // index in Theme.ACCENTS; 0 = from wallpaper / system
+    var font by i("font2", 0)             // 0 Inter, 1 system, 2 mono
+    var corners by i("corners", 2)        // 0 square .. 4 round
+    var scrim by i("scrim", 30)           // wallpaper dim 0..80
+    var wallpaper by b("showWallpaper", true)
 
     // Home
-    var cols: Int get() = int("cols", 4); set(v) = put { putInt("cols", v) }
-    var rows: Int get() = int("rows", 7); set(v) = put { putInt("rows", v) }
-    var dockCount: Int get() = int("dockCount", 4); set(v) = put { putInt("dockCount", v) }
-    var header: Boolean get() = bool("header", true); set(v) = put { putBoolean("header", v) }
-    var statusBar: Int get() = int("statusBar", 0); set(v) = put { putInt("statusBar", v) }  // 0 show, 1 hide
+    var homeMode by i("homeMode", 0)      // 0 grid, 1 list, 2 minimal
+    var cols by i("cols2", 5)
+    var rows by i("rows2", 6)
+    var dockCount by i("dock2", 5)
+    var dockBg by b("dockBg", true)
+    var glance by b("glance", true)
+    var searchBar by b("searchBar", true)
+    var infiniteScroll by b("infinite", false)
+    var transition by i("transition", 0)  // 0 slide, 1 depth, 2 fade
+    var locked by b("locked", false)
+    var lockNeedsAuth by b("lockAuth", false)
+    var autoAddNew by b("autoAdd", false)
+    var statusBar by i("statusBar2", 0)   // 0 system, 1 LIFE.OS bar, 2 hidden
 
-    // Gestures (values are Actions.*)
-    var gUp: Int get() = int("gUp", Actions.INDEX); set(v) = put { putInt("gUp", v) }
-    var gDown: Int get() = int("gDown", Actions.FEED); set(v) = put { putInt("gDown", v) }
-    var gDouble: Int get() = int("gDouble", Actions.SHADE); set(v) = put { putInt("gDouble", v) }
-    var gTwoDown: Int get() = int("gTwoDown", Actions.SHADE); set(v) = put { putInt("gTwoDown", v) }
+    // Icons
+    var iconShape by i("shape", 2)        // see IconEngine.SHAPES
+    var themedIcons by b("themedIcons", false)
+    var iconPack by s("iconPack", "")
+    var iconSize by i("iconSize2", 100)   // percent of default
+    var labels by b("labels2", true)
+    var badge by i("badge", 1)            // 0 off, 1 dot, 2 count
 
-    // Index (drawer)
-    var drawerGrid: Boolean get() = bool("drawerGrid", false); set(v) = put { putBoolean("drawerGrid", v) }
-    var drawerSort: Int get() = int("drawerSort", 0); set(v) = put { putInt("drawerSort", v) }  // 0 A-Z, 1 most used
-    var drawerKeyboard: Boolean get() = bool("drawerKb", false); set(v) = put { putBoolean("drawerKb", v) }
+    // Gestures (Actions.*)
+    var gUp by i("gUp2", Actions.DRAWER)
+    var gDown by i("gDown2", Actions.NOTIFICATIONS)
+    var gDouble by i("gDouble2", Actions.NONE)
+    var gPinchIn by i("gPinchIn", Actions.CONFIG)
+    var gPinchOut by i("gPinchOut", Actions.NONE)
+    var gTwoUp by i("gTwoUp", Actions.STANDBY)
+    var gTwoDown by i("gTwoDown", Actions.SHADE)
+    var gHome by i("gHome", Actions.FIRST_PAGE)
+    /** App key used when a gesture's action is OPEN_APP, stored per gesture name. */
+    fun gestureApp(name: String) = sp.getString("gApp_$name", "") ?: ""
+    fun setGestureApp(name: String, key: String) = put { putString("gApp_$name", key) }
+
+    // Drawer
+    var drawerGrid by b("drawerGrid2", true)
+    var drawerCols by i("drawerCols", 5)
+    var drawerSort by i("drawerSort2", 0) // 0 A–Z, 1 most used
+    var drawerTabs by b("drawerTabs", true)
+    var drawerKeyboard by b("drawerKb2", false)
+
+    // Standby / always-on
+    var standbyStyle by i("standbyStyle", 0) // 0 digital, 1 analog, 2 stacked, 3 word clock
+    var standbyNotifs by b("standbyNotifs", true)
+    var standbyDate by b("sbDate", true)
+    var standbyBattery by b("sbBattery", true)
+    var standbyAlarm by b("sbAlarm", true)
+    var standbyMedia by b("sbMedia", true)
+    var standbyLife by b("sbLife", false)
+    var standbyFocus by b("sbFocus", true)
+    var standbyAccentClock by b("sbAccent", false)
+    var standbyBrightness by i("sbBright", 8)   // percent
+    var standbyCharging by b("sbCharging", false) // open standby automatically while charging (when home is on screen)
+
+    // Unlock animation around Android's biometric prompt: 0 off, 1 fingerprint scan, 2 face scan
+    var unlockFx by i("unlockFx", 1)
+
+    // News feed (only in the build with internet access)
+    var feedOn by b("feedOn", true)
+    var feedTags by s("feedTags", "nextjs, react, typescript, javascript, laravel, php, wordpress, ai, webdev")
+    var feedSources: Set<String> get() = sp.getStringSet("feedSources", setOf("devto", "hn", "github", "lobsters"))!!.toSet(); set(v) = put { putStringSet("feedSources", v) }
+
+    // Lifespan widget
+    var birthEpochDay: Long get() = sp.getLong("birth", -1L); set(v) = put { putLong("birth", v) }
+    var horizonYears by i("horizon", 80)
+
+    var onboarded by b("onboarded2", false)
+    var layoutVersion by i("layoutV", 1)
+
+    /** Apps that need fingerprint or PIN when opened from LIFE.OS. */
+    var lockedApps: Set<String> get() = sp.getStringSet("lockedApps", emptySet())!!.toSet(); set(v) = put { putStringSet("lockedApps", v) }
 
     var hidden: Set<String> get() = sp.getStringSet("hidden", emptySet())!!.toSet(); set(v) = put { putStringSet("hidden", v) }
-    var scrollApps: Set<String> get() = sp.getStringSet("scrollApps", DEFAULT_SCROLL)!!.toSet(); set(v) = put { putStringSet("scrollApps", v) }
-    var buildApps: Set<String> get() = sp.getStringSet("buildApps", DEFAULT_BUILD)!!.toSet(); set(v) = put { putStringSet("buildApps", v) }
 
-    fun renames(): JSONObject = try { JSONObject(str("renames", "{}")) } catch (e: Exception) { JSONObject() }
+    fun renames(): JSONObject = try { JSONObject(sp.getString("renames", "{}")!!) } catch (e: Exception) { JSONObject() }
     fun setRename(key: String, label: String?) {
         val o = renames(); if (label.isNullOrBlank()) o.remove(key) else o.put(key, label.trim())
         put { putString("renames", o.toString()) }
     }
 
-    // Lifespan
-    var birthEpochDay: Long get() = sp.getLong("birth", -1L); set(v) = put { putLong("birth", v) }
-    var horizonYears: Int get() = int("horizon", 80); set(v) = put { putInt("horizon", v) }
-
-    // Principles
-    fun principles(): List<String> {
-        val raw = sp.getString("principles", null) ?: return DEFAULT_PRINCIPLES
-        return try { val a = JSONArray(raw); (0 until a.length()).map { a.getString(it) }.filter { it.isNotBlank() }.ifEmpty { DEFAULT_PRINCIPLES } }
-        catch (e: Exception) { DEFAULT_PRINCIPLES }
+    /** Per-app swipe-up action on home icons: app key -> target app key. */
+    fun swipeActions(): JSONObject = try { JSONObject(sp.getString("swipeActions", "{}")!!) } catch (e: Exception) { JSONObject() }
+    fun setSwipeAction(key: String, target: String?) {
+        val o = swipeActions(); if (target.isNullOrBlank()) o.remove(key) else o.put(key, target)
+        put { putString("swipeActions", o.toString()) }
     }
-    fun setPrinciples(list: List<String>) = put { putString("principles", JSONArray(list).toString()) }
 
-    var motion: Int get() = int("motion", 0); set(v) = put { putInt("motion", v) }        // 0 full, 1 reduced, 2 off
-    var boot: Boolean get() = bool("boot", true); set(v) = put { putBoolean("boot", v) }
-    var background: Int get() = int("holoBg", 0); set(v) = put { putInt("holoBg", v) }  // 0 holo grid, 1 starfield, 2 plain
-    var layoutVersion: Int get() = int("layoutV", 1); set(v) = put { putInt("layoutV", v) }
+    /** List-home favourites (app keys, ordered). */
+    fun favorites(): MutableList<String> = try {
+        val a = JSONArray(sp.getString("favorites", "[]")!!); MutableList(a.length()) { a.getString(it) }
+    } catch (e: Exception) { mutableListOf() }
+    fun setFavorites(l: List<String>) = put { putString("favorites", JSONArray(l).toString()) }
 
-    var onboarded: Boolean get() = bool("onboarded", false); set(v) = put { putBoolean("onboarded", v) }
-
-    /** Generic JSON blob storage for widgets (directives, focus, streaks). */
-    fun json(key: String): JSONObject = try { JSONObject(str("j_$key", "{}")) } catch (e: Exception) { JSONObject() }
+    fun json(key: String): JSONObject = try { JSONObject(sp.getString("j_$key", "{}")!!) } catch (e: Exception) { JSONObject() }
     fun setJson(key: String, o: JSONObject) = put { putString("j_$key", o.toString()) }
+
+    /** Settings revision: the home screen rebuilds when it changes. */
+    fun bump() = put { putInt("rev", sp.getInt("rev", 0) + 1) }
+    val rev get() = sp.getInt("rev", 0)
 
     companion object {
         const val FILE = "lifeos"
         @Volatile private var inst: Prefs? = null
         fun get(ctx: Context): Prefs = inst ?: synchronized(this) { inst ?: Prefs(ctx.applicationContext).also { inst = it } }
-
-        val DEFAULT_PRINCIPLES = listOf(
-            "Execution > intention", "Discipline > motivation", "Progress > perfection",
-            "Build > consume", "Commit to yourself", "Less scrolling, more building"
-        )
-        val DEFAULT_SCROLL = setOf(
-            "com.instagram.android", "com.facebook.katana", "com.google.android.youtube", "com.snapchat.android",
-            "com.twitter.android", "com.reddit.frontpage", "in.mohalla.video", "in.mohalla.sharechat",
-            "com.zhiliaoapp.musically", "com.facebook.lite", "com.josh.app"
-        )
-        val DEFAULT_BUILD = setOf(
-            "com.github.android", "com.termux", "notion.id", "com.microsoft.office.word",
-            "com.google.android.apps.docs.editors.docs", "com.duolingo", "com.google.android.keep"
-        )
     }
 }
 
 object Actions {
-    const val NONE = 0; const val INDEX = 1; const val FEED = 2; const val SHADE = 3
-    const val CONFIG = 4; const val VAULT = 5; const val FOCUS = 6; const val EDIT = 7
-    val NAMES = arrayOf("Nothing", "Open index", "Open signal feed", "Expand system shade",
-        "Open config", "Open vault", "Start 50 min focus", "Edit home")
+    const val NONE = 0; const val DRAWER = 1; const val SEARCH = 2; const val NOTIFICATIONS = 3; const val SHADE = 4
+    const val QUICK_SETTINGS = 5; const val STANDBY = 6; const val LOCK = 7; const val OPEN_APP = 8; const val TORCH = 9
+    const val CONFIG = 10; const val VAULT = 11; const val EDIT = 12; const val FIRST_PAGE = 13; const val TOGGLE_STATUS = 14; const val FEED = 15
+    val NAMES = arrayOf("Nothing", "App drawer", "Search", "Notification panel", "System notification shade",
+        "Quick settings", "Standby screen", "Lock screen", "Open an app", "Torch", "Config", "Vault", "Edit home",
+        "First page", "Show or hide status bar", "News feed")
 }

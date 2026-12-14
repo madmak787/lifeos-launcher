@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Standard build only: internet access for the news feed.
+  Code limits requests to https://dev.to, hn.algolia.com, api.github.com and lobste.rs (feed/NewsFeed.kt),
+  and only while the feed is open. Cleartext (http) traffic is blocked.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application android:networkSecurityConfig="@xml/network_security_config" />
+</manifest>

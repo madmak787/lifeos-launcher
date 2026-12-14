@@ -32,6 +32,15 @@ android {
         }
     }
 
+    // Two builds, same app id and signing key: install one or the other.
+    //   standard: with the news feed (INTERNET, limited to four news hosts in code)
+    //   offline:  no internet permission at all
+    flavorDimensions += "net"
+    productFlavors {
+        create("standard") { dimension = "net" }
+        create("offline") { dimension = "net"; versionNameSuffix = "-offline" }
+    }
+
     buildTypes {
         release {
             // No obfuscation: the shipped bytecode stays readable for anyone auditing it.

@@ -28,7 +28,9 @@ class AppEntry(
     val info: LauncherActivityInfo,
     val originalLabel: String,
     var label: String,
-    val isWork: Boolean
+    val isWork: Boolean,
+    val category: Int,
+    val installed: Long
 ) {
     val pkg: String get() = component.packageName
 }
@@ -81,7 +83,10 @@ class AppRepository private constructor(private val ctx: Context) {
                 if (info.componentName.packageName == ctx.packageName && user == me) continue
                 val key = "${info.componentName.flattenToString()}#$serial"
                 val orig = info.label?.toString() ?: info.componentName.packageName
-                list.add(AppEntry(key, info.componentName, user, info, orig, renames.optString(key, orig), user != me))
+                val ai = info.applicationInfo
+                val cat = if (android.os.Build.VERSION.SDK_INT >= 26) ai.category else -1
+                val inst = info.firstInstallTime
+                list.add(AppEntry(key, info.componentName, user, info, orig, renames.optString(key, orig), user != me, cat, inst))
             }
         }
         val col = Collator.getInstance(Locale.getDefault())
@@ -126,13 +131,14 @@ class AppRepository private constructor(private val ctx: Context) {
     }
 
     fun rawIcon(e: AppEntry): Drawable =
-        IconPackManager.get(ctx).iconFor(e.component) ?: e.info.getIcon(ctx.resources.displayMetrics.densityDpi)
+        me.khanamir.lifeos.icons.IconPacks.get(ctx).iconFor(e.component) ?: e.info.getIcon(ctx.resources.displayMetrics.densityDpi)
 
     fun icon(e: AppEntry, sizePx: Int): Bitmap {
         val p = Prefs.get(ctx)
-        val k = "${e.key}|${p.iconStyle}|$sizePx|${p.accent}|${p.iconPack}"
+        val k = "${e.key}|$sizePx|${p.iconShape}|${p.themedIcons}|${p.iconPack}|${p.rev}"
         return iconCache.getOrPut(k) {
-            IconRenderer.render(ctx, rawIcon(e), p.iconStyle, sizePx, e.label)
+            if (iconCache.size > 600) iconCache.clear()
+            me.khanamir.lifeos.icons.IconEngine.render(ctx, rawIcon(e), sizePx)
         }
     }
 
@@ -140,6 +146,18 @@ class AppRepository private constructor(private val ctx: Context) {
     private fun invalidateIcons(pkg: String) {
         val it = iconCache.keys.iterator()
         while (it.hasNext()) if (it.next().startsWith("$pkg/")) it.remove()
+    }
+
+    /** Apps installed in the last 7 days, newest first. */
+    fun recent(): List<AppEntry> {
+        val cut = System.currentTimeMillis() - 7L * 86_400_000L
+        return visible().filter { it.installed > cut }.sortedByDescending { it.installed }.take(8)
+    }
+
+    /** Android's own app category, as Smart Launcher-style drawer tabs. */
+    fun categoryName(c: Int): String = when (c) {
+        0 -> "Games"; 1 -> "Audio"; 2 -> "Video"; 3 -> "Photos"; 4 -> "Social"; 5 -> "News"; 6 -> "Maps"
+        7 -> "Productivity"; 8 -> "Accessibility"; else -> "Other"
     }
 
     // Usage access ------------------------------------------------------------

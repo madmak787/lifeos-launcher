@@ -1,204 +1,140 @@
 # LIFE.OS Launcher
 
-A sci-fi home screen for Android, built from the LIFE.OS poster: a live holographic HUD with a rotating 3D core, glowing panels and animated widgets that show how your time is going, what you said you'd do today, and the app you need. It doesn't look like stock Android and it doesn't imitate an iPhone.
+A fast, private home screen for Android that takes the best ideas from Nova, Niagara, Smart Launcher, Lawnchair, Kvaesitso and Action Launcher, without ads, accounts or trackers.
 
-**[Download the latest APK](https://github.com/madmak787/lifeos-launcher/releases/latest/download/LifeOS-Launcher.apk)** · Android 10 or newer · ~1 MB · no internet permission
+**[Download LIFE.OS](https://github.com/madmak787/lifeos-launcher/releases/latest/download/LifeOS-Launcher.apk)** · **[Offline build](https://github.com/madmak787/lifeos-launcher/releases/latest/download/LifeOS-Launcher-Offline.apk)** · Android 10+ · ~3 MB
 
-> Time is a non-renewable resource. Less scrolling, more building.
+| Build | Internet | News feed |
+|---|---|---|
+| `LifeOS-Launcher.apk` | Yes, for the news feed only, and only to dev.to, Hacker News, GitHub and Lobsters | Yes |
+| `LifeOS-Launcher-Offline.apk` | No internet permission at all | No |
+
+Both are signed with the same key; install either and switch any time.
+
+How the features were chosen: [docs/LAUNCHER-RESEARCH.md](docs/LAUNCHER-RESEARCH.md). Design rules: [docs/DESIGN.md](docs/DESIGN.md).
 
 ---
 
-## Contents
+## Home screen
 
-- [What it does](#what-it-does)
-- [Widgets](#widgets)
-- [Permissions — the complete list](#permissions--the-complete-list)
-- [Security and privacy](#security-and-privacy)
-- [Install](#install)
-- [Gestures and commands](#gestures-and-commands)
-- [Build from source](#build-from-source)
-- [Project layout](#project-layout)
-- [Known limits](#known-limits)
-- [Credits and licence](#credits-and-licence)
+Three styles, switchable any time (long-press empty space → Home layout):
 
-## What it does
+- **Grid** (Nova / Pixel): pages, grid from 4×5 to 6×8, dock of 0–7 icons with optional background, search bar, page transitions (slide, depth, fade), infinite scroll.
+- **List** (Niagara): favourites as large labels, the latest notification under each, a media card, and a **wave alphabet** on the right edge that bends toward your thumb and reaches every app one-handed.
+- **Minimal** (Olauncher): the list without icons, for fewer distractions.
 
-**Look and motion**
-- Live holographic background: perspective grid floor moving toward you, drifting particles, scanline, edge rulers, parallax between pages
-- The LIFE.OS core: two wireframe cubes turning around a neural icosahedron on a holographic platform, with data traces to live readouts
-- Glass HUD panels with chamfered corners, glowing edges and a light sweep; poster-style uppercase labels; Orbitron display type
-- Hologram app icons: every icon re-rendered as an accent-tinted hologram in a glowing tile
-- Boot sequence on cold start, holographic scan reveal for the index and signal feed, staggered widget entrance
-- Animation Full / Reduced / Off; runs only while the home screen is visible, drops to reduced in battery saver, follows Android's "remove animations"
+Editing in grid mode:
+- Long-press an icon for its app shortcuts and actions; **keep holding and move to drag** it.
+- **Drop an app onto another app to make a folder**; drop onto a folder to add to it.
+- While dragging, a bar at the top offers **Remove**, **App info** and **Uninstall**; hover at a screen edge to change page (a new page appears past the last one).
+- **Resize widgets** with handles.
+- **Lock layout** (Nova's "lock desktop"): nothing can be moved, added, removed or resized; unlocking can require fingerprint or PIN.
+- **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
+- Optional: add newly installed apps to home automatically.
 
-**Home screen**
-- 1–7 pages, each a grid of 3–6 columns × 4–8 rows; apps and widgets snap to cells
-- Dock of 0–6 apps under a single hairline, no blur
-- Header with the `[ LIFE.OS ]` wordmark, date and battery (optional)
-- Page position shown as `01 / 03`, not dots
-- Edit by long-pressing: add widgets or apps, move by tap-to-place, resize, add or remove pages
-- Status bar shown or hidden (it comes back with a swipe from the top)
-- Background: solid graphite, or your own wallpaper dimmed 0–90 %
-- Tuned for the Vivo V40: keeps 20 dp off the curved edges, handles the centre punch-hole and gesture bar
+## Gestures and actions
 
-**Index (app drawer) with a command line**
-- List with A–Z sections, or a 4-column grid; sort A–Z or by most used (last 14 days)
-- Type to filter: prefix, word initials (`gm` → Google Maps), substring, then loose subsequence; Enter opens the first match
-- Commands: `:settings` `:wifi` `:bt` `:battery` `:display` `:sound` `:dnd` `:apps` `:vault` `:focus 50` `:feed` `:edit` `:config` `:shade`
-- `?anything` searches the web in your browser (LIFE.OS itself never touches the network)
-- Per app: app shortcuts, pin to home, add to dock, rename, hide in vault, app info, uninstall
-- Work-profile apps included and tagged
+Configurable: swipe up, swipe down, double tap, pinch in, pinch out, two-finger swipe up, two-finger swipe down, home button while home.
 
-**Icons**
-- Four styles: **Framed** (default — the icon inside a hairline square with corner ticks), **Glyph** (a two-letter code like a periodic-table symbol, no artwork), **Mono** (Android 13 themed icon layer, else desaturated), **Original** (re-masked to a soft square)
-- Any ADW / Nova-compatible icon pack
-- Size 40–64 dp, labels on or off, notification counts on icons
+Actions: app drawer, search, notification panel, system notification shade, quick settings, standby screen, lock screen, open any app, torch, config, vault, edit home, first page, show/hide status bar, news feed.
 
-**Signal feed (notification centre)**
-- Swipe down on the home screen: notifications grouped by app, newest first
-- Tap to open, tap ✕ to dismiss, clear all
-- Media card for whatever is playing: previous, play/pause, next
-- Quick tiles that need no extra permission: torch, internet panel, volume panel, Wi-Fi, Bluetooth, do not disturb, battery, display
-- Bell button opens the system shade when you need Android's own quick settings
+Per icon:
+- **Swipe-up actions** (Nova): swipe up on a home icon to open another app, e.g. swipe up on Phone for WhatsApp.
+- **Covers** (Action Launcher): a folder that looks like its first app. Tap opens that app, swipe up opens the folder.
 
-**Vault**
-- Hidden apps only appear after fingerprint, face or your screen-lock PIN (Android `BiometricPrompt`)
+## Icons and folders
+- Shapes: system, circle, squircle, rounded square, square, teardrop
+- **Themed icons**: Android 13 monochrome icons tinted to the theme; other icons tinted to match
+- Icon packs (ADW / Nova), size 80–130 %, labels on/off
+- **Notification badges**: dot or count, on apps and folders
+- Rename apps; hide apps in the **vault** (fingerprint / PIN)
+- **App lock**: chosen apps ask for fingerprint or PIN when opened from LIFE.OS
+- Unlock animation (fingerprint scan or face-mesh scan) around Android's own biometric prompt; can be switched off
 
-**Config**
-- Accent: signal mint, amber, ice, signal red, paper
-- Interface font: Space Grotesk, JetBrains Mono, or the system font
-- Gestures, grid, dock, header, status bar, icon style/pack/size, index layout and sort, hidden apps
-- Lifespan inputs, scroll/build app lists, principles list
-- Privacy dashboard showing every permission, its state and why it exists
-- Export / import all settings as a JSON file you choose; reset layout
+## App drawer and search
+- Grid (3–6 columns) or list, A–Z or most used
+- **Automatic category tabs** (Smart Launcher style) from Android's own app categories: Social, Productivity, Games, Audio, Video, Photos, News, Maps…
+- **New** tab (installed in the last 7 days), **Work** tab (work profile)
+- A–Z fast scroller; swipe down at the top to close
+- **Offline search** (Kvaesitso style):
+  - fuzzy app matching, including initials (`gm` → Google Maps)
+  - **calculator**: `+ − × ÷ ^ %`, brackets, `sqrt sin cos tan log ln abs pi e`; tap a result to copy
+  - **unit converter**: length, mass, volume, data, time, speed, temperature (`5 km to mi`, `72 f in c`, `2.5 gb to mb`)
+  - settings shortcuts and actions (`wifi`, `battery`, `dnd`, `vault`, `standby`, `torch`…)
+  - hand-off to your browser for web search
+
+## Notifications and status bar
+- **Notification panel**: grouped by app, **swipe to dismiss**, tap to open, clear all
+- **Quick tiles**: torch, internet, Bluetooth, volume, do not disturb, display, standby, settings
+- **Media card** with artwork and controls
+- **LIFE.OS status bar** (optional): time, notification app icons, Wi-Fi, mobile data, battery; pull down for Android's shade
+- Notification previews in the list home; badges on icons
+
+## Standby and always-on
+A pure-black, always-on style screen that shifts a little every minute to protect OLED panels.
+- Clocks: digital, analog, stacked, words; accent-coloured clock option; brightness 2–60 %
+- Blocks: date, next alarm, battery, now playing, focus timer, lifespan bar, notification icons, each on/off
+- Open it by gesture, quick tile or search; as **Android's screen saver** while charging/docked; or automatically on charge
+- Shows over the lock screen when opened; tap to leave
+
+## News feed
+*Standard build.* Swipe right on the first home page (anywhere in list/minimal home).
+- **dev.to** for your tags (default: nextjs, react, typescript, javascript, laravel, php, wordpress, ai, webdev)
+- **Hacker News** front page, **trending GitHub repos** (last 7 days), **Lobsters**
+- Filter by source, refresh, long-press to copy or share, opens in your browser
+- Cached on the phone so it opens instantly; refreshes at most every 30 minutes while open
 
 ## Widgets
+At a Glance · Clock · Watch face · Now playing · Note · Month · Battery · Focus timer (25/50/90 min, streak) · Lifespan (your life in weeks) · Today (three tasks; unfinished ones carry over) · any Android widget from your other apps.
 
-All built-in widgets are drawn by LIFE.OS, work offline, and show only real data from your phone or data you typed in.
+## Theme
+- Presets: follow system, Graphite, Paper (light), AMOLED, Signal (original LIFE.OS teal)
+- **Colours from your wallpaper** (Material You on Android 12+)
+- Accent: from wallpaper, mint, blue, amber, coral, violet, lime, chalk
+- Font: Inter, system or JetBrains Mono; corner roundness; wallpaper dimming or solid background
 
-| Widget | Shows | Needs |
+## Privacy and permissions
+
+**No ads, analytics, crash reporters, accounts or third-party libraries.** The APK holds this repo's Kotlin, the Kotlin standard library and two open fonts. Release builds aren't obfuscated, so anyone can compare the APK with the source.
+
+| Permission | When | Why |
 |---|---|---|
-| **LIFE.OS core** | Rotating 3D core with readouts: life %, focus today, streak, battery, free memory, week | — |
-| **Terminal** | `while (alive) { learn(); build(); improve(); }` typing itself out, with your focus count, build time and streak as comments | Usage access for build time (optional) |
-| **Status** | STATUS, MISSION (your directives), MODE (deep work while a focus session runs), TIME | — |
-| **Lifespan** | % of life elapsed as a segmented bar, weeks lived and left | Your birth date (stored on the phone only) |
-| **Clock** | Time, date, ISO week, day of year. Tap opens alarms | — |
-| **Cycles** | Day, week, month and year progress | — |
-| **Focus** | 25 / 50 / 90 min deep-work timer, sessions today, day streak | — |
-| **Directives** | Three things for today; unfinished ones carry over at midnight, finished ones clear | — |
-| **Streak grid** | 18-week contribution grid for one habit you name. Tap logs today | — |
-| **Telemetry** | Battery, temperature, charging, memory free, storage free, uptime | — |
-| **Scroll meter** | Minutes today in "scroll" apps vs "build" apps, compared with yesterday at the same time | Usage access (optional) |
-| **Principles** | One line a day from your own list | — |
-| **Month** | This month, today in brackets. Tap opens your calendar app | — |
-| **Any Android widget** | Hosted from your other apps; keeps that app's own look | Android asks once per app |
+| `INTERNET` | Standard build only | News feed. Code allows only `dev.to`, `hn.algolia.com`, `api.github.com`, `lobste.rs`; HTTPS only; no cookies or identifiers |
+| `ACCESS_NETWORK_STATE` | Install | Wi-Fi / mobile icons in the LIFE.OS status bar (connection type only) |
+| `EXPAND_STATUS_BAR` | Install | Gestures that open Android's shade or quick settings |
+| `REQUEST_DELETE_PACKAGES` | Install | Uninstall opens Android's own confirmation |
+| `USE_BIOMETRIC` | Install | Vault, app lock, layout unlock |
+| `VIBRATE` | Install | Haptics |
+| `PACKAGE_USAGE_STATS` | Off until you allow it | "Most used" drawer sort |
+| Notification access | Off until you allow it | Panel, badges, previews, media. Kept in memory only |
+| Device admin (force-lock only) | Off until you allow it | Gesture to lock the screen. Can't wipe or read anything; disable before uninstalling |
+| Bind widget | Asked per app | Placing other apps' widgets |
 
-Default layout: page 1 core, lifespan, terminal · page 2 clock, status, directives, principles · page 3 focus, cycles, streak, scroll meter · page 4 telemetry, month · dock with your phone, messages, browser and camera apps.
+Never requested: location, contacts, SMS, calls, camera, microphone, files/photos, calendar data, accounts, accessibility, overlay, `QUERY_ALL_PACKAGES`.
 
-## Permissions — the complete list
+CI checks every release: the offline build fails if `INTERNET` appears; the standard build fails if it adds anything except `INTERNET`. Releases list checksums, the signing certificate and exact permissions. See [SECURITY.md](SECURITY.md). Settings stay on the phone, excluded from Google backup and device transfer.
 
-This is everything in [`AndroidManifest.xml`](app/src/main/AndroidManifest.xml). CI prints the permissions of every build into its release notes, and **fails the build if `INTERNET` ever appears**.
-
-| Permission | Kind | What it's for | If you don't allow it |
-|---|---|---|---|
-| `EXPAND_STATUS_BAR` | Normal, granted at install | Gesture "expand system shade" | — |
-| `REQUEST_DELETE_PACKAGES` | Normal, granted at install | "Uninstall" opens Android's own uninstall dialog; you confirm there | — |
-| `USE_BIOMETRIC` | Normal, granted at install | Unlocking the vault | — |
-| `VIBRATE` | Normal, granted at install | Haptic tick on long-press and when a focus session ends | — |
-| `PACKAGE_USAGE_STATS` | Special access, **off** until you turn it on | Scroll meter widget, "most used" sort | Those two features ask you to allow it; nothing else changes |
-| Notification listener | Special access, **off** until you turn it on | Signal feed, icon counts, media card | Feed shows a button to turn it on; everything else works |
-| Bind app widget | Android asks per app | Placing widgets from other apps | Built-in widgets still work |
-| Home role | Android dialog | Becoming the default home screen | You can still open LIFE.OS like an app |
-
-**Never requested:** internet, network state, location, contacts, call log, SMS, phone, camera, microphone, photos/files/storage, calendar data, accounts, accessibility service, device admin, draw over other apps, exact alarms, foreground service, `QUERY_ALL_PACKAGES`.
-
-How it lists apps without `QUERY_ALL_PACKAGES`: through Android's `LauncherApps` API, which is the API meant for home screens. Icon packs and widget providers are found through narrow `<queries>` intent filters.
-
-## Security and privacy
-
-- **No internet.** Without the `INTERNET` permission Android blocks every socket the app could open. Nothing it reads — notifications, usage time, your birth date — can leave the phone through it.
-- **No third-party code.** Zero libraries: no AndroidX, no analytics, no crash reporter, no ads. The APK contains this repository's Kotlin, the Kotlin standard library and two open fonts.
-- **No obfuscation.** Release builds are not minified, so the bytecode in the APK matches the source and can be decompiled and compared by anyone.
-- **Notifications stay in memory.** The feed copies title and text into RAM while the listener runs; nothing is written to disk.
-- **No backups off the phone.** `allowBackup="false"` plus data-extraction rules exclude all data from Google cloud backup and device-to-device transfer. The only export is the JSON file you create yourself.
-- **Reproducible pipeline.** Every APK is built by the GitHub Actions workflow in this repo from a tagged commit; the Gradle wrapper is checked against official checksums; the release lists the APK SHA-256 and the signing-certificate SHA-256.
-- **Exported components:** only the home activity (it must be, to be a launcher) and the notification listener, which only the system can bind because it requires `BIND_NOTIFICATION_LISTENER_SERVICE`.
-
-See [SECURITY.md](SECURITY.md) for how to report a vulnerability and how to verify a download.
+## Moving to a new phone
+Config → Backup → **Export** saves layout, folders, dock, favourites, theme, gestures, hidden and locked apps and widget data to a file you choose (Drive, USB, anywhere). On the new phone: install LIFE.OS → Config → Backup → **Import**. Widgets from other apps need re-adding, because their ids belong to the old phone.
 
 ## Install
+1. Open the download link on your phone and open the file.
+2. Allow your browser to install apps when Android asks.
+3. If Play Protect offers a scan, let it. If it says the developer is unknown: More details → Install anyway.
+4. Open LIFE.OS, pick a home style, tap **Set as home**.
 
-Full walkthrough of each Android prompt: [docs/INSTALL.md](docs/INSTALL.md). Short version:
-
-1. On the phone, open **[the latest APK link](https://github.com/madmak787/lifeos-launcher/releases/latest/download/LifeOS-Launcher.apk)**.
-2. Open the downloaded file. Android asks to allow your browser to install apps → allow it for this one install (you can turn it off again afterwards).
-3. If Google Play Protect offers to scan the app, let it — the app has nothing to hide. If it says the developer is unknown, choose **More details → Install anyway**.
-4. Open **LIFE.OS** and tap **Set as home**.
-5. Optional: Config → Privacy and permissions → turn on notification access and usage access.
-
-On **Android 13+**, sideloaded apps can't receive notification access until you allow it: **App info → ⋮ → Allow restricted settings**. Config has a button that takes you there.
-
-On **Vivo (Funtouch OS / OriginOS)**: Vivo may show its own install check before Android's — continue it. To stop the battery manager from freezing the signal feed, allow LIFE.OS background activity in Settings → Battery.
-
-**Android developer verification (2027):** Google is extending developer verification to all countries from January 2027. After that, apps from unregistered developers install only through Android's advanced sideloading flow or `adb install`. Normal tap-to-install keeps working once the package is registered by a verified developer; `adb install LifeOS-Launcher.apk` works either way.
-
-To go back to your old launcher: Android Settings → Apps → Default apps → Home app.
-
-## Gestures and commands
-
-| Gesture | Default | Options |
-|---|---|---|
-| Swipe up | Open index | Any action below |
-| Swipe down | Open signal feed | |
-| Double-tap empty space | Expand system shade | |
-| Two-finger swipe down | Expand system shade | |
-| Long-press empty space | Home menu | fixed |
-| Long-press an app or widget | Item menu | fixed |
-
-Actions: nothing, open index, open signal feed, expand system shade, open config, open vault, start a 50-minute focus session, edit home.
-
-Double-tap to lock is deliberately missing: it needs an accessibility service, which can read everything on screen.
+Android 13+: if notification access is greyed out, App info → ⋮ → Allow restricted settings. Vivo: allow LIFE.OS background activity in Settings → Battery. Full guide: [docs/INSTALL.md](docs/INSTALL.md). From January 2027 Google requires developer verification for sideloaded apps worldwide; `adb install` keeps working regardless.
 
 ## Build from source
-
-Requirements: JDK 17, Android SDK 35 (Android Studio Ladybug or newer, or command-line tools).
-
+JDK 17, Android SDK 35:
 ```bash
-git clone https://github.com/madmak787/lifeos-launcher.git
-cd lifeos-launcher
-./gradlew assembleRelease        # debug-signed if no release key is configured
-adb install app/build/outputs/apk/release/app-release.apk
+git clone https://github.com/madmak787/lifeos-launcher.git && cd lifeos-launcher
+./gradlew assembleStandardRelease assembleOfflineRelease
 ```
+Releasing: put the new version in `VERSION` and push to `main`; CI tags, signs, audits and publishes ([docs/RELEASING.md](docs/RELEASING.md)).
 
-Releases: push a tag `vX.Y.Z`; the workflow builds, signs, audits and publishes. One-time key setup is in [docs/RELEASING.md](docs/RELEASING.md).
+## What Android doesn't allow
+No launcher can replace the system lock screen, built-in always-on display or notification shade without root, so LIFE.OS doesn't pretend to. It offers standby (over the lock screen and as a screen saver), its own notification panel and status bar instead. App lock covers apps opened from LIFE.OS, not from notifications or recents. Android draws the fingerprint/face prompt itself; LIFE.OS animates around it.
 
-## Project layout
-
-```
-app/src/main/java/me/khanamir/lifeos/
-  LauncherActivity.kt   home screen, gestures, edit mode, widget hosting, vault
-  SettingsActivity.kt   Config screen and privacy dashboard
-  data/                 Prefs, layout model, app list, icon packs and icon rendering, backup
-  home/                 grid, pager, dock, header, page indicator, hosted widget frame
-  drawer/               index and command line
-  feed/                 notification listener, signal feed, quick tiles, media card
-  widgets/              ten built-in widgets
-  ui/                   design tokens, fonts, line icons, bottom sheet
-docs/PLAN.md            design direction and internal audit
-```
-
-Design: the poster's world — deep teal-black glass, one signal colour with glow, Orbitron for display, JetBrains Mono for data, chamfered HUD panels and the `[ LIFE.OS ]` corner brackets. Everything is drawn in code on a shared frame clock, so the APK stays small and there are no image or animation libraries.
-
-## Known limits
-
-- Android doesn't let any app replace the system notification shade, quick settings or lock screen without root. The signal feed is an alternative you open from the home screen.
-- Some phone makers limit full-screen gesture navigation or the recents animation for third-party launchers. Not yet tested on every Vivo firmware; 3-button navigation always works.
-- Widgets from other apps keep their own design.
-- Tap-to-place editing, not drag and drop, in this version.
-
-## Credits and licence
-
-- Code: MIT, see [LICENSE](LICENSE)
-- Fonts: [Orbitron](https://github.com/theleagueof/orbitron), [Space Grotesk](https://github.com/floriankarsten/space-grotesk) and [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), SIL Open Font License 1.1 (licence texts in `app/src/main/assets/fonts/`)
-- Design rules adapted from [unslop by @heydamir](https://github.com/heydamir/unslop), CC BY 4.0
-- Built by Mohd Amir Khan ([@madmak787](https://github.com/madmak787), [khanamir.me](https://khanamir.me))
+## Credits
+Code: MIT ([LICENSE](LICENSE)) · Fonts: [Inter](https://github.com/rsms/inter), [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (SIL OFL 1.1) · Design rules: [unslop by @heydamir](https://github.com/heydamir/unslop) (CC BY 4.0) · Built by Mohd Amir Khan ([@madmak787](https://github.com/madmak787), [khanamir.me](https://khanamir.me))

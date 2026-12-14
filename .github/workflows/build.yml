@@ -69,7 +69,7 @@ jobs:
           LIFEOS_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.LIFEOS_KEY_PASSWORD || '' }}
         run: |
           set -o pipefail
-          ./gradlew --no-daemon assembleRelease -PvName=${{ steps.ver.outputs.name }} -PvCode=${{ steps.ver.outputs.code }} 2>&1 | tee build.log
+          ./gradlew --no-daemon assembleStandardRelease assembleOfflineRelease -PvName=${{ steps.ver.outputs.name }} -PvCode=${{ steps.ver.outputs.code }} 2>&1 | tee build.log
       - name: Report build errors as annotations
         if: failure()
         run: |
@@ -78,23 +78,38 @@ jobs:
       - name: Audit permissions and signature
         id: audit
         run: |
-          APK=app/build/outputs/apk/release/app-release.apk
+          STD=app/build/outputs/apk/standard/release/app-standard-release.apk
+          OFF=app/build/outputs/apk/offline/release/app-offline-release.apk
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$BT/aapt2" dump permissions "$APK" | tee permissions.txt
-          if grep -q "android.permission.INTERNET" permissions.txt; then
-            echo "::error::INTERNET permission found. LIFE.OS must never request it."; exit 1
+          "$BT/aapt2" dump permissions "$OFF" | tee permissions-offline.txt
+          "$BT/aapt2" dump permissions "$STD" | tee permissions-standard.txt
+          if grep -q "android.permission.INTERNET" permissions-offline.txt; then
+            echo "::error::INTERNET found in the offline build. It must never be there."; exit 1
           fi
-          "$BT/apksigner" verify --verbose --print-certs "$APK" | tee signature.txt
+          # The standard build may add INTERNET and nothing else beyond the offline set.
+          EXTRA=$(diff <(grep uses-permission permissions-offline.txt | sort) <(grep uses-permission permissions-standard.txt | sort) | grep '^>' | grep -v "android.permission.INTERNET" || true)
+          if [ -n "$EXTRA" ]; then echo "::error::Unexpected extra permission in standard build: $EXTRA"; exit 1; fi
+          "$BT/apksigner" verify --verbose --print-certs "$STD" | tee signature.txt
+          "$BT/apksigner" verify "$OFF"
           mkdir -p dist
-          cp "$APK" dist/LifeOS-Launcher.apk
-          cp "$APK" "dist/LifeOS-Launcher-${{ steps.ver.outputs.name }}.apk"
+          V="${{ steps.ver.outputs.name }}"
+          cp "$STD" dist/LifeOS-Launcher.apk
+          cp "$STD" "dist/LifeOS-Launcher-$V.apk"
+          cp "$OFF" dist/LifeOS-Launcher-Offline.apk
+          cp "$OFF" "dist/LifeOS-Launcher-Offline-$V.apk"
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
           cat dist/SHA256SUMS.txt
           {
+            echo "## Which file?"
+            echo "- **LifeOS-Launcher.apk**: everything, including the news feed. Internet is used only by the feed, only for dev.to, Hacker News, GitHub and Lobsters."
+            echo "- **LifeOS-Launcher-Offline.apk**: same launcher with no internet permission at all, and no feed."
+            echo ""
+            echo "Both are signed with the same key, so you can switch between them by installing the other one."
+            echo ""
             echo "## Install"
-            echo "1. Download **LifeOS-Launcher.apk** below on your phone."
-            echo "2. Open it and allow your browser or file manager to install apps when Android asks."
-            echo "3. Open LIFE.OS and tap **Set as home**."
+            echo "1. Download the APK on your phone and open it."
+            echo "2. Allow your browser or file manager to install apps when Android asks."
+            echo "3. Open LIFE.OS, pick a home style and tap **Set as home**."
             echo ""
             echo "## Verify"
             echo '```'
@@ -102,14 +117,19 @@ jobs:
             echo '```'
             echo "Signing certificate:"
             echo '```'
-            grep -E "certificate SHA-256 digest|Verified using v" signature.txt || true
+            grep -E "certificate SHA-256 digest" signature.txt | head -1 || true
             echo '```'
             echo ""
-            echo "## Permissions in this build"
+            echo "## Permissions"
+            echo "Standard build:"
             echo '```'
-            cat permissions.txt
+            cat permissions-standard.txt
             echo '```'
-            echo "No INTERNET permission: checked automatically, the build fails if it ever appears."
+            echo "Offline build:"
+            echo '```'
+            cat permissions-offline.txt
+            echo '```'
+            echo "Checked automatically: the offline build fails CI if INTERNET appears, and the standard build may only add INTERNET."
           } > release-notes.md
 
       - name: Remove keystore from runner
@@ -135,4 +155,6 @@ jobs:
           files: |
             dist/LifeOS-Launcher.apk
             dist/LifeOS-Launcher-${{ steps.ver.outputs.name }}.apk
+            dist/LifeOS-Launcher-Offline.apk
+            dist/LifeOS-Launcher-Offline-${{ steps.ver.outputs.name }}.apk
             dist/SHA256SUMS.txt

@@ -6,6 +6,8 @@ Written against a Vivo V40 (Funtouch OS 14/15, Android 14/15). Other phones foll
 
 Open this link on the phone: <https://github.com/madmak787/lifeos-launcher/releases/latest/download/LifeOS-Launcher.apk>
 
+Prefer no internet permission at all? Use the offline build instead (no news feed): <https://github.com/madmak787/lifeos-launcher/releases/latest/download/LifeOS-Launcher-Offline.apk>. Both are signed with the same key.
+
 Chrome may say the file type can be harmful. Choose **Download anyway** — that message appears for every APK.
 
 ## 2. Allow the install
