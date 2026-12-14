@@ -199,6 +199,8 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (prefs.rev != rev) { recreate(); return }
         applyRotation(); lastOrientation = resources.configuration.orientation
         repo.reloadAsync()
+        // Morning greeting, night journal or weekly review: at most one, at most once a day.
+        root.postDelayed({ if (resumed && !drawer.isOpen && !notif.isOpen && !feed.isOpen && !library.isOpen && !media.isOpen) try { me.khanamir.lifeos.widgets.Moments.check(root) { m -> Focus.start(prefs, m) } } catch (e: Exception) { me.khanamir.lifeos.data.Diag.caught("moments", e) } }, 700)
         living.running = prefs.livingBg != 0
         applyStatusBar(); refreshWidgets(); updateBadges(); drawer.refresh(); homeRecents?.refresh(); if (notif.isOpen) notif.refreshAll()
     }
@@ -623,6 +625,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
             .item("Lock layout", glyph = Glyphs.LOCK) { prefs.locked = true; Snack.show(root, "Layout locked. Long-press empty space to unlock.") }
             .apply { if (prefs.homeMode == 0) {
                 item("Add page", glyph = Glyphs.PLUS) { addPage(); pager.snapTo(layout.pages.size - 1) }
+                item("Weekly review", "Focus, habits, screen time, jobs, notes", glyph = Glyphs.LIST) { me.khanamir.lifeos.widgets.Moments.weekly(root) }
                 item("Add dashboard page", "Motivation, screen time, time gone, phone, habits, notes", glyph = Glyphs.WIDGETS) { addDashboard() }
                 if (layout.pages.size > 1) item("Remove this page", glyph = Glyphs.TRASH, danger = true) {
                     layout.pages[page].filter { it.type == Item.TYPE_HOSTED }.forEach { try { widgetHost.deleteAppWidgetId(it.widgetId) } catch (_: Exception) {} }

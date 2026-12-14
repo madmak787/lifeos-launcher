@@ -32,6 +32,16 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Moments (v2.15)
+At most one a day, dismissed with a tap, switchable off in Settings → Moments:
+- **Morning** (first visit home, 5–11 AM): greeting, today's open tasks, next alarm, lifespan, yesterday's screen time, one-tap 50-minute focus.
+- **Night journal** (after 9 PM): one question, answered by voice or typing, saved to Notes. Also `journal <text>` in search.
+- **Weekly review** (Sunday evening or Monday morning, or long-press home → Weekly review): focus sessions, habits kept, screen time vs last week, jobs applied, notes captured.
+Everything is computed on the phone; nothing is sent anywhere.
+
+### Swipe back (v2.14.1)
+Every panel closes the same way: a short drag or a flick. The panel follows your finger, and carousels or sliders inside it keep their own swipes. Over a web page, start the swipe at the screen edge.
+
 ## Gestures and actions
 
 Configurable: swipe up, swipe down, double tap, pinch in, pinch out, two-finger swipe up, two-finger swipe down, home button while home.

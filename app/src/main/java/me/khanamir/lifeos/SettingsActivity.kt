@@ -254,6 +254,11 @@ class SettingsActivity : Activity() {
         toggle("Pull down again for Android's shade", prefs.ccPullShade) { prefs.ccPullShade = it }
         row("Tiles", "${prefs.ccTiles.split(",").count { it.isNotBlank() }}", "Pick tiles with the pencil at the top of Control Center. Long-press a tile for its full settings", onTap = null)
 
+        section("Moments", note = "At most one a day, dismissed with a tap: a morning greeting with today's tasks, a one-question journal at night (saved to Notes), and a weekly review on Sunday evening.")
+        toggle("Morning, night and weekly moments", prefs.moments) { prefs.moments = it }
+        row("Your name", prefs.userName.ifBlank { "Not set" }, "For the morning greeting. Stays on this phone") {
+            Sheet(root).title("Your name").input("MAK", prefs.userName) { prefs.userName = it.trim(); changed() }.show() }
+
         section("Mindful use", note = "Long-press any app → Daily limit. Opening it from LIFE.OS shows a short breathing pause with how long you've used it today. During a focus session, distracting apps rest: dimmed on home, hidden from the drawer, their notifications held in Control Center.")
         row("Apps with limits", "${me.khanamir.lifeos.data.Mindful.limits(prefs).length()}") {
             val o = me.khanamir.lifeos.data.Mindful.limits(prefs); val s = Sheet(root).title("Daily limits", "Tap to remove")

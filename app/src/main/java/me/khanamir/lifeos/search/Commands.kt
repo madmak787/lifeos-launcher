@@ -85,6 +85,7 @@ object Commands {
             "g", "google", "web", "search" -> listOf(cmd("Search the web: $rest", "Browser", Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY, rest)))
             "define", "meaning" -> listOf(cmd("Define \"$rest\"", "Web", Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY, "define $rest")))
             "snake", "groove" -> listOf(cmd("Music visualizer", "Lock and show") { action(Actions.SNAKE) })
+            "journal" -> listOf(cmd("Journal: $rest", "Saved to Notes") { Notebook.add(ctx, "Journal\n$rest"); say("Saved to your journal") })
             else -> emptyList()
         }
     }
