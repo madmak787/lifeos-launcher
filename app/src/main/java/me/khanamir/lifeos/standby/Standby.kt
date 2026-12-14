@@ -168,12 +168,32 @@ class StandbyView(ctx: Context) : View(ctx) {
 
 /** Standby screen you open from the launcher. Can show over the lock screen; tap to leave. */
 class StandbyActivity : Activity() {
+    companion object { const val SNAKE = "snake" }
+    private val idle = android.os.Handler(android.os.Looper.getMainLooper())
+    private var quietSince = 0L
+    private val watch = object : Runnable {
+        override fun run() {
+            // The snake stays only while music plays; 20 s after it stops, let the screen sleep again.
+            if (PlayingNow.any(this@StandbyActivity)) quietSince = 0L
+            else if (quietSince == 0L) quietSince = android.os.SystemClock.uptimeMillis()
+            else if (android.os.SystemClock.uptimeMillis() - quietSince > 20_000) { finish(); return }
+            idle.postDelayed(this, 4000)
+        }
+    }
+
+    override fun onDestroy() { idle.removeCallbacks(watch); super.onDestroy() }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Theme.init(this)
         setShowWhenLocked(true)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val v = StandbyView(this)
+        val prefs = Prefs.get(this)
+        val demo = intent.getBooleanExtra("demo", false)
+        val fromLock = intent.getBooleanExtra(SNAKE, false) && !demo
+        val snake = demo || fromLock || (prefs.snakeAuto && PlayingNow.any(this))
+        if (fromLock) { setTurnScreenOn(true); SnakeOnLock.clear(this); idle.postDelayed(watch, 4000) }
+        val v: View = if (snake) MusicSnakeView(this, demo) else StandbyView(this)
         v.setOnClickListener { finish() }
         setContentView(v)
         if (Build.VERSION.SDK_INT >= 30) {
@@ -191,6 +211,6 @@ class StandbyDream : DreamService() {
         super.onAttachedToWindow()
         Theme.init(this)
         isInteractive = false; isFullscreen = true; isScreenBright = false
-        setContentView(StandbyView(this))
+        setContentView(if (Prefs.get(this).snakeDream && PlayingNow.any(this)) MusicSnakeView(this) else StandbyView(this))
     }
 }

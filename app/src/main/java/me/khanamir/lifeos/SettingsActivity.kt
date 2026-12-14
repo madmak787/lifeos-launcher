@@ -248,6 +248,24 @@ class SettingsActivity : Activity() {
         toggle("Pull down again for Android's shade", prefs.ccPullShade) { prefs.ccPullShade = it }
         row("Tiles", "${prefs.ccTiles.split(",").count { it.isNotBlank() }}", "Pick tiles with the pencil at the top of Control Center. Long-press a tile for its full settings", onTap = null)
 
+        section("Music snake", note = "A neon snake that roams the screen with music bars along its body while anything plays, in any app. Android doesn't let apps draw while the screen is off, so on lock it turns the screen back on, dim and nearly all black, and lets it sleep 20 seconds after the music stops.")
+        toggle("Show when I lock the phone while music plays", prefs.snakeOnLock, if (!me.khanamir.lifeos.feed.SignalService.isEnabled(this)) "Needs notification access (to see what plays in other apps)" else if (!me.khanamir.lifeos.standby.SnakeOnLock.canFullScreen(this)) "Needs \"Full screen notifications\" for LIFE.OS: tap to allow" else "Uses more battery while music plays with the screen locked") {
+            prefs.snakeOnLock = it
+            if (it) {
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 41)
+                if (!me.khanamir.lifeos.standby.SnakeOnLock.canFullScreen(this)) startSafely(Intent("android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT", android.net.Uri.parse("package:$packageName")))
+                else if (!me.khanamir.lifeos.feed.SignalService.isEnabled(this)) startSafely(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            }
+        }
+        toggle("Real music bars", prefs.snakeRealBars && me.khanamir.lifeos.standby.Spectrum.granted(this), "Reads the sound the phone plays through Android's audio Visualizer. Android puts it behind the microphone permission; LIFE.OS records nothing. Off: the bars follow a made-up beat") {
+            prefs.snakeRealBars = it
+            if (it && !me.khanamir.lifeos.standby.Spectrum.granted(this)) requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 42)
+        }
+        toggle("Snake in standby when music plays", prefs.snakeAuto, "Opening standby shows the snake instead of the clock while something plays") { prefs.snakeAuto = it }
+        toggle("Snake as screen saver when music plays", prefs.snakeDream, "While charging, if you use LIFE.OS standby as Android's screen saver") { prefs.snakeDream = it }
+        toggle("Clock and song name", prefs.snakeClock) { prefs.snakeClock = it }
+        row("Preview", null, "Tap the snake to leave") { startActivity(Intent(this, me.khanamir.lifeos.standby.StandbyActivity::class.java).putExtra("demo", true)) }
+
         section("Standby and always-on", note = "Android doesn't let apps replace the lock screen or the built-in always-on display. LIFE.OS standby is a full always-on style screen you open with a gesture, as the screen saver while charging, or automatically on charge.")
         val clocks = listOf("Digital", "Analog", "Stacked", "Words")
         row("Clock", clocks[prefs.standbyStyle.coerceIn(0, 3)]) { choose("Standby clock", clocks, prefs.standbyStyle) { prefs.standbyStyle = it } }

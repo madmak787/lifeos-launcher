@@ -86,6 +86,13 @@ Swipe left from the App Library. The screen is split in two.
 - **Resize and swap**: drag the bar between the sections with a finger (snaps to 10%, ¼, ⅓, ½, ⅔, ¾, 90%), tap its size label for presets, the arrows to swap the two, double-tap to reset. At 10% a section keeps only its buttons (browser toolbar, or a mini player)
 - Android doesn't let one app show another app (like Brave) inside itself, so the top tab is LIFE.OS's own browser
 
+## Music snake
+A neon rainbow snake that roams the whole screen, curls into loops and grows **music bars along both sides of its body** while anything plays, in any app.
+- **On lock**: lock the phone while music plays and the screen comes back on, dim and almost all black, with the snake running over the lock screen; it sleeps again 20 seconds after the music stops. Uses Android's full-screen notification (how alarm screens appear), since no app can draw on a screen that's off
+- **In standby** and as the **screen saver** while charging, whenever music plays
+- **Real music bars** (optional): reads the sound the phone plays through Android's audio Visualizer. Android puts that behind the microphone permission; nothing is recorded or stored. Off, the bars follow a made-up beat
+- Clock and song name; tap to leave. Preview in Config → Music snake
+
 ## Rotation
 - Follows Android's auto-rotate: turns with the phone when it's on, and stays in the orientation you locked (portrait or landscape) when it's off. Or fix it to portrait or landscape in Config
 - Everything adapts sideways: more drawer, library and tile columns; home icons drop their labels when cells get short
@@ -162,6 +169,8 @@ At a Glance · Clock · Watch face · Now playing · Note · Month · Battery ·
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `WAKE_LOCK` | Only while you play radio or songs | Keeps the Media player going in the background with a media notification. Stops when you stop |
 | `POST_NOTIFICATIONS` | Asked the first time you play | Shows the player's media notification |
 | `READ_MEDIA_AUDIO` (`READ_EXTERNAL_STORAGE` on Android 12 and older) | Asked when you open "On phone" | Lists songs saved on the phone. Nothing leaves the phone |
+| `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS` | Off until you turn on "Real music bars" | Music snake bars from Android's audio Visualizer of what the phone plays. No recording, nothing stored or sent |
+| `USE_FULL_SCREEN_INTENT` | Off until you turn on "Show when I lock the phone" (Android 14+ asks you) | Wakes the screen to the music snake when you lock while music plays |
 | `ACCESS_NOTIFICATION_POLICY` | Off until you allow Do Not Disturb access | Do not disturb and silent-mode tiles in Control Center |
 | `WRITE_SETTINGS` | Off until you allow "Modify system settings" | Brightness slider, auto-brightness and auto-rotate tiles |
 | `ACCESS_HIDDEN_PROFILES` | Android 15+, only while LIFE.OS is your home app | Lists apps in **Private space** under their own drawer tab, with lock and unlock. They never appear in All, search or suggestions |

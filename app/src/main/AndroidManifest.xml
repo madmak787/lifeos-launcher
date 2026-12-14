@@ -29,6 +29,12 @@
     <!-- Songs saved on the phone, for the Media screen. Asked only when you open "On phone". -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <!-- Music snake: real music bars from Android's audio Visualizer, which sits behind the microphone permission.
+         Optional and off until you turn it on; nothing is recorded or stored. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Music snake on lock: wakes the screen to the snake when you lock the phone while music plays. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />                                     <!-- scroll meter, most-used sort -->
 

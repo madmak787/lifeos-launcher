@@ -36,9 +36,16 @@ class SignalAction(val title: String, val intent: PendingIntent, val reply: andr
  */
 class SignalService : NotificationListenerService() {
 
+    private val screenOff = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context, i: android.content.Intent) { me.khanamir.lifeos.standby.SnakeOnLock.onScreenOff(c) }
+    }
+    private var screenReg = false
+
     override fun onListenerConnected() {
         instance = this
         refresh()
+        // Music snake on lock: only listens for "screen turned off"; does nothing unless you turned the feature on.
+        if (!screenReg) try { registerReceiver(screenOff, android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF)); screenReg = true } catch (_: Exception) {}
     }
 
     override fun onListenerDisconnected() {
@@ -47,6 +54,8 @@ class SignalService : NotificationListenerService() {
     }
 
     override fun onDestroy() {
+        if (screenReg) try { unregisterReceiver(screenOff) } catch (_: Exception) {}
+        screenReg = false
         if (instance === this) instance = null
         super.onDestroy()
     }
