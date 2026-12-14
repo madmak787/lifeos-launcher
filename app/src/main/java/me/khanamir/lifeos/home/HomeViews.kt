@@ -44,6 +44,9 @@ enum class DragSource { PAGE, DOCK, FOLDER, DRAWER, LIST }
 object Metrics {
     /** Icon size in px for the home grid, from the user's size setting. */
     fun icon(ctx: Context) = Theme.dpi(52f * Prefs.get(ctx).iconSize / 100f)
+    fun landscape(ctx: Context) = ctx.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    /** Labels are dropped when a cell is too short for icon and label (landscape on a phone). */
+    fun labelFits(h: Int) = h >= Theme.dpi(70)
 }
 
 /** Text colour for things drawn straight on the home background. */
@@ -83,8 +86,8 @@ class AppIconView(ctx: Context, var entry: AppEntry, val item: Item?, private va
     }
 
     fun iconRect(): RectF {
-        val s = Metrics.icon(context).coerceAtMost(width - Theme.dpi(4)).coerceAtLeast(Theme.dpi(24))
-        val labelH = if (showLabel) Theme.dp(20) else 0f
+        val labelH = if (showLabel && Metrics.labelFits(height)) Theme.dp(20) else 0f
+        val s = Metrics.icon(context).coerceAtMost(width - Theme.dpi(4)).coerceAtMost((height - labelH - Theme.dp(4)).toInt()).coerceAtLeast(Theme.dpi(24))
         val top = ((height - s - labelH) / 2f).coerceAtLeast(0f)
         val left = (width - s) / 2f
         return RectF(left, top, left + s, top + s)
@@ -93,7 +96,7 @@ class AppIconView(ctx: Context, var entry: AppEntry, val item: Item?, private va
     override fun onDraw(c: Canvas) {
         val r = iconRect()
         c.drawBitmap(repo.icon(entry, r.width().toInt()), r.left, r.top, null)
-        if (showLabel) {
+        if (showLabel && Metrics.labelFits(height)) {
             var t = entry.label
             val max = width - Theme.dp(6)
             if (labelP.measureText(t) > max) { val n = labelP.breakText(t, true, max - labelP.measureText("…"), null); t = t.take(n.coerceAtLeast(1)) + "…" }
@@ -160,8 +163,8 @@ class FolderIconView(ctx: Context, val item: Item, private val cb: HomeCallbacks
     }
 
     fun iconRect(): RectF {
-        val s = Metrics.icon(context).coerceAtMost(width - Theme.dpi(4)).toFloat()
-        val labelH = if (prefs.labels) Theme.dp(20) else 0f
+        val labelH = if (prefs.labels && Metrics.labelFits(height)) Theme.dp(20) else 0f
+        val s = Metrics.icon(context).coerceAtMost(width - Theme.dpi(4)).toFloat().coerceAtMost(height - labelH - Theme.dp(4)).coerceAtLeast(Theme.dp(24))
         val top = ((height - s - labelH) / 2f).coerceAtLeast(0f)
         return RectF((width - s) / 2f, top, (width + s) / 2f, top + s)
     }
@@ -185,7 +188,7 @@ class FolderIconView(ctx: Context, val item: Item, private val cb: HomeCallbacks
                 c.drawBitmap(repo.icon(e, cell.toInt()), x, y, null)
             }
         }
-        if (prefs.labels) {
+        if (prefs.labels && Metrics.labelFits(height)) {
             var t = item.title.ifBlank { "Folder" }
             val max = width - Theme.dp(6)
             if (labelP.measureText(t) > max) { val n = labelP.breakText(t, true, max - labelP.measureText("…"), null); t = t.take(n.coerceAtLeast(1)) + "…" }
@@ -293,6 +296,8 @@ class Pager(ctx: Context) : ViewGroup(ctx) {
     var locked = false   // while dragging an item, paging happens by edge-hover only
     /** Called when the user pulls right past the first page (opens the news feed). */
     var onPullRight: (() -> Unit)? = null
+    /** Called when the user pulls left past the last page (opens the App Library). */
+    var onPullLeft: (() -> Unit)? = null
 
     override fun onMeasure(w: Int, h: Int) {
         val W = MeasureSpec.getSize(w); val H = MeasureSpec.getSize(h)
@@ -330,7 +335,7 @@ class Pager(ctx: Context) : ViewGroup(ctx) {
             MotionEvent.ACTION_MOVE -> {
                 vt?.addMovement(e)
                 val dx = abs(e.x - downX); val dy = abs(e.y - downY)
-                if ((childCount > 1 || (onPullRight != null && e.x > downX)) && e.pointerCount == 1 && dx > slop && dx > dy * 1.2f) { dragging = true; lastX = e.x; parent.requestDisallowInterceptTouchEvent(true) }
+                if ((childCount > 1 || (onPullRight != null && e.x > downX) || (onPullLeft != null && e.x < downX)) && e.pointerCount == 1 && dx > slop && dx > dy * 1.2f) { dragging = true; lastX = e.x; parent.requestDisallowInterceptTouchEvent(true) }
             }
         }
         return dragging
@@ -354,6 +359,7 @@ class Pager(ctx: Context) : ViewGroup(ctx) {
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 vt?.computeCurrentVelocity(1000)
                 val v = vt?.xVelocity ?: 0f
+                if (!infinite || childCount <= 1) if (current == childCount - 1 && scrollX > (childCount - 1) * width + Theme.dp(48) && onPullLeft != null) { snapTo(current); vt?.recycle(); vt = null; dragging = false; onPullLeft?.invoke(); return true }
                 if (current == 0 && scrollX < -Theme.dp(48) && onPullRight != null) { snapTo(0); vt?.recycle(); vt = null; dragging = false; onPullRight?.invoke(); return true }
                 var target = Math.round(scrollX.toFloat() / width.coerceAtLeast(1))
                 if (abs(v) > minFling) target = if (v < 0) current + 1 else current - 1

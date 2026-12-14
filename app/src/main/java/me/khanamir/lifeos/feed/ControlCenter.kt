@@ -299,7 +299,8 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
     private fun buildTiles() {
         tiles.removeAllViews()
         val keys = prefs.ccTiles.split(",").mapNotNull { Tiles.def(it.trim()) }
-        keys.chunked(5).forEach { chunk ->
+        val per = if (me.khanamir.lifeos.home.Metrics.landscape(context)) 8 else 5
+        keys.chunked(per).forEach { chunk ->
             val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
             chunk.forEach { d ->
                 val (on, sub) = state(d.key)
@@ -309,7 +310,7 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
                 t.setOnLongClickListener { detail(d.key); true }
                 row.addView(t, LinearLayout.LayoutParams(0, Theme.dpi(92), 1f))
             }
-            repeat(5 - chunk.size) { row.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f)) }
+            repeat(per - chunk.size) { row.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f)) }
             tiles.addView(row)
         }
     }

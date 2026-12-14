@@ -64,6 +64,8 @@ class Prefs private constructor(ctx: Context) {
     var gUp by i("gUp2", Actions.DRAWER)
     var gDown by i("gDown2", Actions.NOTIFICATIONS)
     // Control Center (the LIFE.OS pull-down)
+    var libraryOn by b("libraryOn", true)
+    var rotation by i("rotation", 0)   // 0 follow Android's auto-rotate, 1 portrait, 2 landscape
     var ccTiles by s("ccTiles", "wifi,data,bluetooth,torch,dnd,rotate,location,airplane,hotspot,ringer")
     var ccSliders by b("ccSliders", true)
     var ccVolumes by b("ccVolumes", true)
@@ -173,8 +175,8 @@ class Prefs private constructor(ctx: Context) {
 object Actions {
     const val NONE = 0; const val DRAWER = 1; const val SEARCH = 2; const val NOTIFICATIONS = 3; const val SHADE = 4
     const val QUICK_SETTINGS = 5; const val STANDBY = 6; const val LOCK = 7; const val OPEN_APP = 8; const val TORCH = 9
-    const val CONFIG = 10; const val VAULT = 11; const val EDIT = 12; const val FIRST_PAGE = 13; const val TOGGLE_STATUS = 14; const val FEED = 15
+    const val CONFIG = 10; const val VAULT = 11; const val EDIT = 12; const val FIRST_PAGE = 13; const val TOGGLE_STATUS = 14; const val FEED = 15; const val LIBRARY = 16
     val NAMES = arrayOf("Nothing", "App drawer", "Search", "Notification panel", "System notification shade",
         "Quick settings", "Standby screen", "Lock screen", "Open an app", "Torch", "Config", "Vault", "Edit home",
-        "First page", "Show or hide status bar", "News feed")
+        "First page", "Show or hide status bar", "News feed", "App Library")
 }

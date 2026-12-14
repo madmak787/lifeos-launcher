@@ -233,6 +233,14 @@ class SettingsActivity : Activity() {
             }
         }
 
+        section("Rotation")
+        val rots = listOf("Follow Android's auto-rotate", "Always portrait", "Always landscape")
+        row("Home screen rotation", rots[prefs.rotation.coerceIn(0, 2)], "Following Android: turns with the phone when auto-rotate is on, and stays put (portrait or landscape) when you lock rotation") {
+            choose("Home screen rotation", rots, prefs.rotation) { prefs.rotation = it } }
+
+        section("App Library")
+        toggle("Swipe left past the last page", prefs.libraryOn, "Opens the App Library: apps sorted into folders like Entertainment, Shopping, Food, UPI and Banking. With infinite scroll on, use a gesture set to App Library instead") { prefs.libraryOn = it }
+
         section("Control Center", note = "Swipe down on the home screen. Android doesn't let any app replace its own notification shade; pull down again at the top of Control Center to open it.")
         toggle("Brightness slider", prefs.ccSliders, "Needs \"Modify system settings\" the first time you use it") { prefs.ccSliders = it }
         toggle("Volume sliders", prefs.ccVolumes, "Media, ring and alarm") { prefs.ccVolumes = it }

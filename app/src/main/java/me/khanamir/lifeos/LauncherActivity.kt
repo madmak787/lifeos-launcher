@@ -87,6 +87,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
     private lateinit var drawer: AppDrawer
     private lateinit var notif: NotificationPanel
     private lateinit var feed: FeedPanel
+    private lateinit var library: me.khanamir.lifeos.drawer.AppLibrary
     private lateinit var drag: DragController
     private var listHome: ListHome? = null
     private var statusStrip: StatusStrip? = null
@@ -131,6 +132,8 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         root.addView(drawer, FrameLayout.LayoutParams(-1, -1))
         root.addView(notif, FrameLayout.LayoutParams(-1, -1))
         root.addView(feed, FrameLayout.LayoutParams(-1, -1))
+        library = me.khanamir.lifeos.drawer.AppLibrary(this, this)
+        root.addView(library, FrameLayout.LayoutParams(-1, -1))
         dragLayer = FrameLayout(this)
         root.addView(dragLayer, FrameLayout.LayoutParams(-1, -1))
         pager = Pager(this); dock = Dock(this)
@@ -155,9 +158,29 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
     override fun onStart() { super.onStart(); try { widgetHost.startListening() } catch (_: Exception) {} }
     override fun onStop() { super.onStop(); try { widgetHost.stopListening() } catch (_: Exception) {} }
 
+    /** Follow Android's auto-rotate (and its lock, in whichever orientation you locked it), or a fixed choice. */
+    private fun applyRotation() {
+        requestedOrientation = when (prefs.rotation) {
+            1 -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
+            2 -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE
+            else -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+        }
+    }
+
+    private var lastOrientation = 0
+    override fun onConfigurationChanged(c: android.content.res.Configuration) {
+        super.onConfigurationChanged(c)
+        if (c.orientation != lastOrientation) {
+            lastOrientation = c.orientation
+            drag.cancel(); Popup.current?.dismiss()
+            root.post { buildHome(); drawer.refresh(); library.refresh(); if (notif.isOpen) notif.refreshAll() }
+        }
+    }
+
     override fun onResume() {
         super.onResume(); resumed = true
         if (prefs.rev != rev) { recreate(); return }
+        applyRotation(); lastOrientation = resources.configuration.orientation
         val before = repo.apps.size; repo.reload(); if (repo.apps.size != before) repo.notifyListeners()
         applyStatusBar(); refreshWidgets(); updateBadges(); drawer.refresh(); homeRecents?.refresh(); if (notif.isOpen) notif.refreshAll()
     }
@@ -186,6 +209,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (drawer.isOpen) { drawer.close(); had = true }
         if (notif.isOpen) { notif.close(); had = true }
         if (feed.isOpen) { feed.close(); had = true }
+        if (library.isOpen) { library.close(); had = true }
         if (listHome?.closePanels() == true) had = true
         return had
     }
@@ -200,6 +224,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
             drawer.isOpen -> drawer.close()
             notif.isOpen -> notif.close()
             feed.isOpen -> feed.back()
+            library.isOpen -> library.back()
             listHome?.closePanels() == true -> {}
             else -> if (prefs.homeMode == 0) pager.snapTo(0)
         }
@@ -248,6 +273,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         val side = Theme.dpi(12)
         homeBox.setPadding(insets[0] + side, insets[1], insets[2] + side, insets[3] + Theme.dpi(8))
         drawer.setPadding(insets[0], insets[1] + Theme.dpi(8), insets[2], maxOf(insets[3], ime))
+        library.setPadding(insets[0], insets[1], insets[2], maxOf(insets[3], ime))
         notif.setPadding(insets[0] + Theme.dpi(20), insets[1] + Theme.dpi(4), insets[2] + Theme.dpi(20), insets[3])
         feed.setPadding(insets[0], 0, insets[2], 0); feed.setInsets(insets[1], insets[3])
         (dropBar.layoutParams as FrameLayout.LayoutParams).apply { topMargin = insets[1]; leftMargin = insets[0] + side; rightMargin = insets[2] + side }
@@ -289,6 +315,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         pager.removeAllViews()
         pager.effect = prefs.transition; pager.infinite = prefs.infiniteScroll
         pager.onPullRight = if (prefs.feedOn && News.available(this)) ({ openFeed() }) else null
+        pager.onPullLeft = if (prefs.libraryOn) ({ openLibrary() }) else null
         pager.onPageChanged = { p -> indicator?.page = p }
         layout.pages.forEachIndexed { idx, items ->
             val g = CellLayout(this, idx, this).apply { cols = prefs.cols; rows = prefs.rows }
@@ -365,7 +392,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
 
     private val appsChanged: () -> Unit = {
         if (prefs.autoAddNew) autoAdd()
-        if (!drag.dragging) buildHome(); drawer.refresh()
+        if (!drag.dragging) buildHome(); drawer.refresh(); library.refresh()
     }
     private val signals: () -> Unit = { updateBadges() }
     private val tick = object : BroadcastReceiver() {
@@ -682,8 +709,11 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
             Actions.FIRST_PAGE -> if (prefs.homeMode == 0) pager.snapTo(0)
             Actions.TOGGLE_STATUS -> { prefs.statusBar = if (prefs.statusBar == 0) 1 else 0; applyStatusBar(); buildHome() }
             Actions.FEED -> openFeed()
+            Actions.LIBRARY -> openLibrary()
         }
     }
+
+    private fun openLibrary() { closeOverlays(); library.open() }
 
     private fun openFeed() {
         if (!News.available(this)) { Snack.show(root, "The news feed is in the standard build; this is the offline build"); return }
@@ -752,7 +782,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         private var startSpan = 0f
         private var twoY = 0f
 
-        private fun overlayOpen() = drawer.isOpen || notif.isOpen || feed.isOpen || folderView?.isOpen == true || resizing != null ||
+        private fun overlayOpen() = drawer.isOpen || notif.isOpen || feed.isOpen || library.isOpen || folderView?.isOpen == true || resizing != null ||
             Sheet.open.any { it.host === this } || Popup.current != null
 
         override fun dispatchTouchEvent(e: MotionEvent): Boolean {
@@ -783,6 +813,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
                         val dx = e.x - downX; val dy = e.y - downY
                         if (!claimed && abs(dy) > slop && abs(dy) > abs(dx) * 1.5f) { mode = 1; return true }
                         if (prefs.homeMode != 0 && dx > slop * 2 && abs(dx) > abs(dy) * 2) { mode = 4; return true }
+                        if (prefs.homeMode != 0 && prefs.libraryOn && dx < -slop * 2 && abs(dx) > abs(dy) * 2) { mode = 5; return true }
                     }
                 }
             }
@@ -800,6 +831,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
                         1 -> { val dy = e.y - downY; if (dy < 0) runAction(prefs.gUp, "up") else runAction(prefs.gDown, "down") }
                         2 -> {}
                         4 -> if (prefs.feedOn && News.available(context)) openFeed()
+                        5 -> openLibrary()
                     }
                     mode = 0
                 }

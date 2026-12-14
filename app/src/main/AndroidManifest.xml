@@ -84,7 +84,7 @@
             android:clearTaskOnLaunch="true"
             android:excludeFromRecents="true"
             android:resumeWhilePausing="true"
-            android:screenOrientation="nosensor"
+            android:screenOrientation="fullUser"
             android:windowSoftInputMode="adjustResize|stateHidden"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
             tools:ignore="DiscouragedApi,LockedOrientationActivity">

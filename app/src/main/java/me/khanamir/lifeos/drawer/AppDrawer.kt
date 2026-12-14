@@ -154,6 +154,8 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
 
     private fun hideKeyboard() { context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(field.windowToken, 0); field.clearFocus() }
 
+    /** More columns when the phone is sideways. */
+    private fun cols() = if (me.khanamir.lifeos.home.Metrics.landscape(context)) prefs.drawerCols + 3 else prefs.drawerCols
     private fun source(): List<AppEntry> = if (vault) repo.hiddenApps() else repo.visible()
     private fun main(): List<AppEntry> = source().filter { !it.isPrivate }
 
@@ -214,7 +216,7 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
                 is Search.Result.Convert -> out.add(Row.Card(r.text, r.value))
                 else -> {}
             } }
-            if (apps.isNotEmpty()) { out.add(Row.Header("Apps")); apps.take(prefs.drawerCols).let { out.add(Row.Grid(it)) }; apps.drop(prefs.drawerCols).take(10).forEach { out.add(Row.One(it)) } }
+            if (apps.isNotEmpty()) { out.add(Row.Header("Apps")); apps.take(cols()).let { out.add(Row.Grid(it)) }; apps.drop(cols()).take(10).forEach { out.add(Row.One(it)) } }
             val cmds = res.filterIsInstance<Search.Result.Command>()
             if (cmds.isNotEmpty()) { out.add(Row.Header("Settings and actions")); cmds.forEach { out.add(Row.Cmd(it)) } }
             out.add(Row.Web(q))
@@ -230,8 +232,8 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
             scroller.visibility = if (alpha && tab != "New" && apps.size > 20) VISIBLE else GONE
             if (prefs.drawerGrid) {
                 if (alpha && tab != "New") {
-                    apps.groupBy { letterOf(it) }.forEach { (letter, group) -> out.add(Row.Header(letter)); group.chunked(prefs.drawerCols).forEach { out.add(Row.Grid(it)) } }
-                } else apps.chunked(prefs.drawerCols).forEach { out.add(Row.Grid(it)) }
+                    apps.groupBy { letterOf(it) }.forEach { (letter, group) -> out.add(Row.Header(letter)); group.chunked(cols()).forEach { out.add(Row.Grid(it)) } }
+                } else apps.chunked(cols()).forEach { out.add(Row.Grid(it)) }
             } else {
                 var last = ""
                 apps.forEach { e -> val l = letterOf(e); if (alpha && l != last && tab != "New") { out.add(Row.Header(l)); last = l }; out.add(Row.One(e)) }
@@ -281,7 +283,7 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
                 orientation = LinearLayout.HORIZONTAL
                 r.apps.forEach { e -> addView(AppIconView(context, e, null, cb, DragSource.DRAWER, showLabel = true, labelColor = p.text1).apply {
                     setOnClickListener { cb.launch(e, this); close() } }, LinearLayout.LayoutParams(0, Theme.dpi(96), 1f)) }
-                repeat(prefs.drawerCols - r.apps.size) { addView(View(context), LinearLayout.LayoutParams(0, Theme.dpi(96), 1f)) }
+                repeat(cols() - r.apps.size) { addView(View(context), LinearLayout.LayoutParams(0, Theme.dpi(96), 1f)) }
             }
             is Row.One -> ListRow(context, r.e.label, if (r.e.isWork) "Work" else null, null, false, repo.icon(r.e, Theme.dpi(28))).apply {
                 layoutParams = AbsListView.LayoutParams(-1, Theme.dpi(56)); setPadding(Theme.dpi(8), 0, Theme.dpi(8), 0)

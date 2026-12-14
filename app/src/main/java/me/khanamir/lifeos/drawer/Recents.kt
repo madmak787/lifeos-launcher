@@ -48,7 +48,7 @@ class RecentStrip(ctx: Context, private val cb: HomeCallbacks, private val onWal
         shown = repo.recentApps(prefs.recentCount)
         row.removeAllViews()
         visibility = if (shown.isEmpty()) GONE else VISIBLE
-        val perScreen = minOf(5, prefs.recentCount)
+        val perScreen = minOf(if (me.khanamir.lifeos.home.Metrics.landscape(context)) 8 else 5, prefs.recentCount)
         val w = ((resources.displayMetrics.widthPixels - Theme.dpi(40)) / perScreen)
         val h = Theme.dpi(if (prefs.recentLabels) 92 else 68)
         shown.forEach { e ->

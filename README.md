@@ -66,6 +66,17 @@ Per icon:
   - settings shortcuts and actions (`wifi`, `battery`, `dnd`, `vault`, `standby`, `torch`…)
   - hand-off to your browser for web search
 
+## App Library
+Swipe left past the last home page (or anywhere in list home).
+- Apps sorted into folders automatically, on the phone: **UPI & payments, Banking, Investing, Quick delivery, Food, Shopping, Entertainment, Travel & rides, Social, AI, Work & productivity, Government & ID, Recharge & bills, Health & fitness, Learning, News & reading, Games, Photos & creativity, Utilities, Other**, plus **Suggestions** (recent apps) and **Recently added**
+- Cards in the iOS App Library style: tap one of the big icons to open that app, tap the small cluster to open the whole folder
+- **Your own folders**: create, rename (built-in ones too), reorder, delete; long-press any app to move it to another folder or back to its automatic one
+- Search at the top; swipe right to go back
+
+## Rotation
+- Follows Android's auto-rotate: turns with the phone when it's on, and stays in the orientation you locked (portrait or landscape) when it's off. Or fix it to portrait or landscape in Config
+- Everything adapts sideways: more drawer, library and tile columns; home icons drop their labels when cells get short
+
 ## Notifications and status bar
 - **Control Center** (swipe down on home): time, date and battery; Internet and Bluetooth cards; **up to 24 tiles** you pick and order (five per row); brightness with auto, and media, ring and alarm volume sliders; now playing
   - Tiles that switch right there: torch, Do not disturb, auto-rotate, auto-brightness, sound/vibrate/silent, focus timer. Wi-Fi, mobile data, Bluetooth, location, airplane, hotspot, NFC and cast show their live state and open Android's own panel, since Android 10+ doesn't let apps switch those. Long-press a tile for its full settings
