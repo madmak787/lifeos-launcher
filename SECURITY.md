@@ -63,3 +63,6 @@ No location permission is used. Results are kept in the app's private storage. T
 ## Suggestions and job alerts (v2.18)
 - Suggestions use a launch log kept in the app's private storage (package name, time, the app opened just before, headphones yes/no; last 800 launches) and, with usage access, Android's own usage events from the last 21 days, read on the phone. Nothing is uploaded. Settings → Recent apps → Forget learned habits deletes the log.
 - Job alerts, when you turn them on, fetch the same public job boards Discover uses (remotive.com, remoteok.com, jobicy.com, himalayas.app, arbeitnow.com, hn.algolia.com) in a background job every 3 hours, and post at most one notification a day. Matching runs on the phone. They need the notification permission.
+
+## Weekly backup (v2.19)
+Off until you pick a file. LIFE.OS keeps a lasting permission to that one file only (Android's Storage Access Framework; no storage permission) and rewrites it about once a week. If you pick a file in Google Drive or another cloud app, that app uploads it under your account; LIFE.OS itself sends nothing. The file contains your settings, layout, notes text, job tracker, player history and launch log in plain JSON, so keep it somewhere private. Turning it off releases the permission.

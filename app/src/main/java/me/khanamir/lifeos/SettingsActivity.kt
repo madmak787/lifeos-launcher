@@ -152,6 +152,12 @@ class SettingsActivity : Activity() {
             Sheet(root).title("Reset home layout?").item("Reset", danger = true) { LayoutStore.clear(this); prefs.layoutVersion = 0; changed() }.item("Cancel") {}.show() }
 
         section("Look")
+        row("Quick looks", me.khanamir.lifeos.data.Looks.current(this) ?: "Custom", "Monk, Hacker, Studio or LIFE.OS: theme, font, corners, icons and badges in one tap. Layout untouched") {
+            val s = Sheet(root).title("Quick looks", "Sets theme, accent, font, corners, icons, labels, badges and dimming. Your layout and apps stay as they are.")
+            me.khanamir.lifeos.data.Looks.all.forEach { l -> s.item(l.name, l.blurb, checked = me.khanamir.lifeos.data.Looks.current(this) == l.name) { me.khanamir.lifeos.data.Looks.apply(this, l); changed(); Snack.show(root, "${l.name} look on", "Undo") { me.khanamir.lifeos.data.Looks.undo(this); changed() } } }
+            if (me.khanamir.lifeos.data.Looks.canUndo(this)) s.button("Undo last look") { me.khanamir.lifeos.data.Looks.undo(this); changed() }
+            s.show()
+        }
         val lbs = listOf("Off", "Soft glow over your wallpaper", "Replace the wallpaper")
         row("Living background", lbs[prefs.livingBg.coerceIn(0, 2)], "Slow-drifting colour that follows the time of day (dawn, day, golden hour, night) and breathes with your music") { choose("Living background", lbs, prefs.livingBg) { prefs.livingBg = it } }
         row("Theme", Theme.PRESETS[prefs.theme]) { choose("Theme", Theme.PRESETS.toList(), prefs.theme) { prefs.theme = it } }
@@ -366,13 +372,24 @@ class SettingsActivity : Activity() {
         val rm = getSystemService(RoleManager::class.java)
         row("Default home app", if (rm?.isRoleHeld(RoleManager.ROLE_HOME) == true) "Yes" else "No") {
             try { @Suppress("DEPRECATION") startActivityForResult(rm!!.createRequestRoleIntent(RoleManager.ROLE_HOME), 1) } catch (e: Exception) { startSafely(Intent(Settings.ACTION_HOME_SETTINGS)) } }
-        row("Usage access", if (repo.hasUsageAccess()) "Allowed" else "Off", "Optional: most-used sorting") { startSafely(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
+        row("Usage access", if (repo.hasUsageAccess()) "Allowed" else "Off", "Optional: screen time, suggestions, recent apps opened elsewhere, data used today") { startSafely(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
         if (Build.VERSION.SDK_INT >= 33) row("Restricted settings", null, "If notification access is greyed out: App info → ⋮ → Allow restricted settings") {
             startSafely(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
         row("Granted at install", null, "Network state (status bar icons), expand status bar, request uninstall, biometrics, vibrate" + if (News.available(this)) ", internet (Discover, music, weather and speed widgets)" else "", onTap = null)
-        row("Never requested", null, "Location, contacts, SMS, calls, camera, microphone, files, accessibility, draw over apps, all-apps query", onTap = null)
+        row("Asked only when you use a feature", null, "Microphone (music sync, room music, voice notes), music files (offline MP3s), notifications (music player, job alerts, visualizer on lock), usage access (screen time, suggestions, data used today)", onTap = null)
+        row("Never requested", null, "Location, contacts, SMS, calls, camera, photos and videos, accessibility, draw over apps, all-apps query", onTap = null)
 
-        section("Backup")
+        section("Backup", note = "A backup holds settings, layout, notes, habits, job tracker and player history. Voice-memo audio and widgets from other apps aren't included.")
+        val auto = prefs.autoBackupUri.isNotBlank(); val last = Backup.lastAuto(this)
+        row("Automatic weekly backup", if (auto) "On" else "Off",
+            if (!auto) "Pick a file once, for example in Google Drive; LIFE.OS rewrites it every week"
+            else last?.let { (t, ok) -> (if (ok) "Last saved " else "Last try failed ") + java.time.Instant.ofEpochMilli(t).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM, HH:mm")) } ?: "Waiting for the first run") {
+            if (!auto) @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json")
+                .putExtra(Intent.EXTRA_TITLE, "lifeos-weekly-backup.json").addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION), REQ_AUTO)
+            else Sheet(root).title("Automatic weekly backup", "Saved to the file you picked, about once a week when the battery isn't low.")
+                .button("Turn off") { Backup.stopAuto(this); changed() }
+                .button("Back up now", primary = true) { Snack.show(root, if (Backup.runAuto(this)) "Backup saved" else "Couldn't write the backup file. Pick it again"); changed() }.show()
+        }
         row("Export", null, "Settings and layout to a file you choose") {
             @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, "lifeos-config.json"), REQ_EXPORT) }
         row("Import", null, "Widgets from other apps are skipped") {
@@ -422,9 +439,10 @@ class SettingsActivity : Activity() {
         if (resultCode != RESULT_OK) return
         when (requestCode) {
             REQ_EXPORT -> Snack.show(root, if (Backup.export(this, uri)) "Exported" else "Export failed")
+            REQ_AUTO -> { Backup.setAuto(this, uri); Snack.show(root, if (Backup.lastAuto(this)?.second == true) "Weekly backup on. First copy saved" else "Weekly backup on, but the first save failed"); changed() }
             REQ_IMPORT -> { val ok = Backup.import(this, uri); Snack.show(root, if (ok) "Imported" else "That isn't a LIFE.OS config"); if (ok) changed() }
         }
     }
 
-    companion object { const val REQ_EXPORT = 21; const val REQ_IMPORT = 22 }
+    companion object { const val REQ_EXPORT = 21; const val REQ_IMPORT = 22; const val REQ_AUTO = 23 }
 }

@@ -85,6 +85,12 @@ object Commands {
             "g", "google", "web", "search" -> listOf(cmd("Search the web: $rest", "Browser", Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY, rest)))
             "define", "meaning" -> listOf(cmd("Define \"$rest\"", "Web", Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY, "define $rest")))
             "snake", "groove" -> listOf(cmd("Music visualizer", "Lock and show") { action(Actions.SNAKE) })
+            "look", "theme" -> {
+                val l = me.khanamir.lifeos.data.Looks.find(rest)
+                if (l != null) listOf(cmd("Look: ${l.name}", l.blurb) { me.khanamir.lifeos.data.Looks.apply(ctx, l); say("${l.name} look on. Say \"look undo\" to go back"); (ctx as? android.app.Activity)?.recreate() })
+                else if (rest.trim().equals("undo", true)) listOf(cmd("Undo last look", "Puts your previous look back") { if (me.khanamir.lifeos.data.Looks.undo(ctx)) { say("Previous look back"); (ctx as? android.app.Activity)?.recreate() } else say("Nothing to undo") })
+                else me.khanamir.lifeos.data.Looks.all.map { lk -> cmd("Look: ${lk.name}", lk.blurb) { me.khanamir.lifeos.data.Looks.apply(ctx, lk); say("${lk.name} look on"); (ctx as? android.app.Activity)?.recreate() } }
+            }
             "journal" -> listOf(cmd("Journal: $rest", "Saved to Notes") { Notebook.add(ctx, "Journal\n$rest"); say("Saved to your journal") })
             else -> emptyList()
         }

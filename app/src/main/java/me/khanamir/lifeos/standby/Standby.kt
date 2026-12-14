@@ -110,7 +110,8 @@ class StandbyView(ctx: Context) : View(ctx) {
             val w = minOf(width * 0.5f, Theme.dp(220)); val h = Theme.dp(4)
             c.drawRoundRect(cx - w / 2, y, cx + w / 2, y + h, h, h, Theme.fill(0xFF2A2C30.toInt()))
             c.drawRoundRect(cx - w / 2, y, cx - w / 2 + (w * pct).toFloat(), y + h, h, h, Theme.fill(Theme.withAlpha(Theme.p.accent, 0.8f)))
-            c.drawText(String.format(Locale.US, "%.1f%% of life", pct * 100), cx, y + Theme.dp(22), small); y += Theme.dp(44)
+            val weeksLeft = java.time.temporal.ChronoUnit.WEEKS.between(java.time.LocalDate.now(), b.plusYears(prefs.horizonYears.toLong())).coerceAtLeast(0)
+            c.drawText(String.format(Locale.US, "%.1f%% of life · %,d weeks left", pct * 100, weeksLeft), cx, y + Theme.dp(22), small); y += Theme.dp(44)
         }
         if (prefs.standbyNotifs) {
             val repo = AppRepository.get(context)

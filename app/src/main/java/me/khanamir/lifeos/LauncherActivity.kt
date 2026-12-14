@@ -171,7 +171,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         Torch.init(this)
         if (!prefs.onboarded) root.post { onboarding() }
         // Background jobs aren't kept across reboots; the launcher starts at boot, so set them up here.
-        me.khanamir.lifeos.widgets.Utility.schedule(this); me.khanamir.lifeos.widgets.Utility.scheduleAlerts(this)
+        me.khanamir.lifeos.widgets.Utility.schedule(this); me.khanamir.lifeos.widgets.Utility.scheduleAlerts(this); me.khanamir.lifeos.data.Backup.scheduleAuto(this)
         if (intent?.action == me.khanamir.lifeos.feed.JobAlerts.ACTION_OPEN) root.post { feed.openJobs() }
     }
 

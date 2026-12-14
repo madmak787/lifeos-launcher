@@ -32,6 +32,11 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Looks and weekly backup (v2.19)
+- **Quick looks** (Settings → Look, or type `look hacker` in search): Monk (black, chalk, no labels or badges), Hacker (black, lime, monospace, square), Studio (graphite, blue, very round, soft glow) and LIFE.OS (the original). Each sets theme, accent, font, corners, icons, labels, badges and dimming together; your layout is untouched. Undo puts the previous look back (`look undo`).
+- **Automatic weekly backup**: Settings → Backup → pick a file once (Google Drive works through Android's file picker); LIFE.OS rewrites it about once a week. Backups now also carry the job tracker, player history and favourites, and learned habits. Voice-memo audio isn't included.
+- **Standby life line** now shows weeks left as well as the share of life lived (turn on in Settings → Standby → Lifespan bar; needs your birth date).
+
 ### Suggestions and job alerts (v2.18)
 - **Suggested for now**: the recent-apps row has two tabs, Suggested and Recent. Suggested ranks apps by your own habits: the time of day you usually open them, weekday or weekend, what you just opened (chat → camera), and whether headphones are connected. Recent launches count more (half weight every 14 days). It learns from LIFE.OS launches and, with usage access, Android's usage history; it needs about 20 launches before it shows anything. Worked out on the phone. "Forget learned habits" in Settings → Recent apps.
 - **Daily job alerts** (off by default): one notification a day, at or after the hour you pick, with up to five new jobs that match your Jobs preferences (skills, minimum pay, Remote/Gulf, perks). Never repeats a job it already showed you. Tap it to open Discover → Jobs. Turn on in Jobs → Preferences or Settings → News feed; "Send a test alert now" shows today's top matches.

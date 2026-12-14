@@ -327,6 +327,7 @@ class UtilityJob : JobService() {
                     Utility.JOB_WEATHER -> Utility.city(this)?.let { Utility.fetchWeatherNow(this, it) }
                     Utility.JOB_SPEED -> Utility.measure(this, manual = false)
                     Utility.JOB_ALERTS -> me.khanamir.lifeos.feed.JobAlerts.run(this)
+                    me.khanamir.lifeos.data.Backup.JOB_BACKUP -> me.khanamir.lifeos.data.Backup.runAuto(this)
                 }
             } catch (e: Exception) { Diag.caught("utility job", e) }
             jobFinished(params, false)

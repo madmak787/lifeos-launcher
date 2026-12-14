@@ -77,6 +77,7 @@ class Prefs private constructor(ctx: Context) {
     var speedEveryHours by i("speedEvery", 2) // 0 = only when tapped
     var speedWifiOnly by b("speedWifiOnly", true)
     var useFahrenheit by b("useF", false)
+    var autoBackupUri by s("autoBackupUri", "")   // file picked for the weekly backup (content:// URI)
     var snakeDj by b("snakeDj", true)         // club lights behind the visualizer
     var snakeLyrics by b("snakeLyrics", true) // synced lyrics on the visualizer
     var snakeDream by b("snakeDream", true)
