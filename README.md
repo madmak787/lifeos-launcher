@@ -88,7 +88,7 @@ Swipe left from the App Library. The screen is split in two.
 
 ## Music visualizer
 Two styles while anything plays, in any app (long-press to switch):
-- **Groove** (default): catches the beat in the live sound. On every kick the centre punches, a ring goes out and the whole scene nods; 72 mirrored bars spread with the music; the real sound wave flows below in three ribbons; colours step on each beat, sparks on strong ones
+- **Groove** (default): catches the beat in the live sound. The song's album art turns like a vinyl record in the centre and punches on every kick; a colour-wheel ring of 96 mirrored bars, an orbit with circling dots and beat rings around it; six silk ribbons below, each following its own slice of the music from bass to highs, glowing where they overlap; a halo that breathes with the beat, dust that drifts up with the highs, sparks on strong beats; the whole scene nods on every beat; curated palettes change every 16 beats
 - **Snake**: a neon rainbow snake roams the screen, curls into loops, grows music bars along its body and lunges on the beat
 - **Sync to music** (recommended) makes it follow the real beat; a button on the screen asks once
 - **On lock**: lock the phone while music plays and the screen comes back on, dim and almost all black, with the snake running over the lock screen; it sleeps again 20 seconds after the music stops. Uses Android's full-screen notification (how alarm screens appear), since no app can draw on a screen that's off
@@ -106,7 +106,7 @@ Two styles while anything plays, in any app (long-press to switch):
   - Tiles that switch right there: torch, Do not disturb, auto-rotate, auto-brightness, sound/vibrate/silent, focus timer. Wi-Fi, mobile data, Bluetooth, location, airplane, hotspot, NFC and cast show their live state and open Android's own panel, since Android 10+ doesn't let apps switch those. Long-press a tile for its full settings
   - Notifications sorted into **Conversations, Notifications and Silent**, grouped by app with "N more", message threads shown, the app's own buttons, **quick reply**, snooze 1 hour, per-app clear, swipe left or right to dismiss
   - Swipe up to close; pull down again at the top to open Android's own shade
-  - **Little characters** play scenes, up to four at once: peeking over cards and from edges, a chase, hide and seek, a nap with Zzz's, a conga line, a floating balloon, a walk along a card's edge, and a welcome when you open it. Tap one and it jumps; scroll and the peekers duck. Off in Config if you prefer
+  - **Little characters**: built mix-and-match from 24 body shapes, colours, 7 eye styles and 6 mouths, playing 22 behaviours anywhere on the screen: peeking from behind cards and icons, from every edge, hanging from the top, climbing a card's side, walking a card's edge, waddling, hopping, rolling, dropping in with a bounce, floating, thinking with a bubble, sleeping, dancing, spinning, waving, sneezing, and pair scenes (meeting with a heart, chase, hide and seek, conga). Up to five at once, and the director avoids repeating recent characters, scenes and places. Tap one and it jumps; scroll and the peekers duck
   - Android doesn't let any app replace its system notification shade, so Control Center is LIFE.OS's own pull-down
 - **Quick tiles**: torch, internet, Bluetooth, volume, do not disturb, display, standby, settings
 - **Media card** with artwork and controls

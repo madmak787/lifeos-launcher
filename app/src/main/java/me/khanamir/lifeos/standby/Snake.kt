@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
 import android.media.audiofx.Visualizer
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
@@ -129,6 +130,12 @@ object PlayingNow {
             ?: if (Player.playing) Player.current?.let { "${it.title} · ${it.artist}" } else null
     } catch (e: Exception) { if (Player.playing) Player.current?.title else null }
     fun any(ctx: Context) = Player.playing || title(ctx) != null
+    /** Artwork of what's playing, if the app shares it. */
+    fun art(ctx: Context): android.graphics.Bitmap? = try {
+        val msm = ctx.getSystemService(MediaSessionManager::class.java)
+        val md = msm?.getActiveSessions(SignalService.component(ctx))?.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }?.metadata
+        md?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ART) ?: md?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART) ?: md?.getBitmap(android.media.MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+    } catch (e: Exception) { null }
 }
 
 /**
@@ -238,92 +245,160 @@ class MusicSnakeView(ctx: Context, private val demo: Boolean = false) : View(ctx
 }
 
 /**
- * Groove: built so you nod along. A centre circle punches on every kick, sends out a ring and nudges the whole
- * scene down and back (a nod); 72 mirrored bars spread out with the music; the sound wave flows below in three
- * soft ribbons; colours step on each beat; sparks on strong beats. All on black, so most pixels stay off.
+ * Groove: built so you nod along, with a lot of detail.
+ * - Centre: the song's album art turning like a vinyl record (or a glowing disc), punching on every kick
+ * - A colour-wheel ring of 96 mirrored bars, a thin orbit with dots circling it, beat rings going out
+ * - Six silk ribbons below, each following its own slice of the music (bass to highs), glowing where they overlap
+ * - A soft halo that breathes with the beat, dust drifting up with the highs, sparks on strong beats
+ * - The whole scene dips and springs back on every beat (the nod); palettes change every 16 beats
  */
 class GrooveView(ctx: Context, private val demo: Boolean = false) : View(ctx) {
     private val prefs = Prefs.get(ctx)
     private var last = SystemClock.uptimeMillis(); private val t0 = last
     private var title: String? = null; private var titleAt = 0L; private var playing = false
-    private var hue = 190f; private var hueTarget = 190f; private var seenBeats = 0
-    private var nod = 0f; private var core = 1f
-    private val rings = ArrayList<FloatArray>()   // radius, alpha, hue
-    private val sparks = ArrayList<FloatArray>()  // x, y, vx, vy, life, hue
+    private var art: android.graphics.Bitmap? = null
+    private var seen = 0; private var nod = 0f; private var core = 1f; private var spinA = 0f
+    private var palette = 0; private var mix = 1f
+    private val rings = ArrayList<FloatArray>(); private val sparks = ArrayList<FloatArray>(); private val dust = ArrayList<FloatArray>()
     private val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND; style = Paint.Style.STROKE }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND }
+    private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply { blendMode = android.graphics.BlendMode.PLUS }
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND; blendMode = android.graphics.BlendMode.PLUS }
+    private val ribbon = Paint(Paint.ANTI_ALIAS_FLAG).apply { blendMode = android.graphics.BlendMode.PLUS }
     private val path = android.graphics.Path()
-    private val hsv = FloatArray(3)
     private val smooth = FloatArray(Spectrum.N)
     private val clockP = Theme.text(0x99FFFFFF.toInt(), 44f, Type.medium, tabular = true).apply { textAlign = Paint.Align.CENTER }
     private val small = Theme.text(0x80FFFFFF.toInt(), 14f).apply { textAlign = Paint.Align.CENTER }
+    private val matrix = android.graphics.Matrix()
+
+    companion object {
+        /** Curated palettes: each is five colours that sit well together on black. */
+        val PALETTES = arrayOf(
+            intArrayOf(0xFF7F5AF0.toInt(), 0xFF2CB1FF.toInt(), 0xFF00F5A0.toInt(), 0xFFFFD166.toInt(), 0xFFFF5DA2.toInt()),
+            intArrayOf(0xFFFF6B6B.toInt(), 0xFFFFA94D.toInt(), 0xFFFFE66D.toInt(), 0xFF4ECDC4.toInt(), 0xFF5568FE.toInt()),
+            intArrayOf(0xFF00D2FF.toInt(), 0xFF3A7BD5.toInt(), 0xFF8E2DE2.toInt(), 0xFFF000FF.toInt(), 0xFF00FFA3.toInt()),
+            intArrayOf(0xFFFF9A8B.toInt(), 0xFFFF6A88.toInt(), 0xFFB721FF.toInt(), 0xFF21D4FD.toInt(), 0xFFFDEB71.toInt()),
+            intArrayOf(0xFF43E97B.toInt(), 0xFF38F9D7.toInt(), 0xFF4FACFE.toInt(), 0xFFF093FB.toInt(), 0xFFF5576C.toInt()),
+        )
+    }
     init { setBackgroundColor(Color.BLACK); setLayerType(LAYER_TYPE_HARDWARE, null) }
     override fun onAttachedToWindow() { super.onAttachedToWindow(); Spectrum.start(context) }
     override fun onDetachedFromWindow() { Spectrum.stop(); super.onDetachedFromWindow() }
-    private fun col(h: Float, s: Float, v: Float, a: Int): Int { hsv[0] = ((h % 360) + 360) % 360; hsv[1] = s; hsv[2] = v; return Color.HSVToColor(a.coerceIn(0, 255), hsv) }
+
+    private fun pc(i: Int): Int {   // palette colour, cross-fading after a palette change
+        val a = PALETTES[palette][((i % 5) + 5) % 5]; val b = PALETTES[(palette + PALETTES.size - 1) % PALETTES.size][((i % 5) + 5) % 5]
+        return blend(b, a, mix)
+    }
+    private fun alpha(c: Int, a: Int) = (c and 0x00FFFFFF) or (a.coerceIn(0, 255) shl 24)
+    private fun blend(x: Int, y: Int, f: Float): Int {
+        fun ch(v: Int, sh: Int) = (v shr sh) and 0xFF
+        val r = (ch(x, 16) + (ch(y, 16) - ch(x, 16)) * f).toInt(); val g = (ch(x, 8) + (ch(y, 8) - ch(x, 8)) * f).toInt(); val b = (ch(x, 0) + (ch(y, 0) - ch(x, 0)) * f).toInt()
+        return Color.rgb(r, g, b)
+    }
 
     override fun onDraw(c: Canvas) {
         val now = SystemClock.uptimeMillis(); val dt = ((now - last) / 1000f).coerceIn(0f, 0.05f); last = now
         val t = (now - t0) / 1000f
-        if (now - titleAt > 2000) { title = PlayingNow.title(context); playing = demo || title != null || Player.playing; titleAt = now }
+        if (now - titleAt > 2000) { title = PlayingNow.title(context); art = PlayingNow.art(context); playing = demo || title != null || Player.playing; titleAt = now }
         Spectrum.step(playing, t)
-        val pulse = Spectrum.pulse
-        if (Spectrum.beats != seenBeats) {     // on each beat: new colour, a ring, the nod, sparks on strong ones
-            seenBeats = Spectrum.beats; hueTarget += 28f
-            rings.add(floatArrayOf(0f, 1f, hue)); nod = 1f
-            if (Spectrum.bass() > 0.55f) repeat(14) { val a = (Math.random() * 2 * PI).toFloat(); val v = Theme.dp(160 + (Math.random() * 260).toFloat())
-                sparks.add(floatArrayOf(width / 2f, height * 0.45f, cos(a) * v, sin(a) * v, 0.9f, hue + (Math.random() * 60).toFloat())) }
+        val pulse = Spectrum.pulse; val bass = Spectrum.bass()
+        if (Spectrum.beats != seen) {
+            seen = Spectrum.beats; nod = 1f; rings.add(floatArrayOf(0f, 1f, (seen % 5).toFloat()))
+            if (seen % 16 == 0) { palette = (palette + 1) % PALETTES.size; mix = 0f }
+            if (bass > 0.5f) repeat(18) { val a = (Math.random() * 2 * PI).toFloat(); val v = Theme.dp(180 + (Math.random() * 300).toFloat())
+                sparks.add(floatArrayOf(width / 2f, height * 0.42f, cos(a) * v, sin(a) * v, 1f, (Math.random() * 5).toFloat())) }
         }
-        hue += (hueTarget - hue) * min(1f, dt * 4f)
+        mix = min(1f, mix + dt * 0.8f)
         nod += (0f - nod) * min(1f, dt * 7f)
-        core += ((1f + pulse * 0.22f) - core) * min(1f, dt * 18f)
-        for (i in 0 until Spectrum.N) smooth[i] += (Spectrum.bands[i] - smooth[i]) * min(1f, dt * 20f)
+        core += ((1f + pulse * 0.16f) - core) * min(1f, dt * 18f)
+        spinA += dt * (12f + bass * 40f)
+        for (i in 0 until Spectrum.N) smooth[i] += (Spectrum.bands[i] - smooth[i]) * min(1f, dt * 18f)
+        fun group(a: Int, b: Int): Float { var s = 0f; for (i in a until b) s += smooth[i]; return s / (b - a) }
 
-        val cx = width / 2f; val cy = height * 0.45f + nod * Theme.dp(10)      // the nod
-        val base = min(width, height) * 0.16f * core
+        val land = width > height
+        val cx = width / 2f; val cy = height * (if (land) 0.44f else 0.42f) + nod * Theme.dp(10)
+        val base = min(width, height) * (if (land) 0.17f else 0.19f) * core
 
-        // Rings travel out from the core on each beat.
-        rings.forEach { it[0] += dt * Theme.dp(420); it[1] -= dt * 1.1f }
+        // Halo that breathes with the beat.
+        val halo = android.graphics.RadialGradient(cx, cy, base * 3.2f, intArrayOf(alpha(pc(0), (60 + pulse * 90).toInt()), alpha(pc(2), 25), 0), floatArrayOf(0f, 0.45f, 1f), android.graphics.Shader.TileMode.CLAMP)
+        fill.shader = halo; c.drawCircle(cx, cy, base * 3.2f, fill); fill.shader = null
+
+        // Dust drifting up with the highs.
+        val highs = group(30, 48)
+        if (dust.size < 70 && Math.random() < 0.6 + highs) dust.add(floatArrayOf((Math.random() * width).toFloat(), height + 10f, (Math.random() * 0.6 + 0.4).toFloat(), (Math.random() * 5).toFloat()))
+        dust.forEach { it[1] -= dt * Theme.dp(30 + 140 * highs) * it[2]; it[0] += sin(t + it[3]) * dt * Theme.dp(8) }
+        dust.removeAll { it[1] < -10 }
+        dust.forEach { glow.color = alpha(pc(it[3].toInt()), (90 * it[2]).toInt()); c.drawCircle(it[0], it[1], Theme.dp(1.4f) * it[2] * (1 + highs), glow) }
+
+        // Beat rings.
+        rings.forEach { it[0] += dt * Theme.dp(460); it[1] -= dt * 1.0f }
         rings.removeAll { it[1] <= 0f }
-        rings.forEach { line.strokeWidth = Theme.dp(2.5f); line.color = col(it[2], 0.7f, 1f, (it[1] * 160).toInt()); c.drawCircle(cx, cy, base + it[0], line) }
+        rings.forEach { line.strokeWidth = Theme.dp(2f); line.color = alpha(pc(it[2].toInt()), (it[1] * 150).toInt()); c.drawCircle(cx, cy, base * 1.12f + it[0], line) }
 
-        // 72 bars around the core, mirrored so it stays balanced; low notes at the bottom, highs at the top.
-        val n = 72; val maxLen = min(width, height) * 0.24f
+        // Colour-wheel ring of 96 mirrored bars.
+        val n = 96; val maxLen = min(width, height) * (if (land) 0.2f else 0.24f); val r0 = base * 1.12f
+        val sweep = android.graphics.SweepGradient(cx, cy, intArrayOf(pc(0), pc(1), pc(2), pc(3), pc(4), pc(0)), null)
+        matrix.setRotate(spinA * 0.5f, cx, cy); sweep.setLocalMatrix(matrix)
+        bar.shader = sweep; bar.strokeWidth = (2 * PI.toFloat() * r0 / n) * 0.5f
         for (i in 0 until n) {
-            val half = i % (n / 2); val mirror = if (i < n / 2) half else n / 2 - 1 - half
-            val band = smooth[(mirror * (Spectrum.N - 1)) / (n / 2 - 1)]
+            val half = i % (n / 2); val m = if (i < n / 2) half else n / 2 - 1 - half
+            val band = smooth[(m * (Spectrum.N - 1)) / (n / 2 - 1)]
             val a = (i.toFloat() / n) * 2 * PI.toFloat() + PI.toFloat() / 2
-            val len = Theme.dp(4) + band * maxLen * (0.6f + 0.4f * pulse)
+            val len = Theme.dp(3) + band * maxLen * (0.65f + 0.35f * pulse)
             val ca = cos(a); val sa = sin(a)
-            bar.strokeWidth = (2 * PI.toFloat() * base / n) * 0.55f
-            bar.color = col(hue + mirror * 3.2f, 0.75f, 1f, 235)
-            c.drawLine(cx + ca * (base + Theme.dp(6)), cy + sa * (base + Theme.dp(6)), cx + ca * (base + Theme.dp(6) + len), cy + sa * (base + Theme.dp(6) + len), bar)
+            c.drawLine(cx + ca * r0, cy + sa * r0, cx + ca * (r0 + len), cy + sa * (r0 + len), bar)
+            if (band > 0.55f) { glow.color = alpha(pc(m / 10), 180); c.drawCircle(cx + ca * (r0 + len + Theme.dp(5)), cy + sa * (r0 + len + Theme.dp(5)), Theme.dp(1.6f), glow) }
         }
-        // The core: a soft halo and a solid disc that punches on the beat.
-        fill.color = col(hue, 0.8f, 1f, (40 + pulse * 70).toInt()); c.drawCircle(cx, cy, base * 1.35f, fill)
-        fill.color = col(hue, 0.65f, 1f, 255); c.drawCircle(cx, cy, base, fill)
-        fill.color = Color.BLACK; c.drawCircle(cx, cy, base * (0.42f + Spectrum.bass() * 0.12f), fill)
+        bar.shader = null
 
-        // The sound wave, three ribbons flowing across the lower part.
-        val wy = height * 0.8f + nod * Theme.dp(6)
-        for (k in 0 until 3) {
-            path.reset(); val amp = Theme.dp(34) * (1f - k * 0.25f) * (0.6f + Spectrum.bass())
-            val w = Spectrum.wave; val step = width / (w.size - 1f)
-            for (i in w.indices) { val x = i * step; val y = wy + (w[(i + k * 9) % w.size]) * amp + sin(i * 0.08f + t * 2f + k) * Theme.dp(4)
-                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }
-            line.strokeWidth = Theme.dp(2.2f - k * 0.5f); line.color = col(hue + 40 + k * 30, 0.6f, 1f, 200 - k * 55)
-            c.drawPath(path, line)
+        // Thin orbit with three dots circling, speed follows the bass.
+        line.strokeWidth = Theme.dp(1.2f); line.color = alpha(pc(1), 120); c.drawCircle(cx, cy, base * 1.04f, line)
+        for (k in 0 until 3) { val a = (spinA * (1.5f + k * 0.4f) + k * 120f) * PI.toFloat() / 180f
+            glow.color = alpha(pc(k + 2), 230); c.drawCircle(cx + cos(a) * base * 1.04f, cy + sin(a) * base * 1.04f, Theme.dp(2.6f), glow) }
+
+        // Centre: album art turning like a record, or a glowing disc.
+        val disc = base * 0.96f
+        c.save(); val clip = android.graphics.Path(); clip.addCircle(cx, cy, disc, android.graphics.Path.Direction.CW); c.clipPath(clip)
+        val bm = art
+        if (bm != null) { c.save(); c.rotate(spinA, cx, cy); c.drawBitmap(bm, null, RectF(cx - disc, cy - disc, cx + disc, cy + disc), fill); c.restore()
+            fill.color = 0x55000000; c.drawCircle(cx, cy, disc, fill)
+            line.blendMode = null; line.color = 0x22FFFFFF; line.strokeWidth = Theme.dp(1f); for (k in 1..4) c.drawCircle(cx, cy, disc * (0.35f + k * 0.15f), line); line.blendMode = android.graphics.BlendMode.PLUS }
+        else { fill.shader = android.graphics.RadialGradient(cx - disc * 0.3f, cy - disc * 0.3f, disc * 1.6f, intArrayOf(pc(1), pc(0), alpha(pc(4), 255)), null, android.graphics.Shader.TileMode.CLAMP); c.drawCircle(cx, cy, disc, fill); fill.shader = null }
+        c.restore()
+        fill.color = Color.BLACK; c.drawCircle(cx, cy, disc * (0.14f + bass * 0.05f), fill)
+        line.strokeWidth = Theme.dp(1.5f); line.color = alpha(Color.WHITE, (60 + pulse * 120).toInt()); c.drawCircle(cx, cy, disc, line)
+
+        // Six silk ribbons: bass is the big slow wave, highs the fine fast ones; tapered at both ends.
+        val wy = height * (if (land) 0.84f else 0.8f) + nod * Theme.dp(6)
+        val groups = listOf(group(0, 4), group(4, 9), group(9, 16), group(16, 24), group(24, 34), group(34, 48))
+        val steps = 64
+        for (k in 0 until 6) {
+            val level = groups[k]; val amp = Theme.dp(10) + level * Theme.dp(if (land) 46f else 64f) * (1f + pulse * 0.35f)
+            val freq = 1.4f + k * 0.55f; val speed = 0.9f + k * 0.35f; val ph = k * 1.3f
+            path.reset()
+            for (i in 0..steps) { val u = i / steps.toFloat(); val env = Math.pow(sin(u * PI).toDouble(), 1.6).toFloat()
+                val y = wy - env * amp * sin(u * freq * 2 * PI.toFloat() + t * speed + ph); if (i == 0) path.moveTo(0f, y) else path.lineTo(u * width, y) }
+            for (i in steps downTo 0) { val u = i / steps.toFloat(); val env = Math.pow(sin(u * PI).toDouble(), 1.6).toFloat()
+                val y = wy + env * amp * 0.35f * sin(u * freq * 2 * PI.toFloat() + t * speed + ph + 0.8f); path.lineTo(u * width, y) }
+            path.close()
+            ribbon.shader = android.graphics.LinearGradient(0f, 0f, width.toFloat(), 0f, intArrayOf(alpha(pc(k), 0), alpha(pc(k), 70), alpha(pc(k + 1), 90), alpha(pc(k + 2), 0)), null, android.graphics.Shader.TileMode.CLAMP)
+            c.drawPath(path, ribbon)
+            path.reset()
+            for (i in 0..steps) { val u = i / steps.toFloat(); val env = Math.pow(sin(u * PI).toDouble(), 1.6).toFloat()
+                val y = wy - env * amp * sin(u * freq * 2 * PI.toFloat() + t * speed + ph); if (i == 0) path.moveTo(0f, y) else path.lineTo(u * width, y) }
+            line.shader = android.graphics.LinearGradient(0f, 0f, width.toFloat(), 0f, intArrayOf(alpha(pc(k), 0), alpha(pc(k), 230), alpha(pc(k + 1), 230), alpha(pc(k + 2), 0)), null, android.graphics.Shader.TileMode.CLAMP)
+            line.strokeWidth = Theme.dp(1.6f + (5 - k) * 0.25f); c.drawPath(path, line); line.shader = null
         }
+        ribbon.shader = null
 
         // Sparks.
-        sparks.forEach { it[0] += it[2] * dt; it[1] += it[3] * dt; it[3] += Theme.dp(500) * dt; it[4] -= dt }
+        sparks.forEach { it[0] += it[2] * dt; it[1] += it[3] * dt; it[3] += Theme.dp(500) * dt; it[4] -= dt * 1.1f }
         sparks.removeAll { it[4] <= 0 }
-        sparks.forEach { fill.color = col(it[5], 0.6f, 1f, (it[4] * 280).toInt()); c.drawCircle(it[0], it[1], Theme.dp(2.6f), fill) }
+        sparks.forEach { glow.color = alpha(pc(it[5].toInt()), (it[4] * 255).toInt()); c.drawCircle(it[0], it[1], Theme.dp(2.4f), glow) }
 
         if (prefs.snakeClock) {
-            c.drawText(LocalTime.now().format(DateTimeFormatter.ofPattern(if (android.text.format.DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm")), cx, height * 0.1f, clockP)
-            title?.let { var s = it; while (small.measureText(s) > width * 0.85f && s.length > 4) s = s.dropLast(2); c.drawText(if (s != it) "$s…" else s, cx, height * 0.95f, small) }
+            c.drawText(LocalTime.now().format(DateTimeFormatter.ofPattern(if (android.text.format.DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm")), cx, height * (if (land) 0.12f else 0.1f), clockP)
+            title?.let { var s = it; while (small.measureText(s) > width * 0.85f && s.length > 4) s = s.dropLast(2); c.drawText(if (s != it) "$s…" else s, cx, height * 0.96f, small) }
         }
         postInvalidateOnAnimation()
     }
