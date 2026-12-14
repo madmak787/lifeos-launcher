@@ -22,6 +22,12 @@
 
     <!-- Package visibility: only what the launcher needs, no QUERY_ALL_PACKAGES -->
     <queries>
+        <!-- Job apps that Jobs searches open directly when installed (you're already signed in there). -->
+        <package android:name="com.linkedin.android" />
+        <package android:name="com.naukrigulf.app" />
+        <package android:name="com.bayt" />
+        <package android:name="com.indeed.android.jobsearch" />
+        <package android:name="naukriApp.appModules.login" />
         <!-- Every app that has a home-screen icon. This is how a launcher sees your apps without QUERY_ALL_PACKAGES. -->
         <intent>
             <action android:name="android.intent.action.MAIN" />

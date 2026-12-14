@@ -60,8 +60,8 @@ class Story(
 
 /** Lists come only from these four public APIs, and only while the feed is open. No account, no identifiers. */
 object News {
-    val HOSTS = setOf("dev.to", "hn.algolia.com", "api.github.com", "lobste.rs")
-    val SOURCES = linkedMapOf("devto" to "dev.to", "hn" to "Hacker News", "github" to "GitHub", "lobsters" to "Lobsters")
+    val HOSTS = setOf("dev.to", "hn.algolia.com", "api.github.com", "lobste.rs", "www.reddit.com")
+    val SOURCES = linkedMapOf("devto" to "dev.to", "hn" to "Hacker News", "github" to "GitHub", "lobsters" to "Lobsters", "reddit" to "Reddit")
 
     private val exec = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
@@ -92,6 +92,7 @@ object News {
             if ("hn" in on) try { out.add(hn()) } catch (e: Exception) { failures++ }
             if ("github" in on) try { out.add(github()) } catch (e: Exception) { failures++ }
             if ("lobsters" in on) try { out.add(lobsters()) } catch (e: Exception) { failures++ }
+            if ("reddit" in on) try { out.add(reddit(p.feedSubs)) } catch (e: Exception) { failures++ }
             val mixed = ArrayList<Story>(); val seen = HashSet<String>(); var i = 0
             while (out.any { i < it.size }) { out.forEach { l -> l.getOrNull(i)?.let { if (seen.add(it.url)) mixed.add(it) } }; i++ }
             main.post {
@@ -150,6 +151,22 @@ object News {
         }
     }
 
+    /** Public Reddit listing JSON, no account. Skips pinned and NSFW posts. */
+    private fun reddit(subs: String): List<Story> {
+        val list = subs.split(",").map { it.trim().removePrefix("r/").replace(Regex("[^A-Za-z0-9_]"), "") }.filter { it.isNotEmpty() }.take(10)
+        if (list.isEmpty()) return emptyList()
+        val a = JSONObject(get("https://www.reddit.com/r/${list.joinToString("+")}/hot.json?limit=40&raw_json=1")).getJSONObject("data").getJSONArray("children")
+        val out = ArrayList<Story>()
+        for (i in 0 until a.length()) {
+            val o = a.getJSONObject(i).getJSONObject("data")
+            if (o.optBoolean("stickied") || o.optBoolean("over_18")) continue
+            val img = o.optJSONObject("preview")?.optJSONArray("images")?.optJSONObject(0)?.optJSONObject("source")?.optString("url")?.takeIf { it.startsWith("https") }
+            Story("Reddit", o.optString("permalink"), o.optString("title"), "https://www.reddit.com" + o.optString("permalink"), "u/" + o.optString("author"), img,
+                o.optString("selftext").take(220), listOf("r/" + o.optString("subreddit")), (o.optDouble("created_utc") * 1000).toLong(), o.optInt("score"), o.optInt("num_comments"), 0).also { out.add(it) }
+        }
+        return out.take(25)
+    }
+
     private fun lobsters(): List<Story> {
         val a = JSONArray(get("https://lobste.rs/hottest.json"))
         return List(minOf(a.length(), 18)) { i ->
@@ -163,8 +180,8 @@ object News {
 
 /** Source badge colours, used only to tell sources apart. */
 object SourceArt {
-    fun color(s: String) = when (s) { "dev.to" -> 0xFF3B49DF.toInt(); "Hacker News" -> 0xFFFF6600.toInt(); "GitHub" -> 0xFF8B949E.toInt(); else -> 0xFFAC130D.toInt() }
-    fun short(s: String) = when (s) { "dev.to" -> "DEV"; "Hacker News" -> "Y"; "GitHub" -> "GH"; else -> "L" }
+    fun color(s: String) = when (s) { "dev.to" -> 0xFF3B49DF.toInt(); "Hacker News" -> 0xFFFF6600.toInt(); "GitHub" -> 0xFF8B949E.toInt(); "Reddit" -> 0xFFFF4500.toInt(); else -> 0xFFAC130D.toInt() }
+    fun short(s: String) = when (s) { "dev.to" -> "DEV"; "Hacker News" -> "Y"; "GitHub" -> "GH"; "Reddit" -> "R"; else -> "L" }
     /** Typographic cover for stories without a picture: the site's domain on a tinted plate. */
     fun draw(c: Canvas, r: RectF, s: Story) {
         val base = color(s.source)
@@ -206,10 +223,12 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
     private val content = LinearLayout(ctx)
     private val scroll = ScrollView(ctx)
     private val searchBox = EditText(ctx)
-    private var tab = 0          // 0 for you, 1 saved, 2 search
+    private var tab = 0          // 0 for you, 1 jobs, 2 saved, 3 search
+    private var jobView: JobView? = null
+    private val jobsTab = JobsTab(this, startSafely, { j -> openJob(j) }, { if (isOpen) render() })
     private var filter = "All"
     private var reader: ArticleView? = null
-    private val nav = NavPill(ctx) { i -> tab = i; if (i == 2) focusSearch() else hideKeyboard(); render() }
+    private val nav = NavPill(ctx) { i -> tab = i; if (i == 3) focusSearch() else hideKeyboard(); if (i == 1) Jobs.refresh(context, false) { if (isOpen) render() }; scroll.scrollTo(0, 0); render() }
     private var topInset = 0; private var bottomInset = 0
 
     init {
@@ -219,14 +238,14 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
         content.setPadding(Theme.dpi(16), 0, Theme.dpi(16), Theme.dpi(120))
         scroll.addView(content); scroll.isVerticalScrollBarEnabled = false; scroll.overScrollMode = OVER_SCROLL_NEVER
         addView(scroll, LayoutParams(-1, -1))
-        addView(nav, LayoutParams(Theme.dpi(220), Theme.dpi(64), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = Theme.dpi(20) })
+        addView(nav, LayoutParams(Theme.dpi(272), Theme.dpi(64), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = Theme.dpi(20) })
         Theme.style(searchBox, p.text1, 16f); searchBox.setHintTextColor(p.text3); searchBox.hint = "Search stories"
         searchBox.background = roundBg(p.surface, 26f); searchBox.setPadding(Theme.dpi(20), 0, Theme.dpi(20), 0)
         searchBox.isSingleLine = true; searchBox.imeOptions = EditorInfo.IME_ACTION_SEARCH
         searchBox.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-            override fun afterTextChanged(s: Editable?) { if (tab == 2) renderList() }
+            override fun afterTextChanged(s: Editable?) { if (tab == 3) renderList() }
         })
     }
 
@@ -234,7 +253,16 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
         topInset = top; bottomInset = bottom
         scroll.setPadding(0, top, 0, 0); scroll.clipToPadding = false
         (nav.layoutParams as LayoutParams).bottomMargin = bottom + Theme.dpi(16); nav.requestLayout()
-        reader?.setInsets(top, bottom)
+        reader?.setInsets(top, bottom); jobView?.setInsets(top, bottom)
+    }
+
+    private fun openJob(j: Job) {
+        hideKeyboard()
+        val v = JobView(context, j, startSafely) { jobView = null; if (isOpen) render() }
+        jobView = v
+        addView(v, LayoutParams(-1, -1)); v.setInsets(topInset, bottomInset)
+        v.translationX = resources.displayMetrics.widthPixels.toFloat()
+        v.animate().translationX(0f).setDuration(Theme.ENTER + 40).setInterpolator(Theme.EASE).start()
     }
 
     fun open() {
@@ -246,16 +274,20 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
 
     fun back(): Boolean {
         reader?.let { return it.back() }
+        jobView?.let { it.close(); return true }
         close(); return true
     }
 
     fun close() {
         if (!isOpen) return
-        reader?.close(); isOpen = false; hideKeyboard()
+        reader?.close(); jobView?.close(); isOpen = false; hideKeyboard()
         animate().translationX(-width.toFloat()).setDuration(Theme.ENTER).setInterpolator(Theme.EASE).withEndAction { visibility = GONE; translationX = 0f }.start()
     }
 
-    private fun load(force: Boolean) { News.refresh(context, force) { if (isOpen) render() }; render() }
+    private fun load(force: Boolean) {
+        if (tab == 1) Jobs.refresh(context, force) { if (isOpen) render() } else News.refresh(context, force) { if (isOpen) render() }
+        render()
+    }
 
     private fun focusSearch() { searchBox.post { searchBox.requestFocus(); context.getSystemService(InputMethodManager::class.java)?.showSoftInput(searchBox, 0) } }
     private fun hideKeyboard() { context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(searchBox.windowToken, 0) }
@@ -268,14 +300,15 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
         val head = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(Theme.dpi(4), Theme.dpi(12), 0, Theme.dpi(8)) }
         val titles = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         titles.addView(TextView(context).apply { Theme.style(this, p.text3, 14f, Type.medium); text = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault())) })
-        titles.addView(TextView(context).apply { Theme.style(this, p.text1, 32f, Type.semibold); text = listOf("Discover", "Saved", "Search")[tab] })
+        titles.addView(TextView(context).apply { Theme.style(this, p.text1, 32f, Type.semibold); text = listOf("Discover", "Jobs", "Saved", "Search")[tab] })
         head.addView(titles, LinearLayout.LayoutParams(0, -2, 1f))
         head.addView(circle(Glyphs.REFRESH, "Refresh") { load(true) })
         head.addView(circle(Glyphs.GEAR, "Feed settings") { close(); openConfig() })
         head.addView(circle(Glyphs.CLOSE, "Close") { close() })
         content.addView(head)
 
-        if (tab == 2) content.addView(searchBox, LinearLayout.LayoutParams(-1, Theme.dpi(52)).apply { topMargin = Theme.dpi(8); bottomMargin = Theme.dpi(8) })
+        if (tab == 1) { jobsTab.render(content); return }
+        if (tab == 3) content.addView(searchBox, LinearLayout.LayoutParams(-1, Theme.dpi(52)).apply { topMargin = Theme.dpi(8); bottomMargin = Theme.dpi(8) })
         if (tab == 0) {
             content.addView(chips(), LinearLayout.LayoutParams(-1, Theme.dpi(52)))
             val st = when {
@@ -313,13 +346,13 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
     private fun renderList() {
         listHolder.removeAllViews()
         val list = when (tab) {
-            1 -> Saved.all(context)
-            2 -> { val q = searchBox.text.toString().trim(); if (q.isEmpty()) emptyList() else (News.stories + Saved.all(context)).distinctBy { it.url }.filter { it.title.contains(q, true) || it.desc.contains(q, true) || it.tags.any { t -> t.contains(q, true) } } }
+            2 -> Saved.all(context)
+            3 -> { val q = searchBox.text.toString().trim(); if (q.isEmpty()) emptyList() else (News.stories + Saved.all(context)).distinctBy { it.url }.filter { it.title.contains(q, true) || it.desc.contains(q, true) || it.tags.any { t -> t.contains(q, true) } } }
             else -> filtered().let { l -> if (filter == "All") l.filterNot { s -> l.filter { it.image != null }.sortedByDescending { it.points }.take(6).contains(s) } else l }
         }
         if (list.isEmpty()) listHolder.addView(TextView(context).apply {
             Theme.style(this, p.text3, 15f); gravity = Gravity.CENTER; setPadding(0, Theme.dpi(48), 0, 0)
-            text = when (tab) { 1 -> "Nothing saved yet. Tap the bookmark on any story to keep it, readable offline."; 2 -> if (searchBox.text.isBlank()) "Search titles, descriptions and tags" else "No stories match"; else -> "" }
+            text = when (tab) { 2 -> "Nothing saved yet. Tap the bookmark on any story to keep it, readable offline."; 3 -> if (searchBox.text.isBlank()) "Search titles, descriptions and tags" else "No stories match"; else -> "" }
         })
         list.forEach { s -> listHolder.addView(StoryCard(context, s).apply {
             setOnClickListener { read(s) }
@@ -328,7 +361,7 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
         }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = Theme.dpi(12) }) }
     }
 
-    private fun renderListLater() { if (tab == 1) post { renderList() } }
+    private fun renderListLater() { if (tab == 2) post { renderList() } }
 
     private fun more(s: Story, anchor: View) {
         val pop = Popup(this)
@@ -340,7 +373,7 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
 
     private fun read(s: Story) {
         hideKeyboard()
-        val r = ArticleView(context, s, { reader = null; if (tab == 1) renderList() }, startSafely)
+        val r = ArticleView(context, s, { reader = null; if (tab == 2) renderList() }, startSafely)
         reader = r
         addView(r, LayoutParams(-1, -1)); r.setInsets(topInset, bottomInset)
         r.translationX = resources.displayMetrics.widthPixels.toFloat()
@@ -453,12 +486,12 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
     /** Floating pill navigation: For you, Saved, Search. */
     private class NavPill(ctx: Context, val pick: (Int) -> Unit) : View(ctx) {
         var selected = 0; set(v) { field = v; invalidate() }
-        private val glyphs = listOf(Glyphs.HOME, Glyphs.BOOKMARK, Glyphs.SEARCH)
-        init { isClickable = true; elevation = Theme.dp(8); setOnTouchListener { _, e -> if (e.actionMasked == android.view.MotionEvent.ACTION_UP) { val i = (e.x / (width / 3f)).toInt().coerceIn(0, 2); pick(i) }; true } }
+        private val glyphs = listOf(Glyphs.HOME, Glyphs.BRIEFCASE, Glyphs.BOOKMARK, Glyphs.SEARCH)
+        init { isClickable = true; elevation = Theme.dp(8); setOnTouchListener { _, e -> if (e.actionMasked == android.view.MotionEvent.ACTION_UP) { val i = (e.x / (width / 4f)).toInt().coerceIn(0, 3); pick(i) }; true } }
         override fun onDraw(c: Canvas) {
             val p = Theme.p
             c.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), height / 2f, height / 2f, Theme.fill(p.surface2))
-            val w = width / 3f
+            val w = width / 4f
             glyphs.forEachIndexed { i, g ->
                 val cx = w * i + w / 2; val cy = height / 2f
                 if (i == selected) c.drawCircle(cx, cy, height / 2f - Theme.dp(6), Theme.fill(p.accent))

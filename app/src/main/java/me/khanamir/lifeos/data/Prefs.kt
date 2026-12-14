@@ -106,7 +106,18 @@ class Prefs private constructor(ctx: Context) {
     var feedOn by b("feedOn", true)
     var readerSize by i("readerSize", 17)
     var feedTags by s("feedTags", "nextjs, react, typescript, javascript, laravel, php, wordpress, ai, webdev")
-    var feedSources: Set<String> get() = sp.getStringSet("feedSources", setOf("devto", "hn", "github", "lobsters"))!!.toSet(); set(v) = put { putStringSet("feedSources", v) }
+    var feedSources: Set<String> get() = sp.getStringSet("feedSources", setOf("devto", "hn", "github", "lobsters", "reddit"))!!.toSet(); set(v) = put { putStringSet("feedSources", v) }
+    var feedSubs by s("feedSubs", "programming, webdev, reactjs, nextjs, laravel, cscareerquestions")
+    // Jobs
+    var jobRole by s("jobRole", "full stack developer")
+    var jobKeywords by s("jobKeywords", "react, next.js, nextjs, laravel, node, full stack, fullstack, typescript, php, javascript, wordpress, frontend, backend")
+    var jobMinSalary by i("jobMinSalary", 40000)
+    var jobNeedSalary by b("jobNeedSalary", false)
+    var jobOpenToIndia by b("jobOpenToIndia", true)
+    var jobSort by i("jobSort", 0) // 0 best match, 1 highest pay, 2 newest
+    var jobPerks: Set<String> get() = sp.getStringSet("jobPerks", setOf("Housing", "Food", "Visa", "Flights", "Relocation"))!!.toSet(); set(v) = put { putStringSet("jobPerks", v) }
+    var jobWhere: Set<String> get() = sp.getStringSet("jobWhere", setOf("remote", "gulf"))!!.toSet(); set(v) = put { putStringSet("jobWhere", v) }
+    var jobSources: Set<String> get() = sp.getStringSet("jobSources", setOf("remotive", "remoteok", "jobicy", "himalayas", "arbeitnow", "hnhiring"))!!.toSet(); set(v) = put { putStringSet("jobSources", v) }
 
     // Lifespan widget
     var birthEpochDay: Long get() = sp.getLong("birth", -1L); set(v) = put { putLong("birth", v) }

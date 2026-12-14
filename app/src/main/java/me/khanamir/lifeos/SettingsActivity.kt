@@ -220,10 +220,12 @@ class SettingsActivity : Activity() {
             startSafely(if (Build.VERSION.SDK_INT >= 30) Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, SignalService.component(this).flattenToString()) else Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
 
         if (News.available(this)) {
-            section("News feed", key = "feed", note = "Swipe right on the first home page. Only dev.to, Hacker News, GitHub and Lobsters are ever contacted, and only while the feed is open. Nothing about you is sent.")
+            section("News feed", key = "feed", note = "Swipe right on the first home page. Lists come from dev.to, Hacker News, GitHub, Lobsters, Reddit and the job boards listed in the Jobs tab, and only while the feed is open. Nothing about you is sent.")
             toggle("News feed", prefs.feedOn) { prefs.feedOn = it }
             row("dev.to tags", prefs.feedTags, "Comma separated; the first four are fetched") {
                 Sheet(root).title("dev.to tags").input("react, nextjs, laravel", prefs.feedTags) { prefs.feedTags = it; changed() }.show() }
+            row("Subreddits", prefs.feedSubs, "Comma separated, up to ten") {
+                Sheet(root).title("Subreddits").input("programming, webdev", prefs.feedSubs) { prefs.feedSubs = it; changed() }.show() }
             row("Sources", News.SOURCES.filterKeys { it in prefs.feedSources }.values.joinToString(", ").ifBlank { "None" }) {
                 val s = Sheet(root).title("Sources")
                 News.SOURCES.forEach { (k, n) -> s.toggle(n, { k in prefs.feedSources }, { prefs.feedSources = if (k in prefs.feedSources) prefs.feedSources - k else prefs.feedSources + k }) }

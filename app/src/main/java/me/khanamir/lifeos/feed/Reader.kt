@@ -80,6 +80,26 @@ object Articles {
             val external = s.url.takeIf { !it.contains("news.ycombinator.com") }
             Article(text, "https://news.ycombinator.com/", external, comments, null)
         }
+        "Reddit" -> {
+            val a = JSONArray(json("https://www.reddit.com${s.id}.json?raw_json=1&limit=80&depth=4"))
+            val post = a.getJSONObject(0).getJSONObject("data").getJSONArray("children").getJSONObject(0).getJSONObject("data")
+            val comments = ArrayList<Comment>()
+            fun walk(arr: JSONArray?, d: Int) {
+                if (arr == null || comments.size >= 60) return
+                for (i in 0 until arr.length()) {
+                    val c = arr.getJSONObject(i); if (c.optString("kind") != "t1") continue
+                    val cd = c.getJSONObject("data")
+                    val body = cd.optString("body_html"); if (body.isNotBlank() && body != "null") comments.add(Comment("u/" + cd.optString("author"), body, d, (cd.optDouble("created_utc") * 1000).toLong()))
+                    if (d < 3) walk((cd.opt("replies") as? JSONObject)?.optJSONObject("data")?.optJSONArray("children"), d + 1)
+                }
+            }
+            walk(a.getJSONObject(1).getJSONObject("data").getJSONArray("children"), 0)
+            val self = post.optBoolean("is_self")
+            val text = post.optString("selftext_html").takeIf { it.isNotBlank() && it != "null" }
+            val ext = post.optString("url_overridden_by_dest").takeIf { !self && it.startsWith("http") && !it.contains("reddit.com") && !it.contains("redd.it") }
+            val gallery = post.optString("url_overridden_by_dest").takeIf { it.contains("i.redd.it") }?.let { "<img src=\"$it\">" }
+            Article(text ?: gallery, "https://www.reddit.com/", ext, comments, null)
+        }
         else -> { // Lobsters
             val o = JSONObject(json("https://lobste.rs/s/${s.id}.json"))
             val ca = o.optJSONArray("comments") ?: JSONArray()

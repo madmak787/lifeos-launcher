@@ -24,7 +24,7 @@ object Glyphs {
     const val WIDGETS = "widgets"; const val SWIPE = "swipe"; const val EYE_OFF = "eyeoff"; const val CALC = "calc"
     const val BOLT = "bolt"; const val CLOCK = "clock"
     const val HEART = "heart"; const val COMMENT = "comment"; const val BOOKMARK = "bookmark"; const val SHARE = "share"
-    const val ARROW = "arrow"; const val BACK = "back"; const val TEXT = "text"; const val MORE = "more"; const val HOME = "home"; const val REFRESH = "refresh"
+    const val ARROW = "arrow"; const val BACK = "back"; const val TEXT = "text"; const val MORE = "more"; const val HOME = "home"; const val REFRESH = "refresh"; const val BRIEFCASE = "briefcase"
 
     fun draw(c: Canvas, name: String, cx: Float, cy: Float, sizePx: Float, color: Int, strokeDp: Float = 1.5f) {
         val s = sizePx / 24f
@@ -102,6 +102,7 @@ object Glyphs {
             }
             HEART -> { path.moveTo(12f, 20f); path.cubicTo(2f, 13f, 3f, 5f, 8f, 5f); path.cubicTo(10f, 5f, 11.5f, 6.5f, 12f, 8f); path.cubicTo(12.5f, 6.5f, 14f, 5f, 16f, 5f); path.cubicTo(21f, 5f, 22f, 13f, 12f, 20f) }
             COMMENT -> { path.moveTo(4f, 5f); path.lineTo(20f, 5f); path.lineTo(20f, 16f); path.lineTo(10f, 16f); path.lineTo(6f, 20f); path.lineTo(6f, 16f); path.lineTo(4f, 16f); path.close() }
+            BRIEFCASE -> { c.drawRoundRect(3.5f, 7.5f, 20.5f, 19.5f, 2.5f, 2.5f, p); path.moveTo(9f, 7.5f); path.lineTo(9f, 5f); path.lineTo(15f, 5f); path.lineTo(15f, 7.5f); path.moveTo(3.5f, 12.5f); path.lineTo(20.5f, 12.5f) }
             BOOKMARK -> { path.moveTo(6f, 3.5f); path.lineTo(18f, 3.5f); path.lineTo(18f, 21f); path.lineTo(12f, 16.5f); path.lineTo(6f, 21f); path.close() }
             SHARE -> { c.drawCircle(6f, 12f, 2.5f, p); c.drawCircle(18f, 6f, 2.5f, p); c.drawCircle(18f, 18f, 2.5f, p); path.moveTo(8.3f, 10.8f); path.lineTo(15.7f, 7.2f); path.moveTo(8.3f, 13.2f); path.lineTo(15.7f, 16.8f) }
             ARROW -> { path.moveTo(7f, 17f); path.lineTo(17f, 7f); path.moveTo(9f, 7f); path.lineTo(17f, 7f); path.lineTo(17f, 15f) }

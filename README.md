@@ -88,6 +88,18 @@ A pure-black, always-on style screen that shifts a little every minute to protec
 - Bottom bar: For you · Saved · Search (searches titles, descriptions and tags)
 - Cached on the phone so it opens instantly; refreshes at most every 30 minutes while open
 
+- **Reddit**: your subreddits (default programming, webdev, reactjs, nextjs, laravel, cscareerquestions), posts and comments read in the app, no account
+
+### Jobs
+A tab in Discover for finding high-paying remote work and jobs in Dubai and the Gulf, without doomscrolling job sites.
+- Real listings from **Remotive, RemoteOK, Jobicy, Himalayas, Arbeitnow** and the monthly **HN "Who is hiring"** thread (public APIs, no account or key)
+- Ranked on the phone by your skills, pay, perks and freshness. **Today's best matches** shows ten; the rest only if you ask
+- Salaries converted to **USD per year**; minimum-pay filter; "open to India, worldwide or the Gulf" filter
+- **Perk tags** read from the listing: Housing, Food, Visa, Flights, Relocation, Tax-free, Health, Equity
+- Filters: Top · Remote · Gulf · With perks · **Tracker** (Saved → Applied → Interview → Offer → Closed, with notes). The tracker stays on the phone
+- **One-tap searches** with your role filled in: LinkedIn (Dubai, Remote, Gulf), Naukrigulf, Bayt UAE, Indeed UAE, GulfTalent, Naukri remote. They open the installed app, where you're already signed in
+- **LinkedIn:** LIFE.OS never signs in to LinkedIn or reads your account (LinkedIn offers no such access to apps). It opens your LinkedIn app with the search ready, and "On LinkedIn" on any job finds that company's listing there
+
 ### Reading in the app
 Stories open inside LIFE.OS, not in your browser.
 - **dev.to** articles and **GitHub READMEs** render natively: headings, links, images, scrollable code blocks
@@ -112,7 +124,7 @@ At a Glance · Clock · Watch face · Now playing · Note · Month · Battery ·
 
 | Permission | When | Why |
 |---|---|---|
-| `INTERNET` | Standard build only | News feed. Story lists come only from `dev.to`, `hn.algolia.com`, `api.github.com`, `lobste.rs`. When you open a story, its images and (for linked articles) the article page load from that story's own site. HTTPS only; no cookies or identifiers |
+| `INTERNET` | Standard build only | News feed. Story lists come only from `dev.to`, `hn.algolia.com`, `api.github.com`, `lobste.rs`, `www.reddit.com`; job lists only from `remotive.com`, `remoteok.com`, `jobicy.com`, `himalayas.app`, `www.arbeitnow.com`. When you open a story, its images and (for linked articles) the article page load from that story's own site. HTTPS only; no cookies or identifiers |
 | `ACCESS_NETWORK_STATE` | Install | Wi-Fi / mobile icons in the LIFE.OS status bar (connection type only) |
 | `EXPAND_STATUS_BAR` | Install | Gestures that open Android's shade or quick settings |
 | `REQUEST_DELETE_PACKAGES` | Install | Uninstall opens Android's own confirmation |
