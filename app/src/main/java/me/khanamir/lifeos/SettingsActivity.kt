@@ -191,7 +191,12 @@ class SettingsActivity : Activity() {
         toggle("Open keyboard with drawer", prefs.drawerKeyboard) { prefs.drawerKeyboard = it }
         toggle("Search bar at the bottom", prefs.drawerSearchBottom, "Within thumb reach on tall phones") { prefs.drawerSearchBottom = it }
 
-        section("Recent apps")
+        section("Recent apps", note = "Suggested picks apps for right now from your own habits: time of day, weekday or weekend, what you just opened, and whether headphones are on. Worked out on the phone; switch between Suggested and Recent on the row itself.")
+        row("Row shows", if (prefs.recentMode == 1) "Suggested for now" else "Recent apps", "Suggestions need about 20 launches first; until then you see recent apps") {
+            choose("Row shows", listOf("Recent apps", "Suggested for now"), prefs.recentMode) { prefs.recentMode = it; me.khanamir.lifeos.data.Suggest.invalidate() } }
+        row("Forget learned habits", null, "Clears LIFE.OS's own launch log used for suggestions") {
+            Sheet(root).title("Forget learned habits?", "Suggestions start learning again from your next launches. Android's usage history isn't touched.")
+                .button("Cancel") {}.button("Forget", primary = true) { me.khanamir.lifeos.data.Suggest.clear(this); Snack.show(root, "Habits forgotten") }.show() }
         val places = listOf("Off", "Bottom of the drawer (thumb reach)", "Top of the drawer")
         row("In the app drawer", places[prefs.recentDrawer]) { choose("Recent apps in the drawer", places, prefs.recentDrawer) { prefs.recentDrawer = it } }
         toggle("Row above the dock", prefs.recentHome, "Grid home only. Your recent apps one tap away on the home screen") { prefs.recentHome = it }
@@ -222,7 +227,12 @@ class SettingsActivity : Activity() {
             startSafely(if (Build.VERSION.SDK_INT >= 30) Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, SignalService.component(this).flattenToString()) else Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
 
         if (News.available(this)) {
-            section("News feed", key = "feed", note = "Swipe right on the first home page. Lists come from dev.to, Hacker News, GitHub, Lobsters, Reddit and the job boards listed in the Jobs tab, and only while the feed is open. Nothing about you is sent.")
+            section("News feed", key = "feed", note = "Swipe right on the first home page. Lists come from dev.to, Hacker News, GitHub, Lobsters, Reddit and the job boards listed in the Jobs tab, loaded while the feed is open. Daily job alerts (off by default) check the same job boards in the background. Nothing about you is sent.")
+            toggle("Daily job alerts", prefs.jobAlerts, "One notification a day with new jobs matching your Jobs preferences") {
+                prefs.jobAlerts = it
+                if (it && !me.khanamir.lifeos.feed.JobAlerts.canNotify(this)) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 41)
+                me.khanamir.lifeos.widgets.Utility.scheduleAlerts(this)
+            }
             toggle("News feed", prefs.feedOn) { prefs.feedOn = it }
             row("dev.to tags", prefs.feedTags, "Comma separated; the first four are fetched") {
                 Sheet(root).title("dev.to tags").input("react, nextjs, laravel", prefs.feedTags) { prefs.feedTags = it; changed() }.show() }
@@ -352,14 +362,14 @@ class SettingsActivity : Activity() {
                 try { val d = LocalDate.parse(v.trim()); if (!d.isAfter(LocalDate.now())) { prefs.birthEpochDay = d.toEpochDay(); changed() } } catch (_: Exception) {} }.show() }
         row("Lifespan horizon", "${prefs.horizonYears} years") { val o = listOf(70, 75, 80, 85, 90, 100); choose("Horizon", o.map { "$it years" }, o.indexOf(prefs.horizonYears)) { prefs.horizonYears = o[it] } }
 
-        section("Privacy and permissions", note = if (News.available(this)) "This build has internet access for the news feed only, limited to four news sites. Use the Offline build for no internet at all." else "Offline build: no internet permission, nothing can leave this phone.")
+        section("Privacy and permissions", note = if (News.available(this)) "This build has internet access for Discover (news, jobs, trends), music, lyrics, and the weather and speed widgets; SECURITY.md lists every site. Nothing about you is uploaded. Use the Offline build for no internet at all." else "Offline build: no internet permission, nothing can leave this phone.")
         val rm = getSystemService(RoleManager::class.java)
         row("Default home app", if (rm?.isRoleHeld(RoleManager.ROLE_HOME) == true) "Yes" else "No") {
             try { @Suppress("DEPRECATION") startActivityForResult(rm!!.createRequestRoleIntent(RoleManager.ROLE_HOME), 1) } catch (e: Exception) { startSafely(Intent(Settings.ACTION_HOME_SETTINGS)) } }
         row("Usage access", if (repo.hasUsageAccess()) "Allowed" else "Off", "Optional: most-used sorting") { startSafely(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
         if (Build.VERSION.SDK_INT >= 33) row("Restricted settings", null, "If notification access is greyed out: App info → ⋮ → Allow restricted settings") {
             startSafely(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
-        row("Granted at install", null, "Network state (status bar icons), expand status bar, request uninstall, biometrics, vibrate" + if (News.available(this)) ", internet (news feed)" else "", onTap = null)
+        row("Granted at install", null, "Network state (status bar icons), expand status bar, request uninstall, biometrics, vibrate" + if (News.available(this)) ", internet (Discover, music, weather and speed widgets)" else "", onTap = null)
         row("Never requested", null, "Location, contacts, SMS, calls, camera, microphone, files, accessibility, draw over apps, all-apps query", onTap = null)
 
         section("Backup")

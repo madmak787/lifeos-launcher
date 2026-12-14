@@ -275,6 +275,19 @@ object Utility {
     // ---- Background schedule --------------------------------------------------------------------------
     const val JOB_WEATHER = 7101
     const val JOB_SPEED = 7102
+    const val JOB_ALERTS = 7103
+
+    /** Daily job alerts: a check every 3 hours (the alert itself fires at most once a day). */
+    fun scheduleAlerts(ctx: Context) {
+        val js = ctx.getSystemService(JobScheduler::class.java) ?: return
+        try {
+            if (Prefs.get(ctx).jobAlerts && online(ctx)) {
+                if (js.getPendingJob(JOB_ALERTS) == null)
+                    js.schedule(JobInfo.Builder(JOB_ALERTS, ComponentName(ctx, UtilityJob::class.java)).setPeriodic(3 * 3_600_000L, 30 * 60_000L)
+                        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setRequiresBatteryNotLow(true).build())
+            } else js.cancel(JOB_ALERTS)
+        } catch (e: Exception) { Diag.caught("alerts schedule", e) }
+    }
 
     /** A utility widget is on screen: note it, and make sure the background jobs match the settings. */
     fun seen(ctx: Context, weather: Boolean, speed: Boolean) {
@@ -313,6 +326,7 @@ class UtilityJob : JobService() {
                 when (params.jobId) {
                     Utility.JOB_WEATHER -> Utility.city(this)?.let { Utility.fetchWeatherNow(this, it) }
                     Utility.JOB_SPEED -> Utility.measure(this, manual = false)
+                    Utility.JOB_ALERTS -> me.khanamir.lifeos.feed.JobAlerts.run(this)
                 }
             } catch (e: Exception) { Diag.caught("utility job", e) }
             jobFinished(params, false)

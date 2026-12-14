@@ -97,4 +97,26 @@ class ParsersTest {
         org.junit.Assert.assertEquals("Very unhealthy", u.aqiBand(300).first)
         org.junit.Assert.assertEquals("Hazardous", u.aqiBand(301).first)
     }
+
+    @Test fun suggestionsFollowHabits() {
+        val S = me.khanamir.lifeos.data.SuggestRank
+        val zone = java.time.ZoneId.of("Asia/Kolkata")
+        val day0 = java.time.LocalDate.of(2026, 12, 1)   // a Tuesday
+        val ev = ArrayList<me.khanamir.lifeos.data.SuggestEv>()
+        for (d in 0 until 14) {
+            val date = day0.plusDays(d.toLong())
+            fun at(h: Int, m: Int) = date.atTime(h, m).atZone(zone).toInstant().toEpochMilli()
+            ev.add(me.khanamir.lifeos.data.SuggestEv("news", at(8, 55), null, 0))          // every morning
+            ev.add(me.khanamir.lifeos.data.SuggestEv("music", at(21, 10), null, 1))        // every night, with headphones
+            ev.add(me.khanamir.lifeos.data.SuggestEv("chat", at(13, 0), null, 0))
+            ev.add(me.khanamir.lifeos.data.SuggestEv("camera", at(13, 2), "chat", 0))      // camera right after chat
+        }
+        fun now(h: Int, m: Int) = day0.plusDays(14).atTime(h, m).atZone(zone).toInstant().toEpochMilli()   // a Tuesday again
+        org.junit.Assert.assertEquals("news", S.rank(ev, now(9, 5), zone, null, false).first().pkg)
+        org.junit.Assert.assertEquals("music", S.rank(ev, now(21, 0), zone, null, true).first().pkg)
+        val afterChat = S.rank(ev, now(17, 0), zone, "chat", false)
+        org.junit.Assert.assertEquals("camera", afterChat.first().pkg)
+        org.junit.Assert.assertEquals("after", afterChat.first().why)
+        org.junit.Assert.assertTrue(afterChat.none { it.pkg == "chat" })   // never suggests the app you just left
+    }
 }

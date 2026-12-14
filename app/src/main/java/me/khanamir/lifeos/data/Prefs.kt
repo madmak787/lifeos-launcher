@@ -119,6 +119,9 @@ class Prefs private constructor(ctx: Context) {
     var recentDrawer by i("recentDrawer", 1)   // 0 off, 1 bottom of drawer (thumb), 2 top of drawer
     var recentHome by b("recentHome", false)    // row above the dock
     var recentCount by i("recentCount", 5)
+    var recentMode by i("recentMode", 1)        // 0 recent apps, 1 suggested for now (falls back to recent until there's enough history)
+    var jobAlerts by b("jobAlerts", false)
+    var jobAlertHour by i("jobAlertHour", 9)
     var recentLabels by b("recentLabels", true)
     var recentUsage by b("recentUsage", true)   // include apps opened elsewhere, when usage access is on
     var drawerKeyboard by b("drawerKb2", false)

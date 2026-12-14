@@ -149,6 +149,7 @@ class AppRepository private constructor(private val ctx: Context) {
         o.put(e.key, System.currentTimeMillis())
         if (o.length() > 60) { val keys = o.keys().asSequence().sortedBy { o.optLong(it) }.take(o.length() - 60).toList(); keys.forEach { o.remove(it) } }
         p.setJson("recents", o)
+        Suggest.log(ctx, e.pkg)
     }
 
     fun clearRecents() { Prefs.get(ctx).setJson("recents", org.json.JSONObject()); recentsCleared = System.currentTimeMillis() }

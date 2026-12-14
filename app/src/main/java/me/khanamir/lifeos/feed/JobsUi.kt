@@ -117,6 +117,23 @@ class JobsTab(private val host: FrameLayout, private val start: (Intent) -> Unit
         s.toggle("Dubai and the Gulf", { "gulf" in prefs.jobWhere }, { prefs.jobWhere = flip(prefs.jobWhere, "gulf") })
         s.section("Perks that matter to you")
         Jobs.PERKS.forEach { k -> s.toggle(k, { k in prefs.jobPerks }, { prefs.jobPerks = flip(prefs.jobPerks, k) }) }
+        s.section("Daily alert")
+        s.toggle("Notify me about new matching jobs", { prefs.jobAlerts }, {
+            prefs.jobAlerts = !prefs.jobAlerts
+            if (prefs.jobAlerts && !JobAlerts.canNotify(ctx)) (ctx as? android.app.Activity)?.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 61)
+            me.khanamir.lifeos.widgets.Utility.scheduleAlerts(ctx)
+        })
+        val hours = listOf(7, 9, 12, 18, 21)
+        s.item("Alert time", "From ${hours.firstOrNull { it == prefs.jobAlertHour }?.let { h -> if (h < 12) "$h AM" else if (h == 12) "12 PM" else "${h - 12} PM" } ?: "${prefs.jobAlertHour}:00"}, once a day", keepOpen = true) {
+            val c = Sheet(host).title("Alert time", "Android may deliver it up to a few hours later to save battery")
+            hours.forEach { h -> c.item(if (h < 12) "$h AM" else if (h == 12) "12 PM" else "${h - 12} PM", checked = h == prefs.jobAlertHour) { prefs.jobAlertHour = h } }
+            c.show()
+        }
+        s.item("Send a test alert now", "Uses today's top matches", keepOpen = true) {
+            if (!JobAlerts.canNotify(ctx)) { (ctx as? android.app.Activity)?.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 61); return@item }
+            me.khanamir.lifeos.ui.Snack.show(host, "Checking job boards…")
+            me.khanamir.lifeos.feed.Net.async({ JobAlerts.run(ctx, force = true) }) { n -> me.khanamir.lifeos.ui.Snack.show(host, if ((n ?: 0) > 0) "Sent: $n jobs" else "No matching jobs right now") }
+        }
         s.section("Job boards")
         Jobs.SOURCES.forEach { (k, n) -> s.toggle(n, { k in prefs.jobSources }, { prefs.jobSources = flip(prefs.jobSources, k) }) }
         s.onDismiss { rerender() }.button("Done", primary = true) { Sheet.back(host) }.show()

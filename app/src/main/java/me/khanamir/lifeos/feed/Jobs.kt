@@ -68,13 +68,8 @@ object Jobs {
         if (!News.available(ctx) || loading) return
         if (!force && all.isNotEmpty() && System.currentTimeMillis() - fetchedAt < 3 * 3600_000L) return
         loading = true; error = null
-        val p = Prefs.get(ctx); val on = p.jobSources
         exec.execute {
-            val out = ArrayList<Job>(); var fails = 0
-            fun run(k: String, f: () -> List<Job>) { if (k in on) try { out.addAll(f()) } catch (e: Exception) { fails++ } }
-            run("remotive") { remotive() }; run("remoteok") { remoteok() }; run("jobicy") { jobicy() }
-            run("himalayas") { himalayas() }; run("arbeitnow") { arbeitnow() }; run("hnhiring") { hnHiring() }
-            val dedup = out.distinctBy { (it.title.lowercase().take(40) + "|" + it.company.lowercase()).replace(Regex("\\s+"), " ") }
+            val (dedup, fails) = fetchAll(ctx)
             main.post {
                 loading = false
                 if (dedup.isNotEmpty()) {
@@ -85,6 +80,29 @@ object Jobs {
                 done()
             }
         }
+    }
+
+    /** Every enabled board, de-duplicated. Blocking; returns the jobs and how many boards failed. */
+    private fun fetchAll(ctx: Context): Pair<List<Job>, Int> {
+        val on = Prefs.get(ctx).jobSources
+        val out = ArrayList<Job>(); var fails = 0
+        fun run(k: String, f: () -> List<Job>) { if (k in on) try { out.addAll(f()) } catch (e: Exception) { fails++ } }
+        run("remotive") { remotive() }; run("remoteok") { remoteok() }; run("jobicy") { jobicy() }
+        run("himalayas") { himalayas() }; run("arbeitnow") { arbeitnow() }; run("hnhiring") { hnHiring() }
+        return out.distinctBy { (it.title.lowercase().take(40) + "|" + it.company.lowercase()).replace(Regex("\\s+"), " ") } to fails
+    }
+
+    /** For the background alert job: fetch now (unless fresh in the last hour) and keep the cache, off the main thread. */
+    fun refreshBlocking(ctx: Context): Boolean {
+        if (!News.available(ctx)) return false
+        loadCache(ctx)
+        if (all.isNotEmpty() && System.currentTimeMillis() - fetchedAt < 3600_000L) return true
+        if (loading) return all.isNotEmpty()
+        val (jobs, _) = fetchAll(ctx)
+        if (jobs.isEmpty()) return all.isNotEmpty()
+        all = jobs; fetchedAt = System.currentTimeMillis()
+        try { cache(ctx).writeText(JSONObject().put("at", fetchedAt).put("j", JSONArray(jobs.map { it.json() })).toString()) } catch (_: Exception) {}
+        return true
     }
 
     // Matching ---------------------------------------------------------------------------

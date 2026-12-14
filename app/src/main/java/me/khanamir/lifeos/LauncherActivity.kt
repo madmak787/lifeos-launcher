@@ -170,6 +170,9 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(tick, f, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(tick, f)
         Torch.init(this)
         if (!prefs.onboarded) root.post { onboarding() }
+        // Background jobs aren't kept across reboots; the launcher starts at boot, so set them up here.
+        me.khanamir.lifeos.widgets.Utility.schedule(this); me.khanamir.lifeos.widgets.Utility.scheduleAlerts(this)
+        if (intent?.action == me.khanamir.lifeos.feed.JobAlerts.ACTION_OPEN) root.post { feed.openJobs() }
     }
 
     override fun onStart() { super.onStart(); try { widgetHost.startListening() } catch (_: Exception) {} }
@@ -219,6 +222,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.action == me.khanamir.lifeos.feed.JobAlerts.ACTION_OPEN) { closeOverlays(); feed.openJobs(); return }
         if (intent.action != Intent.ACTION_MAIN || !intent.hasCategory(Intent.CATEGORY_HOME)) return
         val had = closeOverlays()
         if (!had && resumed) runAction(prefs.gHome)

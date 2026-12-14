@@ -276,6 +276,13 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
         News.loadCache(context); render(); load(false)
     }
 
+    /** Opened from a job alert: straight to the Jobs tab. */
+    fun openJobs() {
+        tab = 1; nav.selected = 1; jobsTab.filter = "Top"
+        if (!isOpen) open() else render()
+        Jobs.refresh(context, false) { if (isOpen && tab == 1) render() }
+    }
+
     fun back(): Boolean {
         reader?.let { return it.back() }
         jobView?.let { it.close(); return true }

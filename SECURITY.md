@@ -59,3 +59,7 @@ These requests happen only while the matching tile is on your home screen (backg
 - **geocoding-api.open-meteo.com**: the city name you type, when you search for it.
 - **speed.cloudflare.com**: test downloads and uploads of random bytes (about 3 to 40 MB per test), every 2 hours by default, Wi-Fi only unless you allow mobile data. No identifiers are sent.
 No location permission is used. Results are kept in the app's private storage. Today's data usage on the Network meter comes from Android's own counters through usage access, which LIFE.OS already asks for screen time.
+
+## Suggestions and job alerts (v2.18)
+- Suggestions use a launch log kept in the app's private storage (package name, time, the app opened just before, headphones yes/no; last 800 launches) and, with usage access, Android's own usage events from the last 21 days, read on the phone. Nothing is uploaded. Settings → Recent apps → Forget learned habits deletes the log.
+- Job alerts, when you turn them on, fetch the same public job boards Discover uses (remotive.com, remoteok.com, jobicy.com, himalayas.app, arbeitnow.com, hn.algolia.com) in a background job every 3 hours, and post at most one notification a day. Matching runs on the phone. They need the notification permission.
