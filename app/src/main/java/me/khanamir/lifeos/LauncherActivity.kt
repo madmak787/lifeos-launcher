@@ -171,7 +171,9 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         Torch.init(this)
         if (!prefs.onboarded) root.post { onboarding() }
         // Background jobs aren't kept across reboots; the launcher starts at boot, so set them up here.
-        me.khanamir.lifeos.widgets.Utility.schedule(this); me.khanamir.lifeos.widgets.Utility.scheduleAlerts(this); me.khanamir.lifeos.data.Backup.scheduleAuto(this)
+        if (!me.khanamir.lifeos.Rescue.safe(this)) try {
+            me.khanamir.lifeos.widgets.Utility.schedule(this); me.khanamir.lifeos.widgets.Utility.scheduleAlerts(this); me.khanamir.lifeos.data.Backup.scheduleAuto(this)
+        } catch (e: Exception) { me.khanamir.lifeos.data.Diag.caught("schedule jobs", e) }
         if (intent?.action == me.khanamir.lifeos.feed.JobAlerts.ACTION_OPEN) root.post { feed.openJobs() }
     }
 
@@ -203,8 +205,11 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         applyRotation(); lastOrientation = resources.configuration.orientation
         repo.reloadAsync()
         // Morning greeting, night journal or weekly review: at most one, at most once a day.
-        root.postDelayed({ if (resumed && !drawer.isOpen && !notif.isOpen && !feed.isOpen && !library.isOpen && !media.isOpen) try { me.khanamir.lifeos.widgets.Moments.check(root) { m -> Focus.start(prefs, m) } } catch (e: Exception) { me.khanamir.lifeos.data.Diag.caught("moments", e) } }, 700)
-        living.running = prefs.livingBg != 0
+        if (me.khanamir.lifeos.Rescue.safe(this)) root.postDelayed({ if (resumed) Snack.show(root, "Safe mode: widgets and extras are paused", "Exit") { me.khanamir.lifeos.Rescue.setSafe(this, false); recreate() } }, 600)
+        else root.postDelayed({ if (resumed && !drawer.isOpen && !notif.isOpen && !feed.isOpen && !library.isOpen && !media.isOpen) try { me.khanamir.lifeos.widgets.Moments.check(root) { m -> Focus.start(prefs, m) } } catch (e: Exception) { me.khanamir.lifeos.data.Diag.caught("moments", e) } }, 700)
+        living.running = prefs.livingBg != 0 && !me.khanamir.lifeos.Rescue.safe(this)
+        // Up for a minute without crashing: forget the crash streak.
+        root.postDelayed({ me.khanamir.lifeos.Rescue.resetStreak(this) }, 60_000)
         applyStatusBar(); refreshWidgets(); updateBadges(); drawer.refresh(); homeRecents?.refresh(); if (notif.isOpen) notif.refreshAll()
     }
     override fun onPause() { super.onPause(); resumed = false; drag.cancel(); media.onPause(); living.running = false }
@@ -395,11 +400,14 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
     private fun itemView(item: Item, source: DragSource, dockLabel: Boolean = true): View? = when (item.type) {
         Item.TYPE_APP -> repo.find(item.app)?.let { e -> AppIconView(this, e, item, this, source, showLabel = prefs.labels && dockLabel).also { icons.add(it) } }
         Item.TYPE_FOLDER -> FolderIconView(this, item, this, source).also { icons.add(it) }
-        Item.TYPE_WIDGET -> WidgetCatalog.find(item.kind)?.make?.invoke(this, this, item)
-        Item.TYPE_HOSTED -> awm.getAppWidgetInfo(item.widgetId)?.let { info ->
-            val hv = widgetHost.createView(applicationContext, item.widgetId, info)
-            HostedFrame(this, hv) { v -> itemLongPress(v, item, null, DragSource.PAGE) }
-        }
+        // A widget that fails to build shows a quiet placeholder instead of taking the whole home screen down.
+        Item.TYPE_WIDGET -> if (me.khanamir.lifeos.Rescue.safe(this)) me.khanamir.lifeos.widgets.PausedWidget(this, this, item, "Paused in safe mode")
+            else try { WidgetCatalog.find(item.kind)?.make?.invoke(this, this, item) } catch (e: Throwable) { me.khanamir.lifeos.data.Diag.caught("widget ${item.kind}", e); me.khanamir.lifeos.widgets.PausedWidget(this, this, item, "Couldn't start this widget") }
+        Item.TYPE_HOSTED -> if (me.khanamir.lifeos.Rescue.safe(this)) me.khanamir.lifeos.widgets.PausedWidget(this, this, item, "Paused in safe mode")
+            else try { awm.getAppWidgetInfo(item.widgetId)?.let { info ->
+                val hv = widgetHost.createView(applicationContext, item.widgetId, info)
+                HostedFrame(this, hv) { v -> itemLongPress(v, item, null, DragSource.PAGE) }
+            } } catch (e: Throwable) { me.khanamir.lifeos.data.Diag.caught("app widget", e); me.khanamir.lifeos.widgets.PausedWidget(this, this, item, "This app's widget failed") }
         else -> null
     }
 

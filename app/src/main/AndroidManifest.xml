@@ -166,6 +166,15 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+        <!-- Shown after two crashes in a row. Own process, so the crashing launcher can't take it down. -->
+        <activity
+            android:name=".RescueActivity"
+            android:exported="false"
+            android:process=":rescue"
+            android:excludeFromRecents="true"
+            android:taskAffinity="me.khanamir.lifeos.rescue"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+
         <!-- Hourly weather and periodic speed test for the utility widgets. Only Android's job scheduler can start it. -->
         <service
             android:name=".widgets.UtilityJob"

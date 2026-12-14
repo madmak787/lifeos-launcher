@@ -23,7 +23,19 @@ object Diag {
         file = File(ctx.filesDir, "errors.log")
         version = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "?" } catch (e: Exception) { "?" }
         val prev = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { t, e -> write("CRASH in ${t.name}", e); prev?.uncaughtException(t, e) }
+        val app = ctx.applicationContext
+        val rescueProcess = android.app.Application.getProcessName().endsWith(":rescue")
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            val report = write("CRASH in ${t.name}", e)
+            // Second crash in three minutes: open the rescue screen (separate process) instead of looping into Android's home chooser.
+            if (!rescueProcess && report != null && me.khanamir.lifeos.Rescue.onCrash(app, report)) {
+                try {
+                    app.startActivity(Intent(app, me.khanamir.lifeos.RescueActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+                    android.os.Process.killProcess(android.os.Process.myPid()); kotlin.system.exitProcess(10)
+                } catch (_: Throwable) {}
+            }
+            prev?.uncaughtException(t, e)
+        }
     }
 
     /** Record a problem that was caught (the screen kept working). Same message is logged at most once a minute. */
@@ -35,15 +47,16 @@ object Diag {
         lastSeen[k] = now; write("Caught in $where", e)
     }
 
-    @Synchronized private fun write(title: String, e: Throwable) {
-        val f = file ?: return
-        try {
+    @Synchronized private fun write(title: String, e: Throwable): String? {
+        val f = file ?: return null
+        return try {
             val sw = StringWriter(); e.printStackTrace(PrintWriter(sw))
             val entry = "=== ${LocalDateTime.now().withNano(0)} · LIFE.OS $version · Android ${Build.VERSION.RELEASE} · ${Build.MANUFACTURER} ${Build.MODEL}\n$title\n${sw.toString().lines().take(40).joinToString("\n")}\n"
             val old = if (f.exists()) f.readText() else ""
             val entries = (old.split("=== ").filter { it.isNotBlank() }.map { "=== $it" } + entry).takeLast(30)
             f.writeText(entries.joinToString(""))
-        } catch (_: Exception) {}
+            entry
+        } catch (_: Exception) { null }
     }
 
     fun read(ctx: Context): String = try { File(ctx.filesDir, "errors.log").takeIf { it.exists() }?.readText() ?: "" } catch (e: Exception) { "" }

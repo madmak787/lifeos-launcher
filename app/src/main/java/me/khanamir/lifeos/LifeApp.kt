@@ -11,8 +11,11 @@ class LifeApp : Application() {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         Tidy.light(this)
+        // Icons are only dropped when memory is really short. (Leaving the home screen also sends a trim
+        // signal, and re-rendering every icon on each return made the launcher slow for nothing.)
         @Suppress("DEPRECATION")
-        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) me.khanamir.lifeos.data.AppRepository.get(this).clearIcons()
+        if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL || level >= android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
+            me.khanamir.lifeos.data.AppRepository.get(this).clearIcons()
     }
 }
 

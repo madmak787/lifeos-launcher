@@ -32,6 +32,9 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Crash rescue (v2.19.1)
+If LIFE.OS crashes twice within three minutes, a rescue screen opens (it runs in its own process) with the exact error and buttons to **Copy** or **Share** it, **Start in safe mode** (no widgets, moments, living background or background jobs), **Try again** or **Use another launcher**. A widget that fails to start now shows a small placeholder instead of taking the home screen down. Safe mode is also in Settings → About.
+
 ### Looks and weekly backup (v2.19)
 - **Quick looks** (Settings → Look, or type `look hacker` in search): Monk (black, chalk, no labels or badges), Hacker (black, lime, monospace, square), Studio (graphite, blue, very round, soft glow) and LIFE.OS (the original). Each sets theme, accent, font, corners, icons, labels, badges and dimming together; your layout is untouched. Undo puts the previous look back (`look undo`).
 - **Automatic weekly backup**: Settings → Backup → pick a file once (Google Drive works through Android's file picker); LIFE.OS rewrites it about once a week. Backups now also carry the job tracker, player history and favourites, and learned habits. Voice-memo audio isn't included.

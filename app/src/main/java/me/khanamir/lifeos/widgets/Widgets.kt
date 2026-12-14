@@ -83,6 +83,15 @@ abstract class WidgetView(ctx: Context, val cb: HomeCallbacks, val item: Item) :
     protected fun fit(t: String, pt: Paint, w: Float): String { var s = t; while (pt.measureText(s) > w && s.length > 2) s = s.dropLast(2) + "…"; return s }
 }
 
+/** Stands in for a widget that is paused (safe mode) or failed to start. Long-press still offers Remove. */
+class PausedWidget(ctx: Context, cb: HomeCallbacks, item: Item, private val why: String) : WidgetView(ctx, cb, item) {
+    override fun drawContent(c: Canvas, r: RectF) {
+        val name = WidgetCatalog.find(item.kind)?.title ?: "Widget"
+        c.drawText(fit(name, text(p.text2, 13f, Type.medium), r.width()), r.left, r.top + Theme.dp(12), text(p.text2, 13f, Type.medium))
+        c.drawText(fit(why, text(p.text3, 12f), r.width()), r.left, r.top + Theme.dp(30), text(p.text3, 12f))
+    }
+}
+
 /** Wraps any view (e.g. the media card) so a long press opens the item menu. */
 class PressFrame(ctx: Context, child: View, private val onLong: (View) -> Unit) : FrameLayout(ctx) {
     private val slop = ViewConfiguration.get(ctx).scaledTouchSlop

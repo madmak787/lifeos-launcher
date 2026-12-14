@@ -399,6 +399,7 @@ class SettingsActivity : Activity() {
         val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "?" }
         row("Version", ver + if (News.available(this)) "" else " · offline", onTap = null)
         val errs = me.khanamir.lifeos.data.Diag.count(this)
+        toggle("Safe mode", me.khanamir.lifeos.Rescue.safe(this), "Starts home without widgets, moments, living background and background jobs. Turns on by itself from the rescue screen after two crashes") { me.khanamir.lifeos.Rescue.setSafe(this, it) }
         row("Error log", if (errs == 0) "No errors" else "$errs saved", "Crashes and screens that failed to draw, kept on this phone only. Share it with whoever helps you fix LIFE.OS") {
             val log = me.khanamir.lifeos.data.Diag.read(this)
             if (log.isBlank()) { Snack.show(root, "Nothing logged"); return@row }
