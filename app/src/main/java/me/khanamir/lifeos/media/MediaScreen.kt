@@ -136,7 +136,7 @@ class MediaScreen(ctx: Context, private val start: (Intent) -> Unit, private val
         var vertical = false
         private var dragging = false; private var downPos = 0f; private var lastTap = 0L
         private val btn = android.graphics.RectF(); private val swapBtn = android.graphics.RectF()
-        init { isClickable = true; contentDescription = "Resize sections" }
+        init { isClickable = true; contentDescription = "Resize sections"; me.khanamir.lifeos.ui.SwipeBack.exclude(this) }
         override fun onDraw(c: Canvas) {
             val w = width.toFloat(); val h = height.toFloat()
             if (vertical) c.drawRect(w / 2 - Theme.dp(0.5f), 0f, w / 2 + Theme.dp(0.5f), h, Theme.fill(p.outline))
@@ -235,21 +235,9 @@ class MediaScreen(ctx: Context, private val start: (Intent) -> Unit, private val
         Player.listen { if (isOpen) renderMusic(false) }
     }
 
-    // Swipe right goes back.
-    override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
-        when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y }
-            MotionEvent.ACTION_MOVE -> if (e.x - downX > slop * 3 && abs(e.x - downX) > abs(e.y - downY) * 2.5f) return true
-        }
-        return false
-    }
-    override fun onTouchEvent(e: MotionEvent): Boolean {
-        when (e.actionMasked) {
-            MotionEvent.ACTION_MOVE -> translationX = (e.x - downX).coerceAtLeast(0f)
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (translationX > width * 0.25f) close() else animate().translationX(0f).setDuration(Theme.FAST).start()
-        }
-        return true
-    }
+    // Swipe right goes back (shared behaviour for every panel).
+    private val swipe = me.khanamir.lifeos.ui.SwipeBack(this, +1, { close() }).also { it.enabled = { isOpen && fullView == null } }
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean = swipe.dispatch(e) { super.dispatchTouchEvent(it) }
 
     fun open() {
         isOpen = true; visibility = VISIBLE

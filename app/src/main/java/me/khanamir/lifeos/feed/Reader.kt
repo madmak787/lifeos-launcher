@@ -270,6 +270,9 @@ class ArticleView(ctx: Context, private val s: Story, private val onClose: () ->
         load()
     }
 
+    private val swipe = me.khanamir.lifeos.ui.SwipeBack(this, +1, { close() }).also { it.enabled = { !showingWeb } }
+    override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean = swipe.dispatch(e) { super.dispatchTouchEvent(it) }
+
     fun setInsets(top: Int, bottom: Int) {
         (toolbar.layoutParams as LayoutParams).topMargin = top; toolbar.setPadding(Theme.dpi(12), 0, Theme.dpi(12), 0); toolbar.requestLayout()
         (progress.layoutParams as LayoutParams).topMargin = top; progress.requestLayout()

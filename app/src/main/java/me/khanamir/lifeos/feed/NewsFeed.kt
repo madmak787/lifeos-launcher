@@ -249,6 +249,10 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
         })
     }
 
+    // Swipe left goes back home (shared behaviour for every panel); the reader and job view handle their own.
+    private val swipe = me.khanamir.lifeos.ui.SwipeBack(this, -1, { close() }).also { it.enabled = { isOpen && reader == null && jobView == null } }
+    override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean = swipe.dispatch(e) { super.dispatchTouchEvent(it) }
+
     fun setInsets(top: Int, bottom: Int) {
         topInset = top; bottomInset = bottom
         scroll.setPadding(0, top, 0, 0); scroll.clipToPadding = false

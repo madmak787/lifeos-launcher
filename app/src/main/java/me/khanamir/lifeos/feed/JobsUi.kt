@@ -268,6 +268,9 @@ class JobView(ctx: Context, private val j: Job, private val start: (Intent) -> U
         addView(bar, LayoutParams(-1, Theme.dpi(64), Gravity.TOP))
     }
 
+    private val swipe = me.khanamir.lifeos.ui.SwipeBack(this, +1, { close() })
+    override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean = swipe.dispatch(e) { super.dispatchTouchEvent(it) }
+
     fun setInsets(top: Int, bottom: Int) {
         (bar.layoutParams as LayoutParams).topMargin = top; bar.requestLayout()
         col.setPadding(Theme.dpi(20), top + Theme.dpi(72), Theme.dpi(20), bottom + Theme.dpi(48))

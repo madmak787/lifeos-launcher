@@ -78,7 +78,7 @@ class NowPlaying(ctx: Context, private val filter: ((String) -> Boolean)? = null
         row.addView(play)
         row.addView(btn(Glyphs.NEXT) { mc?.transportControls?.skipToNext() })
         addView(row, LayoutParams(-1, -2).apply { topMargin = Theme.dpi(6) })
-        addView(bar, LayoutParams(-1, Theme.dpi(24)))
+        addView(bar, LayoutParams(-1, Theme.dpi(24))); me.khanamir.lifeos.ui.SwipeBack.exclude(bar)
         if (!compact) {
             val extra = LinearLayout(ctx).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             extra.addView(chip("Snake") { me.khanamir.lifeos.standby.SnakeOnLock.now(context) })

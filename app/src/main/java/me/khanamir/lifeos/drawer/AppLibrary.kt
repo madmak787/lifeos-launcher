@@ -181,28 +181,9 @@ class AppLibrary(ctx: Context, private val cb: HomeCallbacks) : FrameLayout(ctx)
         addView(outer, LayoutParams(-1, -1))
     }
 
-    // Swipe right to go back home.
-    override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
-        when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; swipeDir = 0 }
-            MotionEvent.ACTION_MOVE -> if (folderOverlay == null && abs(e.x - downX) > slop * 2 && abs(e.x - downX) > abs(e.y - downY) * 2) {
-                swipeDir = if (e.x > downX) 1 else if (onSwipeLeft != null) -1 else 0
-                if (swipeDir != 0) return true
-            }
-        }
-        return false
-    }
-    override fun onTouchEvent(e: MotionEvent): Boolean {
-        when (e.actionMasked) {
-            MotionEvent.ACTION_MOVE -> translationX = if (swipeDir == 1) (e.x - downX).coerceAtLeast(0f) else ((e.x - downX).coerceAtMost(0f) / 3)
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                if (swipeDir == 1 && translationX > width * 0.25f) close()
-                else if (swipeDir == -1 && translationX < -Theme.dp(30)) { animate().translationX(0f).setDuration(Theme.FAST).start(); onSwipeLeft?.invoke() }
-                else animate().translationX(0f).setDuration(Theme.FAST).start()
-            }
-        }
-        return true
-    }
+    // Swipe right: home. Swipe left: Media. Shared behaviour for every panel.
+    private val swipe = me.khanamir.lifeos.ui.SwipeBack(this, +1, { close() }, { onSwipeLeft?.invoke() }).also { it.enabled = { isOpen && folderOverlay == null } }
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean = swipe.dispatch(e) { super.dispatchTouchEvent(it) }
 
     private var dirty = true
     /** Build the folders ahead of time so opening is instant. */
