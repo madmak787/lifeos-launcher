@@ -142,6 +142,9 @@ object Library {
 /** App Library: swipe left past the last home page. Folders of apps, sorted for you, all editable. */
 class AppLibrary(ctx: Context, private val cb: HomeCallbacks) : FrameLayout(ctx) {
     var isOpen = false; private set
+    /** Swipe left again: the Media screen. */
+    var onSwipeLeft: (() -> Unit)? = null
+    private var swipeDir = 0
     private val p = Theme.p
     private val repo = AppRepository.get(ctx)
     private val prefs = Prefs.get(ctx)
@@ -181,15 +184,22 @@ class AppLibrary(ctx: Context, private val cb: HomeCallbacks) : FrameLayout(ctx)
     // Swipe right to go back home.
     override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y }
-            MotionEvent.ACTION_MOVE -> if (folderOverlay == null && e.x - downX > slop * 2 && abs(e.x - downX) > abs(e.y - downY) * 2) return true
+            MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; swipeDir = 0 }
+            MotionEvent.ACTION_MOVE -> if (folderOverlay == null && abs(e.x - downX) > slop * 2 && abs(e.x - downX) > abs(e.y - downY) * 2) {
+                swipeDir = if (e.x > downX) 1 else if (onSwipeLeft != null) -1 else 0
+                if (swipeDir != 0) return true
+            }
         }
         return false
     }
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_MOVE -> translationX = (e.x - downX).coerceAtLeast(0f)
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (translationX > width * 0.25f) close() else animate().translationX(0f).setDuration(Theme.FAST).start()
+            MotionEvent.ACTION_MOVE -> translationX = if (swipeDir == 1) (e.x - downX).coerceAtLeast(0f) else ((e.x - downX).coerceAtMost(0f) / 3)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (swipeDir == 1 && translationX > width * 0.25f) close()
+                else if (swipeDir == -1 && translationX < -Theme.dp(30)) { animate().translationX(0f).setDuration(Theme.FAST).start(); onSwipeLeft?.invoke() }
+                else animate().translationX(0f).setDuration(Theme.FAST).start()
+            }
         }
         return true
     }

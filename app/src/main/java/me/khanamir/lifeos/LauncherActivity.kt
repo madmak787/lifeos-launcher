@@ -88,6 +88,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
     private lateinit var notif: NotificationPanel
     private lateinit var feed: FeedPanel
     private lateinit var library: me.khanamir.lifeos.drawer.AppLibrary
+    private lateinit var media: me.khanamir.lifeos.media.MediaScreen
     private lateinit var drag: DragController
     private var listHome: ListHome? = null
     private var statusStrip: StatusStrip? = null
@@ -134,6 +135,9 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         root.addView(feed, FrameLayout.LayoutParams(-1, -1))
         library = me.khanamir.lifeos.drawer.AppLibrary(this, this)
         root.addView(library, FrameLayout.LayoutParams(-1, -1))
+        media = me.khanamir.lifeos.media.MediaScreen(this, ::startSafely) { perm -> requestPermissions(arrayOf(perm), 77) }
+        root.addView(media, FrameLayout.LayoutParams(-1, -1))
+        library.onSwipeLeft = { media.open() }
         // Keep Android's back gesture off the middle of both screen edges on the home screen,
         // so edge swipes reach the news feed and the App Library. Android allows up to 200dp per edge.
         root.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
@@ -193,7 +197,12 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         val before = repo.apps.size; repo.reload(); if (repo.apps.size != before) repo.notifyListeners()
         applyStatusBar(); refreshWidgets(); updateBadges(); drawer.refresh(); homeRecents?.refresh(); if (notif.isOpen) notif.refreshAll()
     }
-    override fun onPause() { super.onPause(); resumed = false; drag.cancel() }
+    override fun onPause() { super.onPause(); resumed = false; drag.cancel(); media.onPause() }
+
+    override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
+        super.onRequestPermissionsResult(code, perms, res)
+        if (code == 77) media.refresh()
+    }
 
     override fun onDestroy() {
         repo.removeListener(appsChanged); SignalService.removeListener(signals)
@@ -218,6 +227,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (drawer.isOpen) { drawer.close(); had = true }
         if (notif.isOpen) { notif.close(); had = true }
         if (feed.isOpen) { feed.close(); had = true }
+        if (media.isOpen) { media.close(); had = true }
         if (library.isOpen) { library.close(); had = true }
         if (listHome?.closePanels() == true) had = true
         return had
@@ -233,6 +243,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
             drawer.isOpen -> drawer.close()
             notif.isOpen -> notif.close()
             feed.isOpen -> feed.back()
+            media.isOpen -> media.back()
             library.isOpen -> library.back()
             listHome?.closePanels() == true -> {}
             else -> if (prefs.homeMode == 0) pager.snapTo(0)
@@ -283,6 +294,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         homeBox.setPadding(insets[0] + side, insets[1], insets[2] + side, insets[3] + Theme.dpi(8))
         drawer.setPadding(insets[0], insets[1] + Theme.dpi(8), insets[2], maxOf(insets[3], ime))
         library.setPadding(insets[0], insets[1], insets[2], maxOf(insets[3], ime))
+        media.setPadding(insets[0], insets[1], insets[2], maxOf(insets[3], ime))
         notif.setPadding(insets[0] + Theme.dpi(20), insets[1] + Theme.dpi(4), insets[2] + Theme.dpi(20), insets[3])
         feed.setPadding(insets[0], 0, insets[2], 0); feed.setInsets(insets[1], insets[3])
         (dropBar.layoutParams as FrameLayout.LayoutParams).apply { topMargin = insets[1]; leftMargin = insets[0] + side; rightMargin = insets[2] + side }
@@ -719,6 +731,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
             Actions.TOGGLE_STATUS -> { prefs.statusBar = if (prefs.statusBar == 0) 1 else 0; applyStatusBar(); buildHome() }
             Actions.FEED -> openFeed()
             Actions.LIBRARY -> openLibrary()
+            Actions.MEDIA -> { closeOverlays(); media.open() }
         }
     }
 
@@ -791,7 +804,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         private var startSpan = 0f
         private var twoY = 0f
 
-        private fun overlayOpen() = drawer.isOpen || notif.isOpen || feed.isOpen || library.isOpen || folderView?.isOpen == true || resizing != null ||
+        private fun overlayOpen() = drawer.isOpen || notif.isOpen || feed.isOpen || library.isOpen || media.isOpen || folderView?.isOpen == true || resizing != null ||
             Sheet.open.any { it.host === this } || Popup.current != null
 
         override fun dispatchTouchEvent(e: MotionEvent): Boolean {

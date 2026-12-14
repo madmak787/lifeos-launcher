@@ -73,6 +73,18 @@ Swipe left past the last home page (or anywhere in list home).
 - **Your own folders**: create, rename (built-in ones too), reorder, delete; long-press any app to move it to another folder or back to its automatic one
 - Search at the top; swipe right to go back
 
+## Media
+Swipe left from the App Library. The screen is split in two.
+- **Top: one fixed browser tab on YouTube.** Always opens YouTube's home page; YouTube's own search, thumbnails, history and recommendations; full-screen button fills the screen and turns sideways. Back, home and reload buttons; start page can be changed
+  - **Continue in Brave**: hands the video to Brave at the same second, for screen-off and lock-screen play (turn on Background play in Brave). LIFE.OS doesn't block YouTube ads or play YouTube in the background itself
+  - Whatever is playing in Brave, YouTube or another browser shows under the tab with its controls
+- **Bottom: music.** What's playing in any app (Spotify, YT Music, Brave, LIFE.OS) with controls, seek, app switcher and **time-synced lyrics** (LRCLIB). Then LIFE.OS's own player, which keeps playing in the background with a media notification and lock-screen controls:
+  - **Hindi radio** and **English radio**: live stations from the Radio Browser directory (Bollywood, Hindi, top 40, pop)
+  - **On phone**: songs saved on your phone
+  - **Free songs**: full Creative Commons songs from Jamendo (add your free client ID)
+  - **Favourites** (star any song or station) and **History**, kept on the phone
+- Android doesn't let one app show another app (like Brave) inside itself, so the top tab is LIFE.OS's own browser
+
 ## Rotation
 - Follows Android's auto-rotate: turns with the phone when it's on, and stays in the orientation you locked (portrait or landscape) when it's off. Or fix it to portrait or landscape in Config
 - Everything adapts sideways: more drawer, library and tile columns; home icons drop their labels when cells get short
@@ -146,6 +158,9 @@ At a Glance · Clock · Watch face · Now playing · Note · Month · Battery ·
 | `USE_BIOMETRIC` | Install | Vault, app lock, layout unlock |
 | `VIBRATE` | Install | Haptics |
 | `PACKAGE_USAGE_STATS` | Off until you allow it | "Most used" drawer sort |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `WAKE_LOCK` | Only while you play radio or songs | Keeps the Media player going in the background with a media notification. Stops when you stop |
+| `POST_NOTIFICATIONS` | Asked the first time you play | Shows the player's media notification |
+| `READ_MEDIA_AUDIO` (`READ_EXTERNAL_STORAGE` on Android 12 and older) | Asked when you open "On phone" | Lists songs saved on the phone. Nothing leaves the phone |
 | `ACCESS_NOTIFICATION_POLICY` | Off until you allow Do Not Disturb access | Do not disturb and silent-mode tiles in Control Center |
 | `WRITE_SETTINGS` | Off until you allow "Modify system settings" | Brightness slider, auto-brightness and auto-rotate tiles |
 | `ACCESS_HIDDEN_PROFILES` | Android 15+, only while LIFE.OS is your home app | Lists apps in **Private space** under their own drawer tab, with lock and unlock. They never appear in All, search or suggestions |

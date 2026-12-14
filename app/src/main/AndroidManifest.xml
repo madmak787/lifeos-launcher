@@ -21,6 +21,14 @@
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <!-- Control Center: brightness slider, auto-brightness and auto-rotate tiles. Off until you allow "Modify system settings". -->
     <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
+    <!-- Media screen player: plays in the background with a media notification, only while you play something. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Songs saved on the phone, for the Media screen. Asked only when you open "On phone". -->
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />                                     <!-- scroll meter, most-used sort -->
 
@@ -28,6 +36,7 @@
     <queries>
         <!-- Job apps that Jobs searches open directly when installed (you're already signed in there). -->
         <package android:name="com.linkedin.android" />
+        <package android:name="com.brave.browser" />
         <package android:name="com.naukrigulf.app" />
         <package android:name="com.bayt" />
         <package android:name="com.indeed.android.jobsearch" />
@@ -147,5 +156,9 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+            <service
+            android:name=".media.MusicService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
     </application>
 </manifest>
