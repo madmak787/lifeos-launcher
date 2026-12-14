@@ -70,14 +70,20 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
     private var downY = 0f; private var downX = 0f
     private val slop = ViewConfiguration.get(ctx).scaledTouchSlop * 2
 
+    private val handle = View(ctx)
+    private lateinit var bar: LinearLayout
+    private val body = FrameLayout(ctx)
+    private val headRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    private var arrangedLand: Boolean? = null
+
     init {
         isClickable = true; visibility = GONE
         panel.orientation = LinearLayout.VERTICAL
-        panel.background = GradientDrawable().apply { setColor(Theme.withAlpha(p.bg, 0.97f)); val r = Theme.r(28f); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f) }
+        panel.background = GradientDrawable().apply { setColor(p.bg); val r = Theme.r(28f); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f) }
         panel.setPadding(Theme.dpi(16), Theme.dpi(12), Theme.dpi(16), 0)
-        panel.addView(View(ctx).apply { background = roundBg(p.outlineStrong, 2f) }, LinearLayout.LayoutParams(Theme.dpi(32), Theme.dpi(4)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = Theme.dpi(12) })
+        handle.background = roundBg(p.outlineStrong, 2f)
 
-        val bar = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = roundBg(p.surface2, 26f); setPadding(Theme.dpi(8), 0, Theme.dpi(4), 0) }
+        bar = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = roundBg(p.surface2, 26f); setPadding(Theme.dpi(8), 0, Theme.dpi(4), 0) }
         bar.addView(GlyphButton(ctx, Glyphs.SEARCH).apply { isClickable = false }, LinearLayout.LayoutParams(Theme.dpi(40), Theme.dpi(52)))
         Theme.style(field, p.text1, 16f); field.setHintTextColor(p.text3); field.hint = "Search apps, calculate, convert"
         field.background = null; field.isSingleLine = true; field.imeOptions = EditorInfo.IME_ACTION_GO
@@ -90,27 +96,53 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
         field.setOnEditorActionListener { _, id, ev -> if (id == EditorInfo.IME_ACTION_GO || ev?.keyCode == KeyEvent.KEYCODE_ENTER) { runTop(); true } else false }
         bar.addView(field, LinearLayout.LayoutParams(0, Theme.dpi(52), 1f))
         bar.addView(GlyphButton(ctx, Glyphs.GEAR).apply { contentDescription = "Config"; setOnClickListener { close(); runAction(10) } })
-        if (!prefs.drawerSearchBottom) panel.addView(bar, LinearLayout.LayoutParams(-1, Theme.dpi(52)))
 
         tabsRow.orientation = LinearLayout.HORIZONTAL
         tabsScroll.isHorizontalScrollBarEnabled = false; tabsScroll.addView(tabsRow)
-        panel.addView(tabsScroll, LinearLayout.LayoutParams(-1, Theme.dpi(52)).apply { topMargin = Theme.dpi(8) })
-        if (prefs.recentDrawer == 2) panel.addView(recents, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Theme.dpi(8) })
 
         list.divider = null; list.selector = ColorDrawable(0); list.isVerticalScrollBarEnabled = false; list.overScrollMode = OVER_SCROLL_NEVER
         list.setOnScrollListener(object : AbsListView.OnScrollListener {
             override fun onScrollStateChanged(v: AbsListView?, s: Int) { if (s == AbsListView.OnScrollListener.SCROLL_STATE_TOUCH_SCROLL) hideKeyboard() }
             override fun onScroll(v: AbsListView?, a: Int, b: Int, c: Int) {}
         })
-        val body = FrameLayout(ctx)
         body.addView(list, LayoutParams(-1, -1).apply { rightMargin = Theme.dpi(20) })
         body.addView(scroller, LayoutParams(Theme.dpi(24), -1, Gravity.END))
-        panel.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
-        // Thumb zone: recent apps and (optionally) the search bar sit at the bottom.
-        if (prefs.recentDrawer == 1) panel.addView(recents, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Theme.dpi(4) })
-        if (prefs.drawerSearchBottom) panel.addView(bar, LinearLayout.LayoutParams(-1, Theme.dpi(52)).apply { topMargin = Theme.dpi(8); bottomMargin = Theme.dpi(8) })
         if (prefs.recentDrawer == 0) recents.visibility = GONE
+        arrange()
         addView(panel, LayoutParams(-1, -1))
+    }
+
+
+    /** Portrait: search, tabs, apps, recents stacked. Landscape: search and tabs share one row, recents shrink to icons. */
+    private fun arrange() {
+        val land = me.khanamir.lifeos.home.Metrics.landscape(context)
+        if (arrangedLand == land) return
+        arrangedLand = land
+        listOf<View>(handle, bar, tabsScroll, body, recents, headRow).forEach { (it.parent as? android.view.ViewGroup)?.removeView(it) }
+        panel.removeAllViews()
+        if (land) {
+            panel.setPadding(Theme.dpi(16), Theme.dpi(8), Theme.dpi(16), 0)
+            headRow.addView(bar, LinearLayout.LayoutParams(0, Theme.dpi(46), 2f).apply { rightMargin = Theme.dpi(10) })
+            headRow.addView(tabsScroll, LinearLayout.LayoutParams(0, Theme.dpi(46), 3f))
+            panel.addView(headRow, LinearLayout.LayoutParams(-1, Theme.dpi(46)))
+            panel.addView(body, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = Theme.dpi(4) })
+            if (prefs.recentDrawer != 0) panel.addView(recents, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Theme.dpi(2); bottomMargin = Theme.dpi(6) })
+        } else {
+            panel.setPadding(Theme.dpi(16), Theme.dpi(12), Theme.dpi(16), 0)
+            panel.addView(handle, LinearLayout.LayoutParams(Theme.dpi(32), Theme.dpi(4)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = Theme.dpi(12) })
+            if (!prefs.drawerSearchBottom) panel.addView(bar, LinearLayout.LayoutParams(-1, Theme.dpi(52)))
+            panel.addView(tabsScroll, LinearLayout.LayoutParams(-1, Theme.dpi(52)).apply { topMargin = Theme.dpi(8) })
+            if (prefs.recentDrawer == 2) panel.addView(recents, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Theme.dpi(8) })
+            panel.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
+            // Thumb zone: recent apps and (optionally) the search bar sit at the bottom.
+            if (prefs.recentDrawer == 1) panel.addView(recents, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Theme.dpi(4) })
+            if (prefs.drawerSearchBottom) panel.addView(bar, LinearLayout.LayoutParams(-1, Theme.dpi(52)).apply { topMargin = Theme.dpi(8); bottomMargin = Theme.dpi(8) })
+        }
+        recents.compact = land
+    }
+
+    override fun onConfigurationChanged(c: android.content.res.Configuration?) {
+        super.onConfigurationChanged(c); arrange(); if (isOpen) { buildTabs(); rebuild() } else recents.refresh()
     }
 
     // Swipe down at the top of the list closes the drawer.
@@ -319,7 +351,9 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
         override fun onDraw(c: Canvas) {
             if (letters.isEmpty()) return
             val step = height.toFloat() / letters.size
-            letters.forEachIndexed { i, l -> c.drawText(l, width / 2f, step * (i + 0.6f), if (i == hot) hp else tp) }
+            // When letters would overlap (landscape), draw every second or third one; touch still reaches all.
+            val every = kotlin.math.ceil(Theme.dp(15) / step).toInt().coerceAtLeast(1)
+            letters.forEachIndexed { i, l -> if (i % every == 0 || i == hot) c.drawText(if (i % every == 0 || i == hot) l else "·", width / 2f, step * (i + 0.6f), if (i == hot) hp else tp) }
         }
         override fun onTouchEvent(e: MotionEvent): Boolean {
             if (letters.isEmpty()) return false

@@ -65,6 +65,21 @@ class MediaScreen(ctx: Context, private val start: (Intent) -> Unit, private val
     private val tracksCache = HashMap<String, List<Track>>()
     private var musicChips = LinearLayout(ctx)
 
+    private lateinit var col: LinearLayout
+    private lateinit var mBox: LinearLayout
+    private val divider = View(ctx)
+
+    /** Portrait: browser on top, music below. Landscape: side by side. */
+    private fun arrange() {
+        val land = me.khanamir.lifeos.home.Metrics.landscape(context)
+        col.orientation = if (land) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        ytBox.layoutParams = if (land) LinearLayout.LayoutParams(0, -1, 1.4f) else LinearLayout.LayoutParams(-1, 0, 1.1f)
+        divider.layoutParams = if (land) LinearLayout.LayoutParams(Theme.dpi(1), -1) else LinearLayout.LayoutParams(-1, Theme.dpi(1))
+        mBox.layoutParams = if (land) LinearLayout.LayoutParams(0, -1, 1f) else LinearLayout.LayoutParams(-1, 0, 1f)
+        col.requestLayout()
+    }
+    override fun onConfigurationChanged(c: android.content.res.Configuration?) { super.onConfigurationChanged(c); if (fullView == null) arrange() }
+
     private var downX = 0f; private var downY = 0f
     private val slop = ViewConfiguration.get(ctx).scaledTouchSlop * 2
 
@@ -75,7 +90,7 @@ class MediaScreen(ctx: Context, private val start: (Intent) -> Unit, private val
 
     init {
         setBackgroundColor(p.bg); isClickable = true; visibility = GONE
-        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
 
         // ---- Top half: a single browser tab that always starts on YouTube
         ytBox.orientation = LinearLayout.VERTICAL; ytBox.setPadding(Theme.dpi(8), Theme.dpi(4), Theme.dpi(8), Theme.dpi(6))
@@ -97,10 +112,10 @@ class MediaScreen(ctx: Context, private val start: (Intent) -> Unit, private val
         ytBox.addView(elsewhere, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Theme.dpi(6) })
         col.addView(ytBox, LinearLayout.LayoutParams(-1, 0, 1.1f))
 
-        col.addView(View(ctx).apply { setBackgroundColor(p.outline) }, LinearLayout.LayoutParams(-1, Theme.dpi(1)))
+        col.addView(divider.apply { setBackgroundColor(p.outline) }, LinearLayout.LayoutParams(-1, Theme.dpi(1)))
 
         // ---- Music half
-        val mBox = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(Theme.dpi(12), Theme.dpi(8), Theme.dpi(12), 0) }
+        mBox = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(Theme.dpi(12), Theme.dpi(8), Theme.dpi(12), 0) }
         mBox.addView(nowPlaying, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = Theme.dpi(6) })
         mBox.addView(search(musicField, "Search radio, songs, your music") { renderMusic() }, LinearLayout.LayoutParams(-1, Theme.dpi(44)))
         musicChips.orientation = LinearLayout.HORIZONTAL
@@ -109,6 +124,7 @@ class MediaScreen(ctx: Context, private val start: (Intent) -> Unit, private val
         mBox.addView(ScrollView(ctx).apply { isVerticalScrollBarEnabled = false; addView(musicItems) }, LinearLayout.LayoutParams(-1, 0, 1f))
         col.addView(mBox, LinearLayout.LayoutParams(-1, 0, 1f))
         addView(col, LayoutParams(-1, -1))
+        arrange()
         Player.listen { if (isOpen) renderMusic(false) }
     }
 

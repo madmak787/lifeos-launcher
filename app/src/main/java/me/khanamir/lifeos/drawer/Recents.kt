@@ -2,6 +2,7 @@ package me.khanamir.lifeos.drawer
 
 import android.content.Context
 import android.view.Gravity
+import android.view.View
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -25,6 +26,10 @@ class RecentStrip(ctx: Context, private val cb: HomeCallbacks, private val onWal
     private val scroll = HorizontalScrollView(ctx)
     private val caption = TextView(ctx)
     var shown: List<AppEntry> = emptyList(); private set
+    private var head: View? = null
+    /** Landscape: one short row of icons without labels or header. */
+    var compact = false
+        set(v) { if (field != v) { field = v; head?.visibility = if (v) GONE else VISIBLE; refresh() } }
 
     init {
         orientation = VERTICAL
@@ -36,7 +41,7 @@ class RecentStrip(ctx: Context, private val cb: HomeCallbacks, private val onWal
             Theme.style(this, Theme.p.text3, 13f); text = "Clear"; setPadding(Theme.dpi(12), Theme.dpi(6), 0, Theme.dpi(6))
             setOnClickListener { repo.clearRecents(); refresh() }
         })
-        if (!onWallpaper) addView(head, LayoutParams(-1, Theme.dpi(28)))
+        if (!onWallpaper) { addView(head, LayoutParams(-1, Theme.dpi(28))); this.head = head }
         row.orientation = HORIZONTAL
         scroll.isHorizontalScrollBarEnabled = false; scroll.overScrollMode = OVER_SCROLL_NEVER
         scroll.addView(row)
@@ -44,15 +49,20 @@ class RecentStrip(ctx: Context, private val cb: HomeCallbacks, private val onWal
         refresh()
     }
 
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { super.onSizeChanged(w, h, ow, oh); if (w != ow && w > 0) post { refresh() } }
+
     fun refresh() {
         shown = repo.recentApps(prefs.recentCount)
         row.removeAllViews()
         visibility = if (shown.isEmpty()) GONE else VISIBLE
-        val perScreen = minOf(if (me.khanamir.lifeos.home.Metrics.landscape(context)) 8 else 5, prefs.recentCount)
-        val w = ((resources.displayMetrics.widthPixels - Theme.dpi(40)) / perScreen)
-        val h = Theme.dpi(if (prefs.recentLabels) 92 else 68)
+        val land = me.khanamir.lifeos.home.Metrics.landscape(context)
+        val perScreen = if (land) 10 else 5
+        val avail = (if (width > 0) width - paddingLeft - paddingRight else resources.displayMetrics.widthPixels - Theme.dpi(48))
+        val w = avail / perScreen
+        val labels = prefs.recentLabels && !compact
+        val h = Theme.dpi(if (labels) 92 else if (compact) 56 else 68)
         shown.forEach { e ->
-            row.addView(AppIconView(context, e, null, cb, DragSource.DRAWER, showLabel = prefs.recentLabels,
+            row.addView(AppIconView(context, e, null, cb, DragSource.DRAWER, showLabel = labels,
                 labelColor = if (onWallpaper) null else Theme.p.text1).apply {
                 contentDescription = e.label
                 setOnClickListener { cb.launch(e, this); afterLaunch() }
