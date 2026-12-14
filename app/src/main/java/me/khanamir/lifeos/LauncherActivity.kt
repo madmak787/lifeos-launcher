@@ -159,7 +159,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         super.onResume(); resumed = true
         if (prefs.rev != rev) { recreate(); return }
         val before = repo.apps.size; repo.reload(); if (repo.apps.size != before) repo.notifyListeners()
-        applyStatusBar(); refreshWidgets(); updateBadges(); drawer.refresh()
+        applyStatusBar(); refreshWidgets(); updateBadges(); drawer.refresh(); homeRecents?.refresh()
     }
     override fun onPause() { super.onPause(); resumed = false; drag.cancel() }
 
@@ -276,6 +276,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         return Layout(mutableListOf(p0, p1), dock)
     }
 
+    private var homeRecents: me.khanamir.lifeos.drawer.RecentStrip? = null
     private fun buildHome() {
         icons.clear(); homeBox.removeAllViews(); listHome = null; statusStrip = null; indicator = null
         layout.prune { repo.find(it) != null }
@@ -298,6 +299,8 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         indicator = PageIndicator(this).apply { count = layout.pages.size; page = pager.current }
         homeBox.addView(indicator, LinearLayout.LayoutParams(-1, Theme.dpi(20)))
         if (prefs.searchBar) homeBox.addView(searchPill(), LinearLayout.LayoutParams(-1, Theme.dpi(52)).apply { setMargins(Theme.dpi(8), Theme.dpi(4), Theme.dpi(8), Theme.dpi(8)) })
+        if (prefs.recentHome) homeRecents = me.khanamir.lifeos.drawer.RecentStrip(this, this, onWallpaper = true).also {
+            homeBox.addView(it, LinearLayout.LayoutParams(-1, -2).apply { leftMargin = Theme.dpi(12); rightMargin = Theme.dpi(12) }) } else homeRecents = null
         dock.removeAllViews()
         dock.slots = prefs.dockCount.coerceAtLeast(1); dock.background = prefs.dockBg
         dock.setPadding(Theme.dpi(4), Theme.dpi(6), Theme.dpi(4), Theme.dpi(6))

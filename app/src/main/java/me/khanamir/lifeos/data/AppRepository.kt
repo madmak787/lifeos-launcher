@@ -128,7 +128,42 @@ class AppRepository private constructor(private val ctx: Context) {
         return apps.filter { it.key in hidden }
     }
 
+    /** Launch times kept on the phone: app key to last launch from LIFE.OS. */
+    private fun noteLaunch(e: AppEntry) {
+        val p = Prefs.get(ctx); val o = p.json("recents")
+        o.put(e.key, System.currentTimeMillis())
+        if (o.length() > 60) { val keys = o.keys().asSequence().sortedBy { o.optLong(it) }.take(o.length() - 60).toList(); keys.forEach { o.remove(it) } }
+        p.setJson("recents", o)
+    }
+
+    fun clearRecents() { Prefs.get(ctx).setJson("recents", org.json.JSONObject()); recentsCleared = System.currentTimeMillis() }
+    private var recentsCleared = 0L
+
+    /**
+     * Most recently used apps, newest first. Uses this launcher's own launch history,
+     * plus Android's usage data when you've allowed usage access (covers apps opened from
+     * notifications or other apps). Hidden and Private space apps are left out.
+     */
+    fun recentApps(n: Int): List<AppEntry> {
+        val p = Prefs.get(ctx)
+        val own = p.json("recents")
+        val since = maxOf(recentsCleared, System.currentTimeMillis() - 7L * 86_400_000L)
+        val used = if (p.recentUsage && hasUsageAccess()) try {
+            val usm = ctx.getSystemService(UsageStatsManager::class.java)!!
+            usm.queryUsageStats(UsageStatsManager.INTERVAL_BEST, since, System.currentTimeMillis())
+                .groupBy { it.packageName }.mapValues { (_, l) -> l.filter { it.totalTimeInForeground > 0 }.maxOfOrNull { it.lastTimeUsed } ?: 0L }
+        } catch (e: Exception) { emptyMap() } else emptyMap()
+        val home = (ctx.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)?.activityInfo?.packageName)
+        return visible().asSequence().filter { !it.isPrivate && it.pkg != home }
+            .map { it to maxOf(own.optLong(it.key), if (it.isWork) 0L else used[it.pkg] ?: 0L) }
+            .filter { it.second > since }
+            .sortedByDescending { it.second }
+            .distinctBy { it.first.pkg }
+            .take(n).map { it.first }.toList()
+    }
+
     fun launch(e: AppEntry, bounds: Rect? = null, opts: Bundle? = null) {
+        noteLaunch(e)
         try { la.startMainActivity(e.component, e.user, bounds, opts) } catch (ex: Exception) {
             try { ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(e.pkg)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
         }

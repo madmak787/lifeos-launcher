@@ -187,6 +187,16 @@ class SettingsActivity : Activity() {
         row("Sort", if (prefs.drawerSort == 0) "A to Z" else "Most used") { choose("Sort", listOf("A to Z", "Most used (needs usage access)"), prefs.drawerSort) { prefs.drawerSort = it } }
         toggle("Category tabs", prefs.drawerTabs, "Games, social, productivity… from Android's own app categories") { prefs.drawerTabs = it }
         toggle("Open keyboard with drawer", prefs.drawerKeyboard) { prefs.drawerKeyboard = it }
+        toggle("Search bar at the bottom", prefs.drawerSearchBottom, "Within thumb reach on tall phones") { prefs.drawerSearchBottom = it }
+
+        section("Recent apps")
+        val places = listOf("Off", "Bottom of the drawer (thumb reach)", "Top of the drawer")
+        row("In the app drawer", places[prefs.recentDrawer]) { choose("Recent apps in the drawer", places, prefs.recentDrawer) { prefs.recentDrawer = it } }
+        toggle("Row above the dock", prefs.recentHome, "Grid home only. Your recent apps one tap away on the home screen") { prefs.recentHome = it }
+        row("How many", "${prefs.recentCount}", "Five fit across; more scroll sideways") { choose("How many recent apps", (4..10).map { "$it" }, prefs.recentCount - 4) { prefs.recentCount = it + 4 } }
+        toggle("Labels", prefs.recentLabels) { prefs.recentLabels = it }
+        toggle("Include apps opened elsewhere", prefs.recentUsage, if (repo.hasUsageAccess()) "Uses Android's usage data, which stays on the phone" else "Needs usage access (see Privacy). Until then, only apps opened from LIFE.OS count") { prefs.recentUsage = it }
+        row("Clear recent apps", null, "Forgets LIFE.OS's own launch history") { repo.clearRecents(); Snack.show(root, "Recent apps cleared") }
         row("Hidden apps", "${prefs.hidden.size}", "They live in the vault, behind your fingerprint or PIN") {
             val s = Sheet(root).title("Hidden apps", "Tap to unhide")
             repo.hiddenApps().forEach { e -> s.item(e.label, "Unhide", icon = repo.icon(e, Theme.dpi(28))) { prefs.hidden = prefs.hidden - e.key; changed() } }

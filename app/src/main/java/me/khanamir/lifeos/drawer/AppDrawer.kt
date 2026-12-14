@@ -65,6 +65,8 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
     var vault = false; private set
     var isOpen = false; private set
     private val panel = LinearLayout(ctx)
+    private val recents = RecentStrip(ctx, cb, onWallpaper = false) { close() }.also {
+        it.background = roundBg(p.surface, 22f); it.setPadding(Theme.dpi(6), Theme.dpi(8), Theme.dpi(6), Theme.dpi(4)) }
     private var downY = 0f; private var downX = 0f
     private val slop = ViewConfiguration.get(ctx).scaledTouchSlop * 2
 
@@ -88,11 +90,12 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
         field.setOnEditorActionListener { _, id, ev -> if (id == EditorInfo.IME_ACTION_GO || ev?.keyCode == KeyEvent.KEYCODE_ENTER) { runTop(); true } else false }
         bar.addView(field, LinearLayout.LayoutParams(0, Theme.dpi(52), 1f))
         bar.addView(GlyphButton(ctx, Glyphs.GEAR).apply { contentDescription = "Config"; setOnClickListener { close(); runAction(10) } })
-        panel.addView(bar, LinearLayout.LayoutParams(-1, Theme.dpi(52)))
+        if (!prefs.drawerSearchBottom) panel.addView(bar, LinearLayout.LayoutParams(-1, Theme.dpi(52)))
 
         tabsRow.orientation = LinearLayout.HORIZONTAL
         tabsScroll.isHorizontalScrollBarEnabled = false; tabsScroll.addView(tabsRow)
         panel.addView(tabsScroll, LinearLayout.LayoutParams(-1, Theme.dpi(52)).apply { topMargin = Theme.dpi(8) })
+        if (prefs.recentDrawer == 2) panel.addView(recents, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Theme.dpi(8) })
 
         list.divider = null; list.selector = ColorDrawable(0); list.isVerticalScrollBarEnabled = false; list.overScrollMode = OVER_SCROLL_NEVER
         list.setOnScrollListener(object : AbsListView.OnScrollListener {
@@ -103,6 +106,10 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
         body.addView(list, LayoutParams(-1, -1).apply { rightMargin = Theme.dpi(20) })
         body.addView(scroller, LayoutParams(Theme.dpi(24), -1, Gravity.END))
         panel.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
+        // Thumb zone: recent apps and (optionally) the search bar sit at the bottom.
+        if (prefs.recentDrawer == 1) panel.addView(recents, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Theme.dpi(4) })
+        if (prefs.drawerSearchBottom) panel.addView(bar, LinearLayout.LayoutParams(-1, Theme.dpi(52)).apply { topMargin = Theme.dpi(8); bottomMargin = Theme.dpi(8) })
+        if (prefs.recentDrawer == 0) recents.visibility = GONE
         addView(panel, LayoutParams(-1, -1))
     }
 
@@ -130,6 +137,7 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
         field.setText("")
         if (list.adapter == null) list.adapter = adapter
         buildTabs(); rebuild(); list.setSelection(0)
+        if (prefs.recentDrawer != 0 && !vaultMode) recents.refresh() else recents.visibility = GONE
         visibility = VISIBLE
         panel.translationY = height.toFloat().coerceAtLeast(Theme.dp(400))
         panel.animate().translationY(0f).setDuration(Theme.ENTER + 40).setInterpolator(Theme.EASE).start()
@@ -196,6 +204,7 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
         val q = field.text.toString().trim()
         val out = ArrayList<Row>()
         tabsScroll.visibility = if (q.isEmpty()) VISIBLE else GONE
+        if (prefs.recentDrawer != 0 && !vault) recents.visibility = if (q.isEmpty() && recents.shown.isNotEmpty()) VISIBLE else GONE
         if (q.isNotEmpty()) {
             scroller.visibility = GONE
             val res = Search.run(q, main())

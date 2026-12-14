@@ -78,6 +78,12 @@ class Prefs private constructor(ctx: Context) {
     var drawerCols by i("drawerCols", 5)
     var drawerSort by i("drawerSort2", 0) // 0 A–Z, 1 most used
     var drawerTabs by b("drawerTabs", true)
+    var drawerSearchBottom by b("drawerSearchBottom", false)
+    var recentDrawer by i("recentDrawer", 1)   // 0 off, 1 bottom of drawer (thumb), 2 top of drawer
+    var recentHome by b("recentHome", false)    // row above the dock
+    var recentCount by i("recentCount", 5)
+    var recentLabels by b("recentLabels", true)
+    var recentUsage by b("recentUsage", true)   // include apps opened elsewhere, when usage access is on
     var drawerKeyboard by b("drawerKb2", false)
 
     // Standby / always-on

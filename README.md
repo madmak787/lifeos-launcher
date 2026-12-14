@@ -53,6 +53,8 @@ Per icon:
 
 ## App drawer and search
 - Grid (3–6 columns) or list, A–Z or most used
+- **Recent apps** in thumb reach: a row at the bottom of the drawer (or the top), and optionally above the dock on the home screen. Choose 4 to 10 apps, labels on or off. Counts apps opened from LIFE.OS, plus apps opened elsewhere if you allow usage access. History stays on the phone; Clear forgets it
+- **Search bar at the bottom** of the drawer, as an option
 - **Private space** (Android 15+): its own tab with lock and unlock; work profile apps get a Work tab
 - **Automatic category tabs** (Smart Launcher style) from Android's own app categories: Social, Productivity, Games, Audio, Video, Photos, News, Maps…
 - **New** tab (installed in the last 7 days), **Work** tab (work profile)
