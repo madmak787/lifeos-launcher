@@ -18,8 +18,17 @@ class Signal(
     val time: Long,
     val intent: PendingIntent?,
     val clearable: Boolean,
-    val autoCancel: Boolean
+    val autoCancel: Boolean,
+    val actions: List<SignalAction> = emptyList(),
+    val conversation: Boolean = false,
+    val silent: Boolean = false,
+    val ongoing: Boolean = false,
+    val largeIcon: android.graphics.drawable.Icon? = null,
+    val user: android.os.UserHandle? = null
 )
+
+/** A notification button. reply is set when it takes typed text (quick reply). */
+class SignalAction(val title: String, val intent: PendingIntent, val reply: android.app.RemoteInput?)
 
 /**
  * Optional notification listener. Powers the signal feed, icon counts and the media card.
@@ -63,9 +72,21 @@ class SignalService : NotificationListenerService() {
         val n = sbn.notification
         val e = n.extras
         val title = e.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
-        val text = (e.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: e.getCharSequence(Notification.EXTRA_TEXT))?.toString() ?: ""
+        // Messaging apps: show the last few lines of the conversation.
+        val msgs = e.getParcelableArray(Notification.EXTRA_MESSAGES)
+        val convo = msgs?.takeLast(3)?.mapNotNull { (it as? android.os.Bundle)?.let { b -> val who = b.getCharSequence("sender"); val t = b.getCharSequence("text"); if (t == null) null else if (who != null && msgs.size > 1) "$who: $t" else t.toString() } }?.joinToString("\n")
+        val lines = e.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.takeLast(4)?.joinToString("\n")
+        val text = (convo?.takeIf { it.isNotBlank() } ?: lines ?: (e.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: e.getCharSequence(Notification.EXTRA_TEXT))?.toString()) ?: ""
+        val r = Ranking()
+        val ranked = try { currentRanking?.getRanking(sbn.key, r) == true } catch (ex: Exception) { false }
+        val silent = ranked && r.importance in 1..android.app.NotificationManager.IMPORTANCE_LOW
+        val convoFlag = (ranked && android.os.Build.VERSION.SDK_INT >= 30 && r.isConversation) || n.category == Notification.CATEGORY_MESSAGE || msgs != null
+        val acts = (n.actions ?: emptyArray()).filter { it.actionIntent != null && !it.title.isNullOrBlank() }.take(3).map { a ->
+            SignalAction(a.title.toString(), a.actionIntent, a.remoteInputs?.firstOrNull { it.allowFreeFormInput })
+        }
         return Signal(sbn.key, sbn.packageName, title, text, sbn.postTime, n.contentIntent,
-            sbn.isClearable, n.flags and Notification.FLAG_AUTO_CANCEL != 0)
+            sbn.isClearable, n.flags and Notification.FLAG_AUTO_CANCEL != 0,
+            acts, convoFlag, silent, sbn.isOngoing, n.getLargeIcon(), sbn.user)
     }
 
     companion object {
@@ -84,6 +105,16 @@ class SignalService : NotificationListenerService() {
 
         fun dismiss(s: Signal) { try { instance?.cancelNotification(s.key) } catch (_: Exception) {} }
         fun dismissAll() { try { instance?.cancelAllNotifications() } catch (_: Exception) {} }
+        fun dismissMany(l: List<Signal>) { try { instance?.cancelNotifications(l.filter { it.clearable }.map { it.key }.toTypedArray()) } catch (_: Exception) {} }
+        fun snooze(s: Signal, ms: Long) { try { instance?.snoozeNotification(s.key, ms) } catch (_: Exception) {} }
+
+        /** Quick reply: fills the app's own reply field and sends its intent, the same as the system shade does. */
+        fun reply(ctx: Context, a: SignalAction, text: String): Boolean = try {
+            val ri = a.reply ?: return false
+            val fill = android.content.Intent()
+            android.app.RemoteInput.addResultsToIntent(arrayOf(ri), fill, android.os.Bundle().apply { putCharSequence(ri.resultKey, text) })
+            a.intent.send(ctx, 0, fill); true
+        } catch (e: Exception) { false }
 
         fun component(ctx: Context) = ComponentName(ctx, SignalService::class.java)
 

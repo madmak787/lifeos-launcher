@@ -17,6 +17,10 @@
     <!-- Special access, OFF until you enable it in Android settings -->
     <!-- Android 15+: lets the default home app list apps in Private space. Granted only while LIFE.OS is your home app. -->
     <uses-permission android:name="android.permission.ACCESS_HIDDEN_PROFILES" />
+    <!-- Control Center: Do not disturb and silent-mode tiles. Off until you allow it in Android settings. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <!-- Control Center: brightness slider, auto-brightness and auto-rotate tiles. Off until you allow "Modify system settings". -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />                                     <!-- scroll meter, most-used sort -->
 

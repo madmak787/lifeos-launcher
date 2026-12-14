@@ -67,7 +67,11 @@ Per icon:
   - hand-off to your browser for web search
 
 ## Notifications and status bar
-- **Notification panel**: grouped by app, **swipe to dismiss**, tap to open, clear all
+- **Control Center** (swipe down on home): time, date and battery; Internet and Bluetooth cards; **up to 24 tiles** you pick and order (five per row); brightness with auto, and media, ring and alarm volume sliders; now playing
+  - Tiles that switch right there: torch, Do not disturb, auto-rotate, auto-brightness, sound/vibrate/silent, focus timer. Wi-Fi, mobile data, Bluetooth, location, airplane, hotspot, NFC and cast show their live state and open Android's own panel, since Android 10+ doesn't let apps switch those. Long-press a tile for its full settings
+  - Notifications sorted into **Conversations, Notifications and Silent**, grouped by app with "N more", message threads shown, the app's own buttons, **quick reply**, snooze 1 hour, per-app clear, swipe left or right to dismiss
+  - Swipe up to close; pull down again at the top to open Android's own shade
+  - Android doesn't let any app replace its system notification shade, so Control Center is LIFE.OS's own pull-down
 - **Quick tiles**: torch, internet, Bluetooth, volume, do not disturb, display, standby, settings
 - **Media card** with artwork and controls
 - **LIFE.OS status bar** (optional): time, notification app icons, Wi-Fi, mobile data, battery; pull down for Android's shade
@@ -131,6 +135,8 @@ At a Glance · Clock · Watch face · Now playing · Note · Month · Battery ·
 | `USE_BIOMETRIC` | Install | Vault, app lock, layout unlock |
 | `VIBRATE` | Install | Haptics |
 | `PACKAGE_USAGE_STATS` | Off until you allow it | "Most used" drawer sort |
+| `ACCESS_NOTIFICATION_POLICY` | Off until you allow Do Not Disturb access | Do not disturb and silent-mode tiles in Control Center |
+| `WRITE_SETTINGS` | Off until you allow "Modify system settings" | Brightness slider, auto-brightness and auto-rotate tiles |
 | `ACCESS_HIDDEN_PROFILES` | Android 15+, only while LIFE.OS is your home app | Lists apps in **Private space** under their own drawer tab, with lock and unlock. They never appear in All, search or suggestions |
 | Notification access | Off until you allow it | Panel, badges, previews, media. Kept in memory only |
 | Device admin (force-lock only) | Off until you allow it | Gesture to lock the screen. Can't wipe or read anything; disable before uninstalling |

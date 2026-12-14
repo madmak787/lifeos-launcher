@@ -233,6 +233,13 @@ class SettingsActivity : Activity() {
             }
         }
 
+        section("Control Center", note = "Swipe down on the home screen. Android doesn't let any app replace its own notification shade; pull down again at the top of Control Center to open it.")
+        toggle("Brightness slider", prefs.ccSliders, "Needs \"Modify system settings\" the first time you use it") { prefs.ccSliders = it }
+        toggle("Volume sliders", prefs.ccVolumes, "Media, ring and alarm") { prefs.ccVolumes = it }
+        toggle("Group notifications by app", prefs.ccGroupApps) { prefs.ccGroupApps = it }
+        toggle("Pull down again for Android's shade", prefs.ccPullShade) { prefs.ccPullShade = it }
+        row("Tiles", "${prefs.ccTiles.split(",").count { it.isNotBlank() }}", "Pick tiles with the pencil at the top of Control Center. Long-press a tile for its full settings", onTap = null)
+
         section("Standby and always-on", note = "Android doesn't let apps replace the lock screen or the built-in always-on display. LIFE.OS standby is a full always-on style screen you open with a gesture, as the screen saver while charging, or automatically on charge.")
         val clocks = listOf("Digital", "Analog", "Stacked", "Words")
         row("Clock", clocks[prefs.standbyStyle.coerceIn(0, 3)]) { choose("Standby clock", clocks, prefs.standbyStyle) { prefs.standbyStyle = it } }
