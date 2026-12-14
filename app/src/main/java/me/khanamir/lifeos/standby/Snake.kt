@@ -173,7 +173,10 @@ class MusicSnakeView(ctx: Context, private val demo: Boolean = false) : View(ctx
 
     private fun color(h: Float, s: Float, v: Float, a: Int): Int { hsv[0] = ((h % 360) + 360) % 360; hsv[1] = s; hsv[2] = v; return Color.HSVToColor(a, hsv) }
 
-    override fun onDraw(c: Canvas) {
+    override fun onDraw(c: Canvas) { try { frame(c) } catch (e: Exception) { me.khanamir.lifeos.data.Diag.caught("snake", e) }
+        if (me.khanamir.lifeos.data.Power.calm(context)) postInvalidateDelayed(50) else postInvalidateOnAnimation() }
+
+    private fun frame(c: Canvas) {
         val now = SystemClock.uptimeMillis()
         val dt = ((now - last) / 1000f).coerceIn(0f, 0.05f); last = now
         val t = (now - t0) / 1000f
@@ -220,7 +223,6 @@ class MusicSnakeView(ctx: Context, private val demo: Boolean = false) : View(ctx
         val fx = cos(ang).toFloat() * hr * 0.35f; val fy = sin(ang).toFloat() * hr * 0.35f
         fill.color = Color.WHITE
         c.drawCircle(hx + fx + ex, hy + fy + ey, hr * 0.22f, fill); c.drawCircle(hx + fx - ex, hy + fy - ey, hr * 0.22f, fill)
-        postInvalidateOnAnimation()
     }
 
     /** Wander with smooth noise, curl into loops now and then, and turn away from the edges. */
@@ -296,7 +298,10 @@ class GrooveView(ctx: Context, private val demo: Boolean = false) : View(ctx) {
         return Color.rgb(r, g, b)
     }
 
-    override fun onDraw(c: Canvas) {
+    override fun onDraw(c: Canvas) { try { frame(c) } catch (e: Exception) { me.khanamir.lifeos.data.Diag.caught("groove", e) }
+        if (me.khanamir.lifeos.data.Power.calm(context)) postInvalidateDelayed(50) else postInvalidateOnAnimation() }
+
+    private fun frame(c: Canvas) {
         val now = SystemClock.uptimeMillis(); val dt = ((now - last) / 1000f).coerceIn(0f, 0.05f); last = now
         val t = (now - t0) / 1000f
         if (now - titleAt > 2000) { title = PlayingNow.title(context); art = PlayingNow.art(context); playing = demo || title != null || Player.playing; titleAt = now }
@@ -400,7 +405,6 @@ class GrooveView(ctx: Context, private val demo: Boolean = false) : View(ctx) {
             c.drawText(LocalTime.now().format(DateTimeFormatter.ofPattern(if (android.text.format.DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm")), cx, height * (if (land) 0.12f else 0.1f), clockP)
             title?.let { var s = it; while (small.measureText(s) > width * 0.85f && s.length > 4) s = s.dropLast(2); c.drawText(if (s != it) "$s…" else s, cx, height * 0.96f, small) }
         }
-        postInvalidateOnAnimation()
     }
 }
 

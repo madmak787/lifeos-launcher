@@ -93,7 +93,23 @@ class AppRepository private constructor(private val ctx: Context) {
     fun removeListener(l: () -> Unit) { listeners.remove(l) }
     fun notifyListeners() = listeners.toList().forEach { it() }
 
-    fun reload() {
+    fun reload() { val l = build(); apps = l; byKey = l.associateBy { it.key } }
+
+    /** Rescan off the main thread; publish only if the app list actually changed. */
+    @Volatile private var scanning = false
+    fun reloadAsync() {
+        if (scanning) return
+        scanning = true
+        me.khanamir.lifeos.feed.Net.io.execute {
+            val l = try { build() } catch (e: Exception) { null }
+            main.post {
+                scanning = false
+                if (l != null && (l.size != apps.size || l.map { it.key + it.label } != apps.map { it.key + it.label })) { apps = l; byKey = l.associateBy { it.key }; notifyListeners() }
+            }
+        }
+    }
+
+    private fun build(): List<AppEntry> {
         val renames = Prefs.get(ctx).renames()
         val me = Process.myUserHandle()
         val list = ArrayList<AppEntry>()
@@ -112,8 +128,7 @@ class AppRepository private constructor(private val ctx: Context) {
         }
         val col = Collator.getInstance(Locale.getDefault())
         list.sortWith { a, b -> col.compare(a.label, b.label) }
-        apps = list
-        byKey = list.associateBy { it.key }
+        return list
     }
 
     fun find(key: String?): AppEntry? = key?.let { byKey[it] }

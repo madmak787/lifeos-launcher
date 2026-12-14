@@ -84,6 +84,7 @@ class Prefs private constructor(ctx: Context) {
     var ccTiles by s("ccTiles", "wifi,data,bluetooth,torch,dnd,rotate,location,airplane,hotspot,ringer,snake")
     var ccSliders by b("ccSliders", true)
     var ccCritters by b("ccCritters", true)
+    var calmOnLowBattery by b("calmOnLowBattery", true)
     var ccVolumes by b("ccVolumes", true)
     var ccPullShade by b("ccPullShade", true)
     var ccGroupApps by b("ccGroupApps", true)

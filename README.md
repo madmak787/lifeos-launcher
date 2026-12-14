@@ -97,6 +97,12 @@ Two styles while anything plays, in any app (long-press to switch):
 - **Snake button**: on the music card, as a Control Center tile, or any gesture. One tap locks the phone (if screen lock is allowed for LIFE.OS) and brings the snake up over the lock screen
 - Clock and song name; tap to leave. Preview in Config → Music snake
 
+## Stability and battery
+- **Error log on the phone**: crashes and screens that failed to draw are written to a small log (Config → About → Error log) that you can share or clear. Nothing is sent automatically
+- A widget, character or visualizer that fails to draw is skipped instead of taking the home screen down
+- **Calm animations on low battery**: below 20% or in Android's power saving, the characters rest and visualizers drop to a slower frame rate
+- The app list refreshes in the background when you come home, so returning to the home screen doesn't stutter
+
 ## Rotation
 - Follows Android's auto-rotate: turns with the phone when it's on, and stays in the orientation you locked (portrait or landscape) when it's off. Or fix it to portrait or landscape in Config
 - Everything adapts sideways: more drawer, library and tile columns; home icons drop their labels when cells get short

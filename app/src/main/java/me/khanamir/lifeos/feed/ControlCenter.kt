@@ -196,7 +196,8 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
         animate().alpha(1f).setDuration(Theme.ENTER).setInterpolator(Theme.EASE).start()
         scroll.animate().translationY(0f).setDuration(Theme.ENTER + 40).setInterpolator(Theme.EASE).start()
         removeCallbacks(tick); post(tick)
-        crittersBack.running = prefs.ccCritters; crittersFront.running = prefs.ccCritters
+        val cast = prefs.ccCritters && !me.khanamir.lifeos.data.Power.calm(context) && !me.khanamir.lifeos.widgets.Focus.active(prefs)
+        crittersBack.running = cast; crittersFront.running = cast
     }
 
     /** Called when returning from a settings panel, so states are fresh. */

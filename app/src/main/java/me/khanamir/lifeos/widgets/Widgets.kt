@@ -65,7 +65,13 @@ abstract class WidgetView(ctx: Context, val cb: HomeCallbacks, val item: Item) :
         if (card) c.drawRoundRect(f, Theme.r(24f), Theme.r(24f), Theme.fill(Theme.withAlpha(p.surface, if (HomeStyle.onWallpaper) 0.86f else 1f)))
         val pad = if (card) Theme.dp(18) else Theme.dp(8)
         content.set(f.left + pad, f.top + pad, f.right - pad, f.bottom - pad)
-        drawContent(c, content)
+        // A widget that fails to draw shows a short note instead of taking the home screen down.
+        val sc = c.save()
+        try { drawContent(c, content) } catch (e: Exception) {
+            c.restoreToCount(sc); me.khanamir.lifeos.data.Diag.caught("widget ${item.kind}", e)
+            c.drawText("Couldn't show this widget", content.left, content.top + Theme.dp(20), Theme.text(p.text3, 13f)); return
+        }
+        c.restoreToCount(sc)
     }
     protected fun text(color: Int, size: Float, face: android.graphics.Typeface = Type.regular, tab: Boolean = false): Paint {
         val pt = Theme.text(color, size, face, tab)
@@ -249,6 +255,7 @@ object Focus {
     fun end(p: Prefs) = p.json("focus").optLong("end", 0)
     fun minutes(p: Prefs) = p.json("focus").optInt("min", 50)
     fun start(p: Prefs, m: Int) { val o = p.json("focus"); o.put("end", System.currentTimeMillis() + m * 60_000L); o.put("min", m); p.setJson("focus", o) }
+    fun active(p: Prefs) = end(p) > System.currentTimeMillis()
     fun stop(p: Prefs) { val o = p.json("focus"); o.put("end", 0); p.setJson("focus", o) }
     fun remaining(p: Prefs): String? { val l = end(p) - System.currentTimeMillis(); if (l <= 0) return null; val m = (l + 59_999) / 60_000; return "$m min" }
     fun complete(p: Prefs) {

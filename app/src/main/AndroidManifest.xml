@@ -81,6 +81,7 @@
     </queries>
 
     <application
+        android:name=".LifeApp"
         android:label="LIFE.OS"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"

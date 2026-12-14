@@ -286,8 +286,10 @@ class CritterLayer(ctx: Context, private val director: CritterDirector, private 
 
     override fun onDraw(c: Canvas) {
         if (!running) return
-        if (front) { val now = SystemClock.uptimeMillis(); director.tick(((now - last) / 1000f).coerceIn(0f, 0.05f)); last = now; other?.invalidate() }
-        for (a in director.actors) if (a.front == front && a.alpha > 0.01f) drawActor(c, a)
+        try {
+            if (front) { val now = SystemClock.uptimeMillis(); director.tick(((now - last) / 1000f).coerceIn(0f, 0.05f)); last = now; other?.invalidate() }
+            for (a in director.actors) if (a.front == front && a.alpha > 0.01f) drawActor(c, a)
+        } catch (e: Exception) { me.khanamir.lifeos.data.Diag.caught("characters", e); director.actors.clear() }
         if (front) director.sparks.forEach { s -> hsv[0] = s[5]; hsv[1] = 0.6f; hsv[2] = 1f; fill.color = Color.HSVToColor((255 * (s[4] / 0.9f)).toInt().coerceIn(0, 255), hsv); c.drawCircle(s[0], s[1], dp * 3, fill) }
         if (front) postInvalidateOnAnimation()
     }

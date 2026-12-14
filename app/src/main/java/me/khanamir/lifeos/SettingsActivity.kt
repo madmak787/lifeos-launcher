@@ -319,6 +319,17 @@ class SettingsActivity : Activity() {
         section("About")
         val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "?" }
         row("Version", ver + if (News.available(this)) "" else " · offline", onTap = null)
+        val errs = me.khanamir.lifeos.data.Diag.count(this)
+        row("Error log", if (errs == 0) "No errors" else "$errs saved", "Crashes and screens that failed to draw, kept on this phone only. Share it with whoever helps you fix LIFE.OS") {
+            val log = me.khanamir.lifeos.data.Diag.read(this)
+            if (log.isBlank()) { Snack.show(root, "Nothing logged"); return@row }
+            Sheet(root).title("Error log", "$errs entries · on this phone only")
+                .item("Share", glyph = Glyphs.SHARE) { startSafely(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "LIFE.OS error log").putExtra(Intent.EXTRA_TEXT, log.takeLast(60_000)), "Share error log")) }
+                .item("Copy", glyph = Glyphs.EDIT) { getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("LIFE.OS errors", log)); Snack.show(root, "Copied") }
+                .item("Clear", danger = true) { me.khanamir.lifeos.data.Diag.clear(this); changed() }
+                .show()
+        }
+        toggle("Calm animations on low battery", prefs.calmOnLowBattery, "Below 20% or in Android's power saving: characters rest, visualizers run at a slower frame rate") { prefs.calmOnLowBattery = it }
         row("Source code", "GitHub", "Open source, MIT licence") { startSafely(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/madmak787/lifeos-launcher"))) }
         row("Licences", null, "Inter and JetBrains Mono, SIL Open Font License 1.1. Design rules from unslop by @heydamir, CC BY 4.0", onTap = null)
     }

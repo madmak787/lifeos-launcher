@@ -194,7 +194,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         super.onResume(); resumed = true
         if (prefs.rev != rev) { recreate(); return }
         applyRotation(); lastOrientation = resources.configuration.orientation
-        val before = repo.apps.size; repo.reload(); if (repo.apps.size != before) repo.notifyListeners()
+        repo.reloadAsync()
         applyStatusBar(); refreshWidgets(); updateBadges(); drawer.refresh(); homeRecents?.refresh(); if (notif.isOpen) notif.refreshAll()
     }
     override fun onPause() { super.onPause(); resumed = false; drag.cancel(); media.onPause() }
