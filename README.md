@@ -122,7 +122,7 @@ At a Glance · Clock · Watch face · Now playing · Note · Month · Battery ·
 | Device admin (force-lock only) | Off until you allow it | Gesture to lock the screen. Can't wipe or read anything; disable before uninstalling |
 | Bind widget | Asked per app | Placing other apps' widgets |
 
-Never requested: location, contacts, SMS, calls, camera, microphone, files/photos, calendar data, accounts, accessibility, overlay, `QUERY_ALL_PACKAGES`.
+Never requested: location, contacts, SMS, calls, camera, microphone, files/photos, calendar data, accounts, accessibility, overlay, `QUERY_ALL_PACKAGES`. To list your apps, the manifest declares only a `<queries>` entry for apps with a launcher icon, the standard way launchers do it.
 
 CI checks every release: the offline build fails if `INTERNET` appears; the standard build fails if it adds anything except `INTERNET`. Releases list checksums, the signing certificate and exact permissions. See [SECURITY.md](SECURITY.md). Settings stay on the phone, excluded from Google backup and device transfer.
 
