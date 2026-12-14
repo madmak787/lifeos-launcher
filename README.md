@@ -32,6 +32,9 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Play (v2.20)
+A page after your home pages with quick puzzles: **Arrows**, **Word search**, **Path link**, **Car jam**, **Nut sort**, **Block crush** and **Tic tac toe**. Every game generates its own levels and keeps getting harder, and every puzzle is checked to be solvable before you see it (the solvers also power Hint). Each game remembers your level; coming back after two minutes opens a different game, and the chips switch games at any time. Works offline; nothing is sent anywhere. Settings → Play turns the page off or resets levels.
+
 ### Widget gallery (v2.19.3)
 Long-press the home screen → Widgets opens a full-screen gallery: two cards per row, grouped (Time, Focus and habits, Weather and internet, Phone, Music). Each LIFE.OS card shows a live miniature of the real widget at the size you pick with the size chips, with its own icon; Add places it. "From your apps" shows other apps' widgets with the preview their app ships. Also fixed: menu rows where a long description ran over the title.
 

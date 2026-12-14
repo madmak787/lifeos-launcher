@@ -270,6 +270,11 @@ class SettingsActivity : Activity() {
         toggle("Pull down again for Android's shade", prefs.ccPullShade) { prefs.ccPullShade = it }
         row("Tiles", "${prefs.ccTiles.split(",").count { it.isNotBlank() }}", "Pick tiles with the pencil at the top of Control Center. Long-press a tile for its full settings", onTap = null)
 
+        section("Play", note = "A page after your home pages with quick puzzles. Each game generates its levels and remembers yours; coming back after a while opens a different game.")
+        toggle("Games page", prefs.gamesPage) { prefs.gamesPage = it; prefs.bump() }
+        row("Reset game levels", null, "Every game starts again from level 1") {
+            Sheet(root).title("Reset game levels?", "Every game goes back to level 1.").button("Cancel") {}.button("Reset", primary = true) { prefs.setJson("games", org.json.JSONObject()); Snack.show(root, "Levels reset") }.show() }
+
         section("Moments", note = "At most one a day, dismissed with a tap: a morning greeting with today's tasks, a one-question journal at night (saved to Notes), and a weekly review on Sunday evening.")
         toggle("Morning, night and weekly moments", prefs.moments) { prefs.moments = it }
         row("Your name", prefs.userName.ifBlank { "Not set" }, "For the morning greeting. Stays on this phone") {

@@ -355,14 +355,22 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         pager.effect = prefs.transition; pager.infinite = prefs.infiniteScroll
         pager.onPullRight = if (prefs.feedOn && News.available(this)) ({ openFeed() }) else null
         pager.onPullLeft = if (prefs.libraryOn) ({ openLibrary() }) else null
-        pager.onPageChanged = { p -> indicator?.page = p }
         layout.pages.forEachIndexed { idx, items ->
             val g = CellLayout(this, idx, this).apply { cols = prefs.cols; rows = prefs.rows }
             items.forEach { item -> itemView(item, DragSource.PAGE)?.let { g.add(it, item) } }
             pager.addView(g)
         }
+        pager.homeCount = layout.pages.size
+        // Extra pages after home: Play (games) and Radi (the buddy). Kept across rebuilds so a game in progress survives.
+        val extras = extraPages()
+        extras.forEach { v -> (v.parent as? android.view.ViewGroup)?.removeView(v); pager.addView(v) }
+        pager.onPageChanged = { p ->
+            indicator?.page = p
+            if (p == pager.homeCount && gamesPage != null) gamesPage?.arrived() else gamesPage?.left()
+            buddyPage?.visibleNow = (buddyPage != null && p == pager.homeCount + extras.indexOf(buddyPage as View))
+        }
         homeBox.addView(pager, LinearLayout.LayoutParams(-1, 0, 1f))
-        indicator = PageIndicator(this).apply { count = layout.pages.size; page = pager.current }
+        indicator = PageIndicator(this).apply { count = layout.pages.size + extras.size; page = pager.current }
         homeBox.addView(indicator, LinearLayout.LayoutParams(-1, Theme.dpi(20)))
         if (prefs.searchBar) homeBox.addView(searchPill(), LinearLayout.LayoutParams(-1, Theme.dpi(52)).apply { setMargins(Theme.dpi(8), Theme.dpi(4), Theme.dpi(8), Theme.dpi(8)) })
         if (prefs.recentHome) homeRecents = me.khanamir.lifeos.drawer.RecentStrip(this, this, onWallpaper = true).also {
@@ -373,8 +381,17 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         layout.dock.filter { it.x < prefs.dockCount }.forEach { item -> itemView(item, DragSource.DOCK, dockLabel = false)?.let { v -> v.tag = item.x; dock.addView(v) } }
         dock.visibility = if (prefs.dockCount == 0) View.GONE else View.VISIBLE
         homeBox.addView(dock, LinearLayout.LayoutParams(-1, Theme.dpi(84)).apply { leftMargin = Theme.dpi(4); rightMargin = Theme.dpi(4) })
-        pager.snapTo(pager.current.coerceAtMost(layout.pages.size - 1), animate = false)
+        pager.snapTo(pager.current.coerceAtMost(pager.childCount - 1), animate = false)
         updateBadges()
+    }
+
+    private var gamesPage: me.khanamir.lifeos.games.GamesPage? = null
+    private var buddyPage: me.khanamir.lifeos.buddy.BuddyPage? = null
+    private fun extraPages(): List<View> {
+        val out = ArrayList<View>()
+        if (prefs.gamesPage && !me.khanamir.lifeos.Rescue.safe(this)) { if (gamesPage == null) gamesPage = me.khanamir.lifeos.games.GamesPage(this); out.add(gamesPage!!) } else gamesPage = null
+        if (prefs.buddyPage && !me.khanamir.lifeos.Rescue.safe(this)) { if (buddyPage == null) buddyPage = me.khanamir.lifeos.buddy.BuddyPage(this); out.add(buddyPage!!) } else buddyPage = null
+        return out
     }
 
     private fun buildListHome() {
@@ -605,7 +622,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
 
     private fun addToHome(e: AppEntry) {
         if (prefs.homeMode != 0) { val f = prefs.favorites(); if (e.key !in f) { f.add(e.key); prefs.setFavorites(f) }; listHome?.rebuild(); Snack.show(root, "Added to your list"); return }
-        val start = pager.current
+        val start = pager.current.coerceIn(0, (layout.pages.size - 1).coerceAtLeast(0))
         for (p in (listOf(start) + layout.pages.indices.filter { it != start })) {
             val sp = layout.findSpace(p, 1, 1, cols, rows) ?: continue
             layout.pages[p].add(Item.app(e.key, sp.first, sp.second)); commit(); pager.snapTo(p); Snack.show(root, "Added to home"); return
@@ -743,7 +760,8 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         root.addView(g, FrameLayout.LayoutParams(-1, -1))
     }
 
-    private fun place(page: Int, item: Item) {
+    private fun place(page0: Int, item: Item) {
+        val page = page0.coerceIn(0, (layout.pages.size - 1).coerceAtLeast(0))
         for (p in (listOf(page) + layout.pages.indices.filter { it != page })) {
             val sp = layout.findSpace(p, item.w, item.h, cols, rows) ?: continue
             item.x = sp.first; item.y = sp.second; layout.pages[p].add(item); commit(); pager.snapTo(p); return
@@ -775,7 +793,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
     }
 
     private fun addHosted(id: Int) {
-        val page = pendingWidget?.second ?: pager.current; pendingWidget = null
+        val page = (pendingWidget?.second ?: pager.current).coerceIn(0, (layout.pages.size - 1).coerceAtLeast(0)); pendingWidget = null
         val info = awm.getAppWidgetInfo(id) ?: return
         val (w, h) = spanFor(info)
         place(page, Item(LayoutStore.newId(), Item.TYPE_HOSTED, 0, 0, w, h, widgetId = id))
@@ -814,7 +832,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
             Actions.TORCH -> Torch.toggle(this)
             Actions.CONFIG -> openConfig(null)
             Actions.VAULT -> authenticate("Open vault") { drawer.open(vaultMode = true) }
-            Actions.EDIT -> homeMenu(pager.current)
+            Actions.EDIT -> homeMenu(pager.current.coerceIn(0, (layout.pages.size - 1).coerceAtLeast(0)))
             Actions.FIRST_PAGE -> if (prefs.homeMode == 0) pager.snapTo(0)
             Actions.TOGGLE_STATUS -> { prefs.statusBar = if (prefs.statusBar == 0) 1 else 0; applyStatusBar(); buildHome() }
             Actions.FEED -> openFeed()

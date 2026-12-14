@@ -143,8 +143,8 @@ class DragController(private val ctx: Context, private val host: DragHost) {
         else if (dir != 0 && now - flipAt > 550) {
             flipAt = now
             var target = host.pager.current + dir
-            if (target >= host.pager.childCount && dir > 0) target = host.addPage()
-            if (target in 0 until host.pager.childCount) host.pager.snapTo(target)
+            if (target >= host.pager.homeCount && dir > 0) target = host.addPage()
+            if (target in 0 until host.pager.homeCount) host.pager.snapTo(target)
             return
         }
         if (pr.contains(rawX.toInt(), rawY.toInt())) {

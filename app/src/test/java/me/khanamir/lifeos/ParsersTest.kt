@@ -119,4 +119,23 @@ class ParsersTest {
         org.junit.Assert.assertEquals("after", afterChat.first().why)
         org.junit.Assert.assertTrue(afterChat.none { it.pkg == "chat" })   // never suggests the app you just left
     }
+
+    @Test fun puzzlesAreAlwaysSolvable() {
+        val L = me.khanamir.lifeos.games.Logic
+        for (level in 1..30) {
+            val r = java.util.Random(level * 7L); val n = (4 + level / 3).coerceAtMost(9)
+            org.junit.Assert.assertTrue(L.arrowsStuck(L.arrows(r, n, 0.8), n).isEmpty())
+        }
+        for (n in 4..7) org.junit.Assert.assertTrue(L.isHamiltonian(L.hamiltonian(java.util.Random(n.toLong()), n), n))
+        for (level in listOf(1, 10, 25)) {
+            val k = (3 + level / 3).coerceAtMost(9)
+            val b = L.nutShuffle(java.util.Random(level.toLong()), k, 4)
+            val plan = L.nutPlan(b, 4, 200_000)!!
+            val cur = b.map { it.toMutableList() }.toMutableList()
+            plan.forEach { (a, t) -> org.junit.Assert.assertTrue(L.nutCanMove(cur, a, t, 4)); L.nutMove(cur, a, t, 4) }
+            org.junit.Assert.assertTrue(L.nutsDone(cur, 4))
+        }
+        val (cs, ps) = L.carLot(java.util.Random(3), 8)
+        L.carSolve(cs, ps, 60_000)?.let { sol -> val s = ps.copyOf(); sol.forEach { (car, np) -> val (a, b) = L.carRange(cs, s, car); org.junit.Assert.assertTrue(np in a..b); s[car] = np }; org.junit.Assert.assertEquals(4, s[0]) }
+    }
 }

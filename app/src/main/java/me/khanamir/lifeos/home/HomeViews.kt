@@ -306,6 +306,8 @@ class Pager(ctx: Context) : ViewGroup(ctx) {
     private var dragging = false
     private var vt: VelocityTracker? = null
     var locked = false   // while dragging an item, paging happens by edge-hover only
+    /** How many pages are home pages; any after them (Play, Radi) aren't part of the layout. */
+    var homeCount = 0
     /** Called when the user pulls right past the first page (opens the news feed). */
     var onPullRight: (() -> Unit)? = null
     /** Called when the user pulls left past the last page (opens the App Library). */
