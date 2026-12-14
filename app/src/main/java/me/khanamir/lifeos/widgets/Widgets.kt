@@ -101,7 +101,12 @@ object WidgetCatalog {
         Kind("media", "Now playing", "Media controls for what's playing", listOf(4 to 1, 5 to 1)) { c, h, i ->
             val m = MediaCard(c, onWallpaper = true); m.attach(); m.visibility = View.VISIBLE
             PressFrame(c, m) { v -> h.itemLongPress(v, i, null, DragSource.PAGE) } },
-        Kind("notes", "Note", "A sticky note on your home screen", listOf(2 to 2, 4 to 2, 3 to 2)) { c, h, i -> NoteWidget(c, h, i) },
+        Kind("notes", "Notes", "Quick notes: type, speak, or record a voice memo", listOf(4 to 2, 4 to 3, 2 to 2)) { c, h, i -> NoteWidget(c, h, i) },
+        Kind("screentime", "Screen time", "Today's total, top apps, unlocks; taller shows the week", listOf(4 to 3, 4 to 2, 5 to 4)) { c, h, i -> ScreenTimeWidget(c, h, i) },
+        Kind("phone", "Phone", "Battery, temperature, storage, memory, network", listOf(2 to 2, 3 to 2, 4 to 2)) { c, h, i -> PhoneStatsWidget(c, h, i) },
+        Kind("progress", "Time gone", "How much of today, this week, month and year has passed", listOf(3 to 2, 4 to 2, 2 to 2)) { c, h, i -> ProgressWidget(c, h, i) },
+        Kind("motivation", "Motivation", "A line to keep you moving, new each hour; add your own", listOf(4 to 1, 5 to 1, 4 to 2)) { c, h, i -> MotivationWidget(c, h, i) },
+        Kind("habits", "Habits", "Tick habits daily; last 7 days and streaks", listOf(4 to 2, 4 to 3, 5 to 2)) { c, h, i -> HabitsWidget(c, h, i) },
         Kind("month", "Month", "This month with today marked", listOf(4 to 3, 3 to 3, 5 to 3)) { c, h, i -> MonthWidget(c, h, i) },
         Kind("battery", "Battery", "Charge, state and time to full", listOf(2 to 2, 2 to 1, 3 to 2)) { c, h, i -> BatteryWidget(c, h, i) },
         Kind("focus", "Focus", "25 / 50 / 90 minute focus timer with streak", listOf(4 to 2, 2 to 2, 3 to 2)) { c, h, i -> FocusWidget(c, h, i) },
@@ -185,34 +190,6 @@ class AnalogWidget(ctx: Context, cb: HomeCallbacks, item: Item) : WidgetView(ctx
 }
 
 /** Sticky note (Microsoft Launcher idea): tap to edit. */
-class NoteWidget(ctx: Context, cb: HomeCallbacks, item: Item) : WidgetView(ctx, cb, item) {
-    private val key get() = "note_${item.id}"
-    override fun drawContent(c: Canvas, r: RectF) {
-        val t = prefs.json(key).optString("t")
-        val pt = text(if (t.isBlank()) p.text3 else p.text1, 15f)
-        val lines = wrap(if (t.isBlank()) "Tap to write a note" else t, pt, r.width())
-        val lh = Theme.dp(22)
-        lines.take(((r.height()) / lh).toInt().coerceAtLeast(1)).forEachIndexed { i, l -> c.drawText(l, r.left, r.top + lh * (i + 0.8f), pt) }
-    }
-    private fun wrap(s: String, pt: Paint, w: Float): List<String> {
-        val out = ArrayList<String>()
-        for (para in s.split('\n')) {
-            var line = ""
-            for (word in para.split(' ')) {
-                val tr = if (line.isEmpty()) word else "$line $word"
-                if (pt.measureText(tr) > w && line.isNotEmpty()) { out.add(line); line = word } else line = tr
-            }
-            out.add(line)
-        }
-        return out
-    }
-    override fun onTap(x: Float, y: Float) {
-        Sheet(cb.overlay).title("Note").input("Write something", prefs.json(key).optString("t"), multiline = true) { v ->
-            prefs.setJson(key, JSONObject().put("t", v)); invalidate()
-        }.show()
-    }
-}
-
 class MonthWidget(ctx: Context, cb: HomeCallbacks, item: Item) : WidgetView(ctx, cb, item) {
     override fun drawContent(c: Canvas, r: RectF) {
         val today = LocalDate.now(); val ym = YearMonth.from(today)
@@ -307,6 +284,13 @@ class FocusWidget(ctx: Context, cb: HomeCallbacks, item: Item) : WidgetView(ctx,
         } else {
             c.drawText("${Focus.today(prefs)} today", r.left, r.top + Theme.dp(56), text(p.text1, 26f, Type.semibold))
             c.drawText("${Focus.streak(prefs)}-day streak", r.left, r.top + Theme.dp(78), text(p.text3, 13f))
+            // Sessions over the last 7 days, in the space above the buttons.
+            val chartTop = r.top + Theme.dp(92); val chartBottom = r.bottom - Theme.dp(48)
+            if (chartBottom - chartTop > Theme.dp(50)) {
+                val days = prefs.json("focus").optJSONObject("days")
+                val vals = (6 downTo 0).map { (days?.optInt(LocalDate.now().minusDays(it.toLong()).toString(), 0) ?: 0).toLong() }
+                Charts.bars(c, RectF(r.left, chartTop, r.right, chartBottom), vals, (6 downTo 0).map { LocalDate.now().minusDays(it.toLong()).dayOfWeek.name.take(1) }, p, ::text) { "$it" }
+            }
             val w = Theme.dp(60); val h = Theme.dp(36)
             chips.forEachIndexed { i, m ->
                 val x = r.right - (3 - i) * (w + Theme.dp(8)) + Theme.dp(8)
@@ -344,6 +328,15 @@ class LifespanWidget(ctx: Context, cb: HomeCallbacks, item: Item) : WidgetView(c
         }
         c.drawText(label, r.left, r.top + Theme.dp(56), big)
         bar(c, r.left, r.top + Theme.dp(72), r.right, pct)
+        // This year in weeks: filled dots have passed.
+        val gt = r.top + Theme.dp(98); val gb = r.bottom - Theme.dp(26)
+        if (gb - gt > Theme.dp(40)) {
+            val week = LocalDate.now().dayOfYear / 7
+            val cols = 26; val cell = r.width() / cols; val rad = (cell * 0.32f).coerceAtMost(Theme.dp(4.5f))
+            c.drawText("This year · week ${week + 1} of 52", r.left, gt, text(p.text3, 12f, tab = true))
+            for (i in 0 until 52) { val cx = r.left + (i % cols) * cell + cell / 2; val cy = gt + Theme.dp(14) + (i / cols) * (rad * 3.2f)
+                c.drawCircle(cx, cy, rad, Theme.fill(when { i < week -> p.accent; i == week -> p.text1; else -> p.surface3 })) }
+        }
         val wl = (lived / 7).toLong(); val wr = ((total - lived) / 7).toLong()
         c.drawText(String.format(Locale.US, "%,d weeks lived · %,d left", wl, wr), r.left, r.bottom, text(p.text3, 13f, tab = true))
     }

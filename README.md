@@ -147,7 +147,16 @@ Stories open inside LIFE.OS, not in your browser.
 - The in-app page runs with cookies off, no file access and no mixed content; its cache, storage and history are wiped when you close the story
 
 ## Widgets
-At a Glance · Clock · Watch face · Now playing · Note · Month · Battery · Focus timer (25/50/90 min, streak) · Lifespan (your life in weeks) · Today (three tasks; unfinished ones carry over) · any Android widget from your other apps.
+At a Glance · Clock · Watch face · Now playing · Month · Battery · any Android widget from your other apps, plus:
+- **Notes**: type, **speak (voice to text)** or **record a voice memo**; latest notes listed, tap to edit or play
+- **Screen time**: today's total, more or less than yesterday, unlocks, top apps; taller sizes add the last 7 days
+- **Phone**: battery and temperature, storage, memory, network, time since restart
+- **Time gone**: today, this week, month and year as progress bars
+- **Motivation**: a new line every hour; tap for the next, add your own
+- **Habits**: tick daily, last 7 days as dots, streaks
+- **Focus** (25/50/90 min, streak, last 7 days chart) · **Lifespan** (your life in weeks, this year's 52 weeks as dots) · **Today** (three tasks; unfinished ones carry over)
+- **Add dashboard page** (long-press home → Add dashboard page) lays out Motivation, Screen time, Time gone, Phone and Habits on a new page
+- Every text box has a **mic** for speaking instead of typing (Android's speech recognizer). Control Center has a **Voice note** tile
 
 ## Theme
 - Presets: follow system, Graphite, Paper (light), AMOLED, Signal (original LIFE.OS teal)
@@ -171,7 +180,7 @@ At a Glance · Clock · Watch face · Now playing · Note · Month · Battery ·
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `WAKE_LOCK` | Only while you play radio or songs | Keeps the Media player going in the background with a media notification. Stops when you stop |
 | `POST_NOTIFICATIONS` | Asked the first time you play | Shows the player's media notification |
 | `READ_MEDIA_AUDIO` (`READ_EXTERNAL_STORAGE` on Android 12 and older) | Asked when you open "On phone" | Lists songs saved on the phone. Nothing leaves the phone |
-| `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS` | Off until you turn on "Real music bars" | Music snake bars from Android's audio Visualizer of what the phone plays. No recording, nothing stored or sent |
+| `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS` | Asked the first time you record a voice memo or turn on "Real music bars" | Voice memos in the Notes widget (saved on the phone only), and music snake bars from Android's audio Visualizer. Nothing is sent anywhere |
 | `USE_FULL_SCREEN_INTENT` | Off until you turn on "Show when I lock the phone" (Android 14+ asks you) | Wakes the screen to the music snake when you lock while music plays |
 | `ACCESS_NOTIFICATION_POLICY` | Off until you allow Do Not Disturb access | Do not disturb and silent-mode tiles in Control Center |
 | `WRITE_SETTINGS` | Off until you allow "Modify system settings" | Brightness slider, auto-brightness and auto-rotate tiles |

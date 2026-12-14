@@ -106,7 +106,15 @@ class Sheet(val host: ViewGroup) {
         et.background = roundBg(p.surface2, 14f)
         et.setPadding(Theme.dpi(16), Theme.dpi(14), Theme.dpi(16), Theme.dpi(14))
         et.setOnEditorActionListener { _, id, ev -> if (id == EditorInfo.IME_ACTION_DONE || ev?.keyCode == KeyEvent.KEYCODE_ENTER) { submit(onSubmit); true } else false }
-        body.addView(et, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Theme.dpi(12) })
+        // Mic: speak instead of typing (Android's speech recognizer; no permission needed by LIFE.OS).
+        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = if (multiline) Gravity.TOP else Gravity.CENTER_VERTICAL }
+        row.addView(et, LinearLayout.LayoutParams(0, -2, 1f))
+        if (!numeric && me.khanamir.lifeos.widgets.Voice.available(ctx)) row.addView(me.khanamir.lifeos.theme.GlyphButton(ctx, me.khanamir.lifeos.theme.Glyphs.MIC).apply {
+            contentDescription = "Speak"
+            background = roundBg(p.surface2, 22f)
+            setOnClickListener { me.khanamir.lifeos.widgets.Voice.listen(ctx, hint) { t -> val cur = et.text.toString(); et.setText(if (cur.isBlank()) t else "$cur $t"); et.setSelection(et.text.length) } }
+        }, LinearLayout.LayoutParams(Theme.dpi(48), Theme.dpi(48)).apply { leftMargin = Theme.dpi(8) })
+        body.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Theme.dpi(12) })
         input = et
         button("Save", primary = true) { submit(onSubmit) }
         return this

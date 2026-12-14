@@ -41,6 +41,7 @@
     <!-- Package visibility: only what the launcher needs, no QUERY_ALL_PACKAGES -->
     <queries>
         <!-- Job apps that Jobs searches open directly when installed (you're already signed in there). -->
+        <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
         <package android:name="com.linkedin.android" />
         <package android:name="com.brave.browser" />
         <package android:name="com.naukrigulf.app" />

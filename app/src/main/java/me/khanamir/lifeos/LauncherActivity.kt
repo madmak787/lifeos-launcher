@@ -596,12 +596,28 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
             .item("Lock layout", glyph = Glyphs.LOCK) { prefs.locked = true; Snack.show(root, "Layout locked. Long-press empty space to unlock.") }
             .apply { if (prefs.homeMode == 0) {
                 item("Add page", glyph = Glyphs.PLUS) { addPage(); pager.snapTo(layout.pages.size - 1) }
+                item("Add dashboard page", "Motivation, screen time, time gone, phone, habits, notes", glyph = Glyphs.WIDGETS) { addDashboard() }
                 if (layout.pages.size > 1) item("Remove this page", glyph = Glyphs.TRASH, danger = true) {
                     layout.pages[page].filter { it.type == Item.TYPE_HOSTED }.forEach { try { widgetHost.deleteAppWidgetId(it.widgetId) } catch (_: Exception) {} }
                     layout.pages.removeAt(page); commit() }
             } }
             .item("Config", glyph = Glyphs.GEAR) { openConfig(null) }
             .show()
+    }
+
+    /** A ready-made page of LIFE.OS widgets, laid out for the current grid. */
+    private fun addDashboard() {
+        val c = cols; val r = rows
+        val half = (c + 1) / 2
+        val page = mutableListOf(
+            Item.widget("motivation", 0, 0, c, 1),
+            Item.widget("screentime", 0, 1, c, 2),
+            Item.widget("progress", 0, 3, half, 2),
+            Item.widget("phone", half, 3, c - half, 2),
+        )
+        if (r >= 7) page.add(Item.widget("habits", 0, 5, c, 2)) else page.add(Item.widget("habits", 0, 5, c, (r - 5).coerceAtLeast(1)))
+        layout.pages.add(page.filter { it.y + it.h <= r }.toMutableList()); commit(); pager.snapTo(layout.pages.size - 1)
+        Snack.show(root, "Dashboard page added. Long-press a widget to resize or remove it")
     }
 
     /** Smart grouping: apps not yet on the home screen go into category folders on a new page. */
@@ -697,6 +713,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        if (me.khanamir.lifeos.widgets.Voice.deliver(requestCode, resultCode, data)) return
         val id = data?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1)?.takeIf { it != -1 } ?: pendingWidget?.first ?: -1
         when (requestCode) {
             REQ_BIND -> if (resultCode == RESULT_OK && id != -1) configureWidget(id) else cancelWidget(id)

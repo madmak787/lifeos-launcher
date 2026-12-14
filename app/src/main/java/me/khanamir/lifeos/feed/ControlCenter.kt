@@ -60,7 +60,7 @@ object Tiles {
         Def("location", "Location", Glyphs.GLOBE, false), Def("airplane", "Airplane", Glyphs.ARROW, false), Def("hotspot", "Hotspot", Glyphs.SHARE, false),
         Def("ringer", "Sound", Glyphs.BELL, true), Def("autobright", "Auto bright", Glyphs.SUN, true), Def("nfc", "NFC", Glyphs.CELL, false),
         Def("battery", "Battery saver", Glyphs.BATTERY, false), Def("dark", "Dark theme", Glyphs.DISPLAY, false), Def("cast", "Cast", Glyphs.DISPLAY, false),
-        Def("snake", "Music snake", Glyphs.SWIPE, true), Def("focus", "Focus", Glyphs.BOLT, true), Def("lock", "Lock screen", Glyphs.LOCK, true), Def("standby", "Standby", Glyphs.CLOCK, true),
+        Def("voicenote", "Voice note", Glyphs.MIC, true), Def("snake", "Music snake", Glyphs.SWIPE, true), Def("focus", "Focus", Glyphs.BOLT, true), Def("lock", "Lock screen", Glyphs.LOCK, true), Def("standby", "Standby", Glyphs.CLOCK, true),
         Def("camera", "Camera", Glyphs.EYE_OFF, true), Def("alarm", "Alarms", Glyphs.ALARM, true), Def("timer", "Timer", Glyphs.CLOCK, true),
         Def("calc", "Calculator", Glyphs.CALC, true), Def("vault", "Vault", Glyphs.UNLOCK, true), Def("settings", "Settings", Glyphs.GEAR, true)
     )
@@ -260,6 +260,7 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
             "cast" -> panel(Settings.ACTION_CAST_SETTINGS)
             "focus" -> if (Focus.remaining(prefs) != null) Focus.stop(prefs) else { Focus.start(prefs, Focus.minutes(prefs)); Snack.show(this, "Focus for ${Focus.minutes(prefs)} minutes") }
             "lock" -> { close(); runAction(Actions.LOCK) }
+            "voicenote" -> me.khanamir.lifeos.widgets.Voice.listen(context, "Speak your note") { t -> me.khanamir.lifeos.widgets.Notebook.add(context, t); Snack.show(this, "Saved to Notes") }
             "snake" -> { close(); me.khanamir.lifeos.standby.SnakeOnLock.now(context) }
             "standby" -> { close(); runAction(Actions.STANDBY) }
             "camera" -> go(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
