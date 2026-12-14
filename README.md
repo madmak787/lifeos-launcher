@@ -83,6 +83,7 @@ Swipe left from the App Library. The screen is split in two.
   - **On phone**: songs saved on your phone
   - **Free songs**: full Creative Commons songs from Jamendo (add your free client ID)
   - **Favourites** (star any song or station) and **History**, kept on the phone
+- **Resize and swap**: drag the bar between the sections with a finger (snaps to 10%, ¼, ⅓, ½, ⅔, ¾, 90%), tap its size label for presets, the arrows to swap the two, double-tap to reset. At 10% a section keeps only its buttons (browser toolbar, or a mini player)
 - Android doesn't let one app show another app (like Brave) inside itself, so the top tab is LIFE.OS's own browser
 
 ## Rotation

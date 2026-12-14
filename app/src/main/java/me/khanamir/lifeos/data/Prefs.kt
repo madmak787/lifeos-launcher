@@ -23,6 +23,10 @@ class Prefs private constructor(ctx: Context) {
         override fun getValue(thisRef: Any?, property: KProperty<*>) = sp.getBoolean(k, d)
         override fun setValue(thisRef: Any?, property: KProperty<*>, value: Boolean) = put { putBoolean(k, value) }
     }
+    private fun f(k: String, d: Float) = object : ReadWriteProperty<Any?, Float> {
+        override fun getValue(thisRef: Any?, property: KProperty<*>) = sp.getFloat(k, d)
+        override fun setValue(thisRef: Any?, property: KProperty<*>, value: Float) = put { putFloat(k, value) }
+    }
     private fun s(k: String, d: String) = object : ReadWriteProperty<Any?, String> {
         override fun getValue(thisRef: Any?, property: KProperty<*>) = sp.getString(k, d) ?: d
         override fun setValue(thisRef: Any?, property: KProperty<*>, value: String) = put { putString(k, value) }
@@ -65,6 +69,8 @@ class Prefs private constructor(ctx: Context) {
     var gDown by i("gDown2", Actions.NOTIFICATIONS)
     // Control Center (the LIFE.OS pull-down)
     var libraryOn by b("libraryOn", true)
+    var mediaSplit by f("mediaSplit", 0.52f)
+    var mediaSwap by b("mediaSwap", false)
     var mediaHome by s("mediaHome", "https://m.youtube.com/")
     var jamendoKey by s("jamendoKey", "")
     var librarySize by i("librarySize", 0)   // 0 compact (4 across), 1 medium (3), 2 large (2)
@@ -179,7 +185,7 @@ object Actions {
     const val NONE = 0; const val DRAWER = 1; const val SEARCH = 2; const val NOTIFICATIONS = 3; const val SHADE = 4
     const val QUICK_SETTINGS = 5; const val STANDBY = 6; const val LOCK = 7; const val OPEN_APP = 8; const val TORCH = 9
     const val CONFIG = 10; const val VAULT = 11; const val EDIT = 12; const val FIRST_PAGE = 13; const val TOGGLE_STATUS = 14; const val FEED = 15; const val LIBRARY = 16; const val MEDIA = 17
-    val NAMES = arrayOf("Nothing", "App drawer", "Search", "Notification panel", "System notification shade",
+    val NAMES = arrayOf("Nothing", "App drawer", "Search", "Control Center (LIFE.OS)", "Android's notification shade",
         "Quick settings", "Standby screen", "Lock screen", "Open an app", "Torch", "Config", "Vault", "Edit home",
         "First page", "Show or hide status bar", "News feed", "App Library", "Media")
 }

@@ -67,17 +67,125 @@ class MediaScreen(ctx: Context, private val start: (Intent) -> Unit, private val
 
     private lateinit var col: LinearLayout
     private lateinit var mBox: LinearLayout
-    private val divider = View(ctx)
+    private val divider = Splitter(ctx)
+    private val presets = listOf(0.1f, 0.25f, 1 / 3f, 0.5f, 2 / 3f, 0.75f, 0.9f)
+    private val presetNames = listOf("10%", "¼", "⅓", "½", "⅔", "¾", "90%")
+    private val miniNow = NowPlaying(ctx, compact = true)
+    private lateinit var musicSearchBar: View
+    private lateinit var musicChipsScroll: View
+    private lateinit var musicList: View
+    private var split = prefs.mediaSplit
 
     /** Portrait: browser on top, music below. Landscape: side by side. */
+    /** Lays out the two sections: browser and music in your order, sized by the split bar. */
     private fun arrange() {
         val land = me.khanamir.lifeos.home.Metrics.landscape(context)
         col.orientation = if (land) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-        ytBox.layoutParams = if (land) LinearLayout.LayoutParams(0, -1, 1.4f) else LinearLayout.LayoutParams(-1, 0, 1.1f)
-        divider.layoutParams = if (land) LinearLayout.LayoutParams(Theme.dpi(1), -1) else LinearLayout.LayoutParams(-1, Theme.dpi(1))
-        mBox.layoutParams = if (land) LinearLayout.LayoutParams(0, -1, 1f) else LinearLayout.LayoutParams(-1, 0, 1f)
-        col.requestLayout()
+        divider.vertical = land
+        col.removeAllViews()
+        val first = if (prefs.mediaSwap) mBox else ytBox
+        val second = if (prefs.mediaSwap) ytBox else mBox
+        fun lp(w: Float) = if (land) LinearLayout.LayoutParams(0, -1, w) else LinearLayout.LayoutParams(-1, 0, w)
+        col.addView(first, lp(split))
+        col.addView(divider, if (land) LinearLayout.LayoutParams(Theme.dpi(28), -1) else LinearLayout.LayoutParams(-1, Theme.dpi(28)))
+        col.addView(second, lp(1f - split))
+        divider.invalidate(); collapse()
     }
+
+    /** A section at 20% or less keeps only its buttons: the browser its toolbar, music a mini player (or its tabs). */
+    private fun collapse() {
+        val yt = if (prefs.mediaSwap) 1f - split else split
+        val ytSmall = yt <= 0.2f; val musicSmall = 1f - yt <= 0.2f
+        webFrame.visibility = if (ytSmall) GONE else VISIBLE
+        elsewhere.alpha = if (ytSmall) 0f else 1f
+        val playing = nowPlaying.visibility == VISIBLE || miniNow.visibility == VISIBLE
+        miniNow.visibility = if (musicSmall) VISIBLE else GONE
+        if (musicSmall) miniNow.refresh()
+        nowPlaying.alpha = 1f
+        nowPlaying.visibility = if (musicSmall) GONE else nowPlaying.visibility.let { if (it == GONE && !musicSmall) { nowPlaying.refresh(); nowPlaying.visibility } else it }
+        musicSearchBar.visibility = if (musicSmall) GONE else VISIBLE
+        musicChipsScroll.visibility = if (musicSmall && playing) GONE else VISIBLE
+        musicList.visibility = if (musicSmall) GONE else VISIBLE
+    }
+
+    /** Live resize while dragging: only the weights change, no rebuild. */
+    private fun resize(f: Float) {
+        split = f.coerceIn(0.08f, 0.92f)
+        (col.getChildAt(0).layoutParams as LinearLayout.LayoutParams).weight = split
+        (col.getChildAt(2).layoutParams as LinearLayout.LayoutParams).weight = 1f - split
+        col.requestLayout(); divider.invalidate(); collapse()
+    }
+    private fun commit(snap: Boolean) {
+        if (snap) presets.minByOrNull { kotlin.math.abs(it - split) }?.let { if (kotlin.math.abs(it - split) < 0.05f) resize(it) }
+        prefs.mediaSplit = split
+    }
+    private fun swap() { prefs.mediaSwap = !prefs.mediaSwap; split = 1f - split; prefs.mediaSplit = split; arrange(); Snack.show(this, "Swapped") }
+    private fun resetSplit() { prefs.mediaSwap = false; split = 0.52f; prefs.mediaSplit = split; arrange(); Snack.show(this, "Back to default") }
+    private fun sizeMenu(anchor: View) {
+        val pop = Popup(this)
+        val firstName = if (prefs.mediaSwap) "Music" else "Browser"
+        val otherName = if (prefs.mediaSwap) "Browser" else "Music"
+        presets.forEachIndexed { i, f -> pop.row(when (i) { 0 -> "Shrink $firstName to its buttons"; presets.size - 1 -> "Shrink $otherName to its buttons"; else -> "$firstName ${presetNames[i]}" }, null) { resize(f); commit(false) } }
+        pop.row("Swap sections", Glyphs.REFRESH) { swap() }
+        pop.row("Reset to default", Glyphs.HOME) { resetSplit() }
+        pop.show(android.graphics.Rect().also { anchor.getGlobalVisibleRect(it) })
+    }
+
+    /**
+     * The bar between the sections. Drag it with a finger to resize (snaps to ¼ ⅓ ½ ⅔ ¾),
+     * tap the size label for presets, the arrows to swap, double-tap to reset.
+     */
+    private inner class Splitter(ctx: Context) : View(ctx) {
+        var vertical = false
+        private var dragging = false; private var downPos = 0f; private var lastTap = 0L
+        private val btn = android.graphics.RectF(); private val swapBtn = android.graphics.RectF()
+        init { isClickable = true; contentDescription = "Resize sections" }
+        override fun onDraw(c: Canvas) {
+            val w = width.toFloat(); val h = height.toFloat()
+            if (vertical) c.drawRect(w / 2 - Theme.dp(0.5f), 0f, w / 2 + Theme.dp(0.5f), h, Theme.fill(p.outline))
+            else c.drawRect(0f, h / 2 - Theme.dp(0.5f), w, h / 2 + Theme.dp(0.5f), Theme.fill(p.outline))
+            // grab pill in the middle
+            val pl = Theme.dp(40); val pt = Theme.dp(5)
+            val pill = if (vertical) android.graphics.RectF(w / 2 - pt / 2, h / 2 - pl / 2, w / 2 + pt / 2, h / 2 + pl / 2) else android.graphics.RectF(w / 2 - pl / 2, h / 2 - pt / 2, w / 2 + pl / 2, h / 2 + pt / 2)
+            c.drawRoundRect(pill, pt, pt, Theme.fill(if (dragging) p.accent else p.text3))
+            // size label and swap button, near the start
+            val i = presets.indices.minByOrNull { kotlin.math.abs(presets[it] - split) } ?: 2
+            val label = if (kotlin.math.abs(presets[i] - split) < 0.02f) presetNames[i] else "${(split * 100).toInt()}%"
+            val r = Theme.dp(12)
+            if (vertical) { btn.set(w / 2 - r, Theme.dp(10), w / 2 + r, Theme.dp(10) + 2 * r); swapBtn.set(w / 2 - r, Theme.dp(44), w / 2 + r, Theme.dp(44) + 2 * r) }
+            else { btn.set(Theme.dp(12), h / 2 - r, Theme.dp(12) + 2.4f * r, h / 2 + r); swapBtn.set(btn.right + Theme.dp(8), h / 2 - r, btn.right + Theme.dp(8) + 2 * r, h / 2 + r) }
+            c.drawRoundRect(btn, r, r, Theme.fill(p.surface)); c.drawRoundRect(swapBtn, r, r, Theme.fill(p.surface))
+            val tp = Theme.text(p.text1, 12f, Type.semibold).apply { textAlign = android.graphics.Paint.Align.CENTER }
+            c.drawText(label, btn.centerX(), btn.centerY() + Theme.dp(4), tp)
+            c.save(); if (!vertical) c.rotate(90f, swapBtn.centerX(), swapBtn.centerY())
+            Glyphs.draw(c, Glyphs.REFRESH, swapBtn.centerX(), swapBtn.centerY(), Theme.dp(14), p.text1); c.restore()
+        }
+        override fun onTouchEvent(e: MotionEvent): Boolean {
+            val pos = if (vertical) e.rawX else e.rawY
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { downPos = pos; dragging = false; parent.requestDisallowInterceptTouchEvent(true) }
+                MotionEvent.ACTION_MOVE -> if (dragging || kotlin.math.abs(pos - downPos) > Theme.dp(6)) {
+                    dragging = true
+                    val loc = IntArray(2); col.getLocationOnScreen(loc)
+                    val start = if (vertical) loc[0] else loc[1]; val size = if (vertical) col.width else col.height
+                    resize((pos - start - (if (vertical) width else height) / 2f) / (size - (if (vertical) width else height)).coerceAtLeast(1))
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (dragging) { dragging = false; commit(true); performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) }
+                    else when {
+                        btn.contains(e.x, e.y) -> sizeMenu(this)
+                        swapBtn.contains(e.x, e.y) -> swap()
+                        android.os.SystemClock.uptimeMillis() - lastTap < 300 -> resetSplit()
+                        else -> { lastTap = android.os.SystemClock.uptimeMillis(); Snack.show(this@MediaScreen, "Drag to resize · double-tap to reset") }
+                    }
+                    invalidate()
+                }
+                MotionEvent.ACTION_CANCEL -> { if (dragging) commit(true); dragging = false; invalidate() }
+            }
+            return true
+        }
+    }
+
     override fun onConfigurationChanged(c: android.content.res.Configuration?) { super.onConfigurationChanged(c); if (fullView == null) arrange() }
 
     private var downX = 0f; private var downY = 0f
@@ -112,16 +220,19 @@ class MediaScreen(ctx: Context, private val start: (Intent) -> Unit, private val
         ytBox.addView(elsewhere, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Theme.dpi(6) })
         col.addView(ytBox, LinearLayout.LayoutParams(-1, 0, 1.1f))
 
-        col.addView(divider.apply { setBackgroundColor(p.outline) }, LinearLayout.LayoutParams(-1, Theme.dpi(1)))
 
         // ---- Music half
         mBox = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(Theme.dpi(12), Theme.dpi(8), Theme.dpi(12), 0) }
+        mBox.addView(miniNow.apply { visibility = GONE }, LinearLayout.LayoutParams(-1, -2))
         mBox.addView(nowPlaying, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = Theme.dpi(6) })
-        mBox.addView(search(musicField, "Search radio, songs, your music") { renderMusic() }, LinearLayout.LayoutParams(-1, Theme.dpi(44)))
+        musicSearchBar = search(musicField, "Search radio, songs, your music") { renderMusic() }
+        mBox.addView(musicSearchBar, LinearLayout.LayoutParams(-1, Theme.dpi(44)))
         musicChips.orientation = LinearLayout.HORIZONTAL
-        mBox.addView(HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; addView(musicChips) }, LinearLayout.LayoutParams(-1, Theme.dpi(44)))
+        musicChipsScroll = HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; addView(musicChips) }
+        mBox.addView(musicChipsScroll, LinearLayout.LayoutParams(-1, Theme.dpi(44)))
         musicItems.orientation = LinearLayout.VERTICAL
-        mBox.addView(ScrollView(ctx).apply { isVerticalScrollBarEnabled = false; addView(musicItems) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        musicList = ScrollView(ctx).apply { isVerticalScrollBarEnabled = false; addView(musicItems) }
+        mBox.addView(musicList, LinearLayout.LayoutParams(-1, 0, 1f))
         col.addView(mBox, LinearLayout.LayoutParams(-1, 0, 1f))
         addView(col, LayoutParams(-1, -1))
         arrange()

@@ -82,6 +82,7 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
     private val media = MediaCard(ctx)
     private val access = LinearLayout(ctx)
     private val list = LinearLayout(ctx)
+    private val hint = TextView(ctx)
     private val expanded = HashSet<String>()
     private var silentOpen = false
     private val listener: () -> Unit = { if (isOpen) rebuild() }
@@ -127,6 +128,8 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
         scroll.isVerticalScrollBarEnabled = false; scroll.overScrollMode = OVER_SCROLL_NEVER
         scroll.addView(col)
         addView(scroll, LayoutParams(-1, -1))
+        Theme.style(hint, p.text2, 13f, Type.medium); hint.text = "Release for Android's notifications"; hint.gravity = Gravity.CENTER; hint.alpha = 0f
+        addView(hint, LayoutParams(-1, Theme.dpi(28), Gravity.TOP))
     }
 
     // Gestures: swipe up closes; pulling down at the top opens Android's own shade.
@@ -147,12 +150,12 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
     }
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_MOVE -> if (gesture == -1) scroll.translationY = (e.y - downY).coerceAtMost(0f) * 0.6f else if (gesture == 1) scroll.translationY = (e.y - downY).coerceAtLeast(0f) * 0.3f
+            MotionEvent.ACTION_MOVE -> if (gesture == -1) scroll.translationY = (e.y - downY).coerceAtMost(0f) * 0.6f else if (gesture == 1) { scroll.translationY = (e.y - downY).coerceAtLeast(0f) * 0.3f; hint.alpha = ((e.y - downY) / Theme.dp(64)).coerceIn(0f, 1f) }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 val dy = e.y - downY
                 if (gesture == -1 && dy < -Theme.dp(80)) close()
-                else if (gesture == 1 && dy > Theme.dp(120)) { close(); runAction(Actions.SHADE) }
-                scroll.animate().translationY(0f).setDuration(Theme.FAST).setInterpolator(Theme.EASE).start(); gesture = 0
+                else if (gesture == 1 && dy > Theme.dp(64)) { close(); runAction(Actions.SHADE) }
+                scroll.animate().translationY(0f).setDuration(Theme.FAST).setInterpolator(Theme.EASE).start(); gesture = 0; hint.alpha = 0f
             }
         }
         return true
