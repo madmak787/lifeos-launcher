@@ -272,6 +272,7 @@ class SettingsActivity : Activity() {
 
         section("Play", note = "A page after your home pages with quick puzzles. Each game generates its levels and remembers yours; coming back after a while opens a different game.")
         toggle("Games page", prefs.gamesPage) { prefs.gamesPage = it; prefs.bump() }
+        toggle("Radi page", prefs.buddyPage, "Your radish buddy on the very last page") { prefs.buddyPage = it; prefs.bump() }
         row("Reset game levels", null, "Every game starts again from level 1") {
             Sheet(root).title("Reset game levels?", "Every game goes back to level 1.").button("Cancel") {}.button("Reset", primary = true) { prefs.setJson("games", org.json.JSONObject()); Snack.show(root, "Levels reset") }.show() }
 

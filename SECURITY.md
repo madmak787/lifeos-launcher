@@ -66,3 +66,6 @@ No location permission is used. Results are kept in the app's private storage. T
 
 ## Weekly backup (v2.19)
 Off until you pick a file. LIFE.OS keeps a lasting permission to that one file only (Android's Storage Access Framework; no storage permission) and rewrites it about once a week. If you pick a file in Google Drive or another cloud app, that app uploads it under your account; LIFE.OS itself sends nothing. The file contains your settings, layout, notes text, job tracker, player history and launch log in plain JSON, so keep it somewhere private. Turning it off releases the permission.
+
+## Radi page (v2.22)
+Uses the accelerometer, which needs no permission, only while the Radi page is on screen: for the tilt parallax and to notice a shake. It checks whether music is playing (the same check the visualizer uses) so Radi can dance. Visit count and last visit time are kept in the app's own storage. Nothing is sent anywhere.

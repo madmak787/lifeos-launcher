@@ -32,6 +32,9 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Radi (v2.22)
+The very last page is home to **Radi**, an original radish buddy, drawn live with soft 3D shading, squash-and-stretch and a garden that follows the time of day and tilts with your phone. Radi breathes, blinks, looks around and follows your finger; walks where you tap; dances while music plays; waves when you come back; dozes off late at night. Tap to make it giggle (keep tapping and it laughs, then gets shy), tap the leaves for a surprise, hold to pet it (hearts), drag it around and throw it (it lands squashed, or dizzy from high up), double-tap for a spin jump, shake the phone to make it dizzy. Animation runs only while the page is on screen. Settings → Play → Radi page turns it off.
+
 ### Play (v2.20)
 A page after your home pages with quick puzzles: **Arrows**, **Word search**, **Path link**, **Car jam**, **Nut sort**, **Block crush** and **Tic tac toe**, plus (v2.21) arcade games with a target per level: **Snake**, **Car race**, **Block tower** and **Stick bridge**, which pause when you leave the page. Every game generates its own levels and keeps getting harder, and every puzzle is checked to be solvable before you see it (the solvers also power Hint). Each game remembers your level; coming back after two minutes opens a different game, and the chips switch games at any time. Works offline; nothing is sent anywhere. Settings → Play turns the page off or resets levels.
 
