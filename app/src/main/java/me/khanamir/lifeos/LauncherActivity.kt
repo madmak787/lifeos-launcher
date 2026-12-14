@@ -89,6 +89,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
     private lateinit var feed: FeedPanel
     private lateinit var library: me.khanamir.lifeos.drawer.AppLibrary
     private lateinit var media: me.khanamir.lifeos.media.MediaScreen
+    private lateinit var living: me.khanamir.lifeos.home.LivingBackground
     private lateinit var drag: DragController
     private var listHome: ListHome? = null
     private var statusStrip: StatusStrip? = null
@@ -123,6 +124,8 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         setupWindow()
 
         root = Root(this)
+        living = me.khanamir.lifeos.home.LivingBackground(this)
+        root.addView(living, FrameLayout.LayoutParams(-1, -1))
         homeBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(homeBox, FrameLayout.LayoutParams(-1, -1))
         dropBar = DropBar(this).apply { visibility = View.GONE }
@@ -196,9 +199,10 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (prefs.rev != rev) { recreate(); return }
         applyRotation(); lastOrientation = resources.configuration.orientation
         repo.reloadAsync()
+        living.running = prefs.livingBg != 0
         applyStatusBar(); refreshWidgets(); updateBadges(); drawer.refresh(); homeRecents?.refresh(); if (notif.isOpen) notif.refreshAll()
     }
-    override fun onPause() { super.onPause(); resumed = false; drag.cancel(); media.onPause() }
+    override fun onPause() { super.onPause(); resumed = false; drag.cancel(); media.onPause(); living.running = false }
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
         super.onRequestPermissionsResult(code, perms, res)

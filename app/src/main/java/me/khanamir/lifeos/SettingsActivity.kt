@@ -152,6 +152,8 @@ class SettingsActivity : Activity() {
             Sheet(root).title("Reset home layout?").item("Reset", danger = true) { LayoutStore.clear(this); prefs.layoutVersion = 0; changed() }.item("Cancel") {}.show() }
 
         section("Look")
+        val lbs = listOf("Off", "Soft glow over your wallpaper", "Replace the wallpaper")
+        row("Living background", lbs[prefs.livingBg.coerceIn(0, 2)], "Slow-drifting colour that follows the time of day (dawn, day, golden hour, night) and breathes with your music") { choose("Living background", lbs, prefs.livingBg) { prefs.livingBg = it } }
         row("Theme", Theme.PRESETS[prefs.theme]) { choose("Theme", Theme.PRESETS.toList(), prefs.theme) { prefs.theme = it } }
         toggle("Colours from wallpaper", prefs.wallpaperColors, "Material You on Android 12 and later; otherwise the wallpaper's main colour") { prefs.wallpaperColors = it }
         row("Accent", Theme.ACCENT_NAMES[prefs.accent.coerceIn(0, Theme.ACCENT_NAMES.size - 1)]) { choose("Accent", Theme.ACCENT_NAMES.toList(), prefs.accent) { prefs.accent = it } }

@@ -181,6 +181,7 @@ At a Glance · Clock · Watch face · Now playing · Month · Battery · any And
 - Every text box has a **mic** for speaking instead of typing (Android's speech recognizer). Control Center has a **Voice note** tile
 
 ## Theme
+- **Living background** (Config → Look): slow-drifting colour fields that follow the time of day (dawn peach, day blue, golden-hour amber, night indigo) and breathe with your music. As a soft glow over your wallpaper, or replacing it. Runs only while the home screen shows; holds still on low battery
 - Presets: follow system, Graphite, Paper (light), AMOLED, Signal (original LIFE.OS teal)
 - **Colours from your wallpaper** (Material You on Android 12+)
 - Accent: from wallpaper, mint, blue, amber, coral, violet, lime, chalk
