@@ -45,6 +45,8 @@ abstract class WidgetView(ctx: Context, val cb: HomeCallbacks, val item: Item) :
     protected val prefs: Prefs = Prefs.get(ctx)
     protected val p = Theme.p
     open val card = true
+    /** Inner padding of the card; small utility tiles use less so their numbers can be big. */
+    open val padDp = 18f
     protected val content = RectF()
     protected val fg get() = if (card) p.text1 else HomeStyle.fg
     protected val fg2 get() = if (card) p.text2 else HomeStyle.fg2
@@ -63,7 +65,7 @@ abstract class WidgetView(ctx: Context, val cb: HomeCallbacks, val item: Item) :
         val m = Theme.dp(6)
         val f = RectF(m, m, width - m, height - m)
         if (card) c.drawRoundRect(f, Theme.r(24f), Theme.r(24f), Theme.fill(Theme.withAlpha(p.surface, if (HomeStyle.onWallpaper) 0.86f else 1f)))
-        val pad = if (card) Theme.dp(18) else Theme.dp(8)
+        val pad = if (card) Theme.dp(padDp) else Theme.dp(8)
         content.set(f.left + pad, f.top + pad, f.right - pad, f.bottom - pad)
         // A widget that fails to draw shows a short note instead of taking the home screen down.
         val sc = c.save()
@@ -117,7 +119,18 @@ object WidgetCatalog {
         Kind("battery", "Battery", "Charge, state and time to full", listOf(2 to 2, 2 to 1, 3 to 2)) { c, h, i -> BatteryWidget(c, h, i) },
         Kind("focus", "Focus", "25 / 50 / 90 minute focus timer with streak", listOf(4 to 2, 2 to 2, 3 to 2)) { c, h, i -> FocusWidget(c, h, i) },
         Kind("lifespan", "Lifespan", "How much of your life has passed, in weeks", listOf(4 to 2, 4 to 1, 3 to 2)) { c, h, i -> LifespanWidget(c, h, i) },
-        Kind("directives", "Today", "Three things for today; unfinished ones carry over", listOf(4 to 2, 4 to 3, 3 to 2)) { c, h, i -> DirectivesWidget(c, h, i) }
+        Kind("directives", "Today", "Three things for today; unfinished ones carry over", listOf(4 to 2, 4 to 3, 3 to 2)) { c, h, i -> DirectivesWidget(c, h, i) },
+        // Small utility tiles (v2.17). First size is the default; the picker offers the rest.
+        Kind("speed", "Internet speed", "Download, upload and ping; tests itself every 2 hours", listOf(2 to 1, 2 to 2, 4 to 1, 4 to 2)) { c, h, i -> SpeedWidget(c, h, i) },
+        Kind("weather", "Weather", "Now, today's high and low, rain; wide shows the next hours", listOf(2 to 1, 2 to 2, 4 to 1, 4 to 2)) { c, h, i -> WeatherWidget(c, h, i) },
+        Kind("air", "Air quality", "US AQI and PM2.5 for your city", listOf(2 to 1, 2 to 2)) { c, h, i -> AirWidget(c, h, i) },
+        Kind("sun", "Sunrise & sunset", "Where the sun is in its arc, and daylight left", listOf(2 to 1, 2 to 2, 4 to 1)) { c, h, i -> SunWidget(c, h, i) },
+        Kind("netmeter", "Network meter", "Live download and upload speed, data used today", listOf(2 to 1, 2 to 2, 4 to 1)) { c, h, i -> NetMeterWidget(c, h, i) },
+        Kind("ram", "Memory", "RAM in use and free", listOf(2 to 1, 2 to 2)) { c, h, i -> RamWidget(c, h, i) },
+        Kind("temp", "Temperature", "Battery temperature and heat slowdown", listOf(2 to 1, 2 to 2)) { c, h, i -> TempWidget(c, h, i) },
+        Kind("storage", "Storage", "Free space at a glance", listOf(2 to 1, 2 to 2)) { c, h, i -> StorageWidget(c, h, i) },
+        Kind("worldclock", "World clock", "Dubai and other cities, with the time difference", listOf(2 to 1, 4 to 1, 2 to 2)) { c, h, i -> WorldClockWidget(c, h, i) },
+        Kind("countdown", "Countdown", "Days left to a date you pick", listOf(2 to 1, 2 to 2)) { c, h, i -> CountdownWidget(c, h, i) },
     )
     fun find(id: String?) = kinds.firstOrNull { it.id == id }
 }

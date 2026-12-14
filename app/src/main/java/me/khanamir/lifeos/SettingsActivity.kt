@@ -259,6 +259,27 @@ class SettingsActivity : Activity() {
         row("Your name", prefs.userName.ifBlank { "Not set" }, "For the morning greeting. Stays on this phone") {
             Sheet(root).title("Your name").input("MAK", prefs.userName) { prefs.userName = it.trim(); changed() }.show() }
 
+        if (me.khanamir.lifeos.feed.News.available(this)) {
+            section("Weather & speed widgets", note = "Weather, air quality and sunrise come from Open-Meteo (open-meteo.com, CC BY 4.0) for the city you set, once an hour. Speed tests use Cloudflare's public speed-test servers (speed.cloudflare.com). Both run in the background only while one of these widgets is on your home screen.")
+            row("City", me.khanamir.lifeos.widgets.Utility.city(this)?.let { "${it.name}${if (it.region.isNotBlank()) ", ${it.region}" else ""}" } ?: "Not set", "Typed, not located: no location permission") {
+                Sheet(root).title("Your city").input("Lucknow", me.khanamir.lifeos.widgets.Utility.city(this)?.name ?: "") { q ->
+                    if (q.isBlank()) return@input
+                    me.khanamir.lifeos.feed.Net.async({ me.khanamir.lifeos.widgets.Utility.searchCities(q) }) { list ->
+                        if (list.isNullOrEmpty()) { me.khanamir.lifeos.ui.Snack.show(root, if (list == null) "Couldn't reach the city search" else "No place called “${q.trim()}”"); return@async }
+                        val s = Sheet(root).title("Which ${q.trim()}?")
+                        list.forEach { c -> s.item(c.name, c.region.ifBlank { null }) { me.khanamir.lifeos.widgets.Utility.setCity(this, c); changed() } }
+                        s.show()
+                    }
+                }.show()
+            }
+            toggle("Show °F", prefs.useFahrenheit) { prefs.useFahrenheit = it }
+            row("Automatic speed test", if (prefs.speedEveryHours == 0) "Off" else "Every ${prefs.speedEveryHours}h", "Each test uses about 3 to 40 MB") {
+                choose("Automatic speed test", listOf("Only when I tap", "Every hour", "Every 2 hours", "Every 4 hours", "Every 6 hours", "Every 12 hours"), listOf(0, 1, 2, 4, 6, 12).indexOf(prefs.speedEveryHours).coerceAtLeast(0)) {
+                    prefs.speedEveryHours = listOf(0, 1, 2, 4, 6, 12)[it]; me.khanamir.lifeos.widgets.Utility.schedule(this) }
+            }
+            toggle("Automatic tests on Wi-Fi only", prefs.speedWifiOnly, "Off: also on mobile data") { prefs.speedWifiOnly = it; me.khanamir.lifeos.widgets.Utility.schedule(this) }
+        }
+
         section("Memory", note = "LIFE.OS frees its own image and lyrics caches each time you lock the phone, and whenever Android asks for memory back. It doesn't close other apps: Android would restart them at once, using more battery, and they'd open slower.")
         toggle("Tidy on lock", prefs.tidyOnLock, if (me.khanamir.lifeos.Tidy.lastFreedKb > 0) "Last tidy freed ${me.khanamir.lifeos.Tidy.lastFreedKb / 1024} MB" else "Runs when the screen turns off. Needs notification access") { prefs.tidyOnLock = it }
 

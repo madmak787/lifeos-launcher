@@ -627,6 +627,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
                 item("Add page", glyph = Glyphs.PLUS) { addPage(); pager.snapTo(layout.pages.size - 1) }
                 item("Weekly review", "Focus, habits, screen time, jobs, notes", glyph = Glyphs.LIST) { me.khanamir.lifeos.widgets.Moments.weekly(root) }
                 item("Add dashboard page", "Motivation, screen time, time gone, phone, habits, notes", glyph = Glyphs.WIDGETS) { addDashboard() }
+                item("Add utilities page", "Weather, speed, air, network, memory, temperature, clocks", glyph = Glyphs.GRID) { addUtilities() }
                 if (layout.pages.size > 1) item("Remove this page", glyph = Glyphs.TRASH, danger = true) {
                     layout.pages[page].filter { it.type == Item.TYPE_HOSTED }.forEach { try { widgetHost.deleteAppWidgetId(it.widgetId) } catch (_: Exception) {} }
                     layout.pages.removeAt(page); commit() }
@@ -648,6 +649,26 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (r >= 7) page.add(Item.widget("habits", 0, 5, c, 2)) else page.add(Item.widget("habits", 0, 5, c, (r - 5).coerceAtLeast(1)))
         layout.pages.add(page.filter { it.y + it.h <= r }.toMutableList()); commit(); pager.snapTo(layout.pages.size - 1)
         Snack.show(root, "Dashboard page added. Long-press a widget to resize or remove it")
+    }
+
+    /** A page of small utility tiles, two per row, packed for the current grid. */
+    private fun addUtilities() {
+        val c = cols; val r = rows
+        val half = c / 2
+        if (half < 2) { Snack.show(root, "The grid is too narrow for small tiles"); return }
+        val big = if (me.khanamir.lifeos.feed.News.available(this)) listOf("weather", "speed") else listOf("ram", "temp")
+        val small = (if (me.khanamir.lifeos.feed.News.available(this)) listOf("air", "netmeter", "sun", "worldclock", "ram", "temp", "storage", "countdown")
+                     else listOf("netmeter", "worldclock", "storage", "countdown"))
+        val page = mutableListOf<Item>()
+        page.add(Item.widget(big[0], 0, 0, half, 2)); page.add(Item.widget(big[1], half, 0, c - half, 2))
+        var y = 2; var i = 0
+        while (y < r && i < small.size) {
+            page.add(Item.widget(small[i], 0, y, half, 1)); i++
+            if (i < small.size) { page.add(Item.widget(small[i], half, y, c - half, 1)); i++ }
+            y++
+        }
+        layout.pages.add(page); commit(); pager.snapTo(layout.pages.size - 1)
+        Snack.show(root, if (me.khanamir.lifeos.widgets.Utility.city(this) == null && me.khanamir.lifeos.feed.News.available(this)) "Utilities page added. Tap Weather to set your city" else "Utilities page added. Long-press a tile to resize or remove it")
     }
 
     /** Smart grouping: apps not yet on the home screen go into category folders on a new page. */
@@ -689,8 +710,15 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
     private fun widgetPicker(page: Int) {
         val s = Sheet(root).title("Widgets").section("LIFE.OS")
         WidgetCatalog.kinds.forEach { k ->
-            val (w, h) = k.sizes.first { it.first <= cols && it.second <= rows }.let { (w0, h0) -> (if (w0 == 4 && cols == 5) 5 else w0) to h0 }
-            s.item(k.title, "${w}×$h", glyph = Glyphs.WIDGETS) { place(page, Item.widget(k.id, 0, 0, w, h)) }
+            val fits = k.sizes.filter { it.first <= cols && it.second <= rows }.map { (w0, h0) -> (if (w0 == 4 && cols == 5) 5 else w0) to h0 }.distinct()
+            if (fits.isEmpty()) return@forEach
+            val (w, h) = fits.first()
+            s.item(k.title, if (fits.size > 1) "${k.blurb} · ${fits.joinToString("  ") { "${it.first}×${it.second}" }}" else "${k.blurb} · ${w}×$h", glyph = Glyphs.WIDGETS) {
+                if (fits.size == 1) place(page, Item.widget(k.id, 0, 0, w, h))
+                else { val z = Sheet(root).title(k.title, "Pick a size. You can resize it later with a long press.")
+                    fits.forEach { (fw, fh) -> z.item("${fw}×$fh", when { fw <= 2 && fh == 1 -> "Small"; fw <= 2 -> "Square"; fh == 1 -> "Wide strip"; else -> "Large" }) { place(page, Item.widget(k.id, 0, 0, fw, fh)) } }
+                    z.show() }
+            }
         }
         s.section("From your apps")
         val providers = try { awm.installedProviders } catch (e: Exception) { emptyList<AppWidgetProviderInfo>() }

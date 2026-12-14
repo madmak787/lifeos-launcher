@@ -98,6 +98,11 @@ object Moments {
         val open = (0 until tasks.length()).map { tasks.getJSONObject(it) }.filter { it.optString("t").isNotBlank() && !it.optBoolean("d") }.map { it.optString("t") }
         if (open.isNotEmpty()) { c.note("Today"); open.take(3).forEach { c.line("•  $it", "", false) } } else c.note("No tasks yet. Three things that matter today?")
         StandbyView.nextAlarm(ctx)?.let { c.line("Next alarm", it) }
+        Utility.weather(ctx)?.takeIf { it.ageMin < 6 * 60 }?.let { w ->
+            val deg = { v: Double -> if (p.useFahrenheit) "${Math.round(v * 9 / 5 + 32)}°" else "${Math.round(v)}°" }
+            c.line("Weather", "${deg(w.temp)} ${Utility.describe(w.code)} · ${deg(w.hi)}/${deg(w.lo)}" + if (w.rainMax >= 40) " · rain ${w.rainMax}%" else "")
+            w.aqi?.takeIf { it > 100 }?.let { c.line("Air", "AQI $it · ${Utility.aqiShort(it)}") }
+        }
         c.line("Lifespan", lifeLine(p))
         val habits = p.json("habits").optJSONArray("h")?.length() ?: 0
         if (habits > 0) c.line("Habits to tick", "$habits")

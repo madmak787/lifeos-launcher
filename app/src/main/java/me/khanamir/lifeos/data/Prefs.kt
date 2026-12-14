@@ -72,8 +72,11 @@ class Prefs private constructor(ctx: Context) {
     var snakeOnLock by b("snakeOnLock", false)
     var musicStyle by i("musicStyle", 0)   // 0 Groove, 1 Snake
     var snakeRealBars by b("snakeRealBars", false)
-    var snakeMic by b("snakeMic", true)
-    var tidyOnLock by b("tidyOnLock", true)   // free LIFE.OS's own caches when the screen turns off       // dance to room music when the phone plays nothing
+    var snakeMic by b("snakeMic", true)       // dance to room music when the phone plays nothing
+    var tidyOnLock by b("tidyOnLock", true)   // free LIFE.OS's own caches when the screen turns off
+    var speedEveryHours by i("speedEvery", 2) // 0 = only when tapped
+    var speedWifiOnly by b("speedWifiOnly", true)
+    var useFahrenheit by b("useF", false)
     var snakeDj by b("snakeDj", true)         // club lights behind the visualizer
     var snakeLyrics by b("snakeLyrics", true) // synced lyrics on the visualizer
     var snakeDream by b("snakeDream", true)

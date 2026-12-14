@@ -52,3 +52,10 @@ its green microphone dot while this runs. Turn it off in Settings, Music visuali
 ## Lyrics on the visualizer
 The title and artist of the playing song are sent to lrclib.net to fetch synced lyrics (standard build only),
 the same lookup the player's lyrics already use. Off switch: Settings, Music visualizer, Lyrics.
+
+## Utility widgets (v2.17, standard build)
+These requests happen only while the matching tile is on your home screen (background jobs stop three days after it was last shown):
+- **api.open-meteo.com** and **air-quality-api.open-meteo.com**: the latitude and longitude of the city you typed, once an hour.
+- **geocoding-api.open-meteo.com**: the city name you type, when you search for it.
+- **speed.cloudflare.com**: test downloads and uploads of random bytes (about 3 to 40 MB per test), every 2 hours by default, Wi-Fi only unless you allow mobile data. No identifiers are sent.
+No location permission is used. Results are kept in the app's private storage. Today's data usage on the Network meter comes from Android's own counters through usage access, which LIFE.OS already asks for screen time.

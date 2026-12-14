@@ -64,4 +64,37 @@ class ParsersTest {
         val peak = (1 until n / 2).maxByOrNull { kotlin.math.hypot(re[it], im[it]) }
         org.junit.Assert.assertEquals(64, peak)
     }
+
+    @Test fun weatherParses() {
+        val now = java.time.LocalDateTime.now(java.time.ZoneOffset.ofTotalSeconds(19800)).withMinute(0).withSecond(0).withNano(0)
+        val times = org.json.JSONArray((0 until 6).map { now.plusHours(it.toLong() - 1).toString() })
+        val f = org.json.JSONObject().put("utc_offset_seconds", 19800)
+            .put("current", org.json.JSONObject().put("temperature_2m", 18.4).put("apparent_temperature", 17.0).put("relative_humidity_2m", 70)
+                .put("weather_code", 2).put("is_day", 1).put("wind_speed_10m", 6.5).put("precipitation", 0.0))
+            .put("hourly", org.json.JSONObject().put("time", times).put("temperature_2m", org.json.JSONArray(listOf(15, 16, 17, 18, 19, 20)))
+                .put("precipitation_probability", org.json.JSONArray(listOf(0, 0, 10, 40, 0, 0))).put("weather_code", org.json.JSONArray(listOf(0, 1, 2, 61, 3, 0))))
+            .put("daily", org.json.JSONObject().put("time", org.json.JSONArray(listOf("2026-12-15", "2026-12-16")))
+                .put("temperature_2m_max", org.json.JSONArray(listOf(24.1, 23.0))).put("temperature_2m_min", org.json.JSONArray(listOf(9.8, 10.2)))
+                .put("sunrise", org.json.JSONArray(listOf("2026-12-15T06:43", "2026-12-16T06:44"))).put("sunset", org.json.JSONArray(listOf("2026-12-15T17:21", "2026-12-16T17:21")))
+                .put("uv_index_max", org.json.JSONArray(listOf(4.2, 4.0))).put("daylight_duration", org.json.JSONArray(listOf(38280.0, 38220.0)))
+                .put("precipitation_probability_max", org.json.JSONArray(listOf(40, 5))))
+        val aq = org.json.JSONObject().put("current", org.json.JSONObject().put("us_aqi", 168).put("pm2_5", 88.3).put("pm10", 140.0))
+        val w = me.khanamir.lifeos.widgets.Utility.parseWeather(f, aq, 0L)
+        org.junit.Assert.assertEquals(18.4, w.temp, 0.001)
+        org.junit.Assert.assertEquals(24.1, w.hi, 0.001)
+        org.junit.Assert.assertEquals(40, w.rainMax)
+        org.junit.Assert.assertEquals(5, w.hours.size)          // the hour before now is dropped
+        org.junit.Assert.assertEquals(java.time.LocalDateTime.parse("2026-12-15T06:43"), w.sunrise)
+        org.junit.Assert.assertEquals(168, w.aqi)
+        org.junit.Assert.assertEquals("Unhealthy", me.khanamir.lifeos.widgets.Utility.aqiBand(w.aqi!!).first)
+        org.junit.Assert.assertEquals("Partly cloudy", me.khanamir.lifeos.widgets.Utility.describe(w.code))
+    }
+
+    @Test fun aqiBands() {
+        val u = me.khanamir.lifeos.widgets.Utility
+        org.junit.Assert.assertEquals("Good", u.aqiBand(50).first)
+        org.junit.Assert.assertEquals("Moderate", u.aqiBand(51).first)
+        org.junit.Assert.assertEquals("Very unhealthy", u.aqiBand(300).first)
+        org.junit.Assert.assertEquals("Hazardous", u.aqiBand(301).first)
+    }
 }

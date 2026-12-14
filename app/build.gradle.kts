@@ -78,4 +78,5 @@ android {
 // Intentionally no dependencies besides the Kotlin standard library. JUnit is for tests only and never ships in the APK.
 dependencies {
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20231013")   // real JSON in unit tests (android.jar ships stubs)
 }

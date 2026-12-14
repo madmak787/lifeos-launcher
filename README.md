@@ -32,6 +32,24 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Utility tiles (v2.17)
+Small widgets, 2×1 by default, that sit side by side. Long-press the home screen → **Add utilities page** for a ready-made page, or add them one by one from Widgets (the picker offers each size).
+
+| Tile | What it shows | Source | Refresh |
+|---|---|---|---|
+| Internet speed | Download, upload (Mbps), ping; taller tiles show history | Cloudflare speed-test servers | Every 2 h by default (1/2/4/6/12 h or off), Wi-Fi only unless allowed; tap to test now |
+| Weather | Temperature, condition, high/low, feels-like, rain chance; wide shows the next 6 hours | Open-Meteo | Hourly |
+| Air quality | US AQI with band, PM2.5, PM10 | Open-Meteo air quality | Hourly |
+| Sunrise & sunset | Sun's position on its arc, time to sunrise/sunset, daylight | Open-Meteo | Hourly |
+| Network meter | Live ↓/↑ speed, last 40 s graph, Wi-Fi and mobile data used today | Android (TrafficStats, usage access for today's totals) | Every second while visible |
+| Memory | RAM used and free; tap frees LIFE.OS's own caches | Android | 5 s |
+| Temperature | Battery temperature, heat slowdown status and headroom, last-hour graph | Android | 15 s |
+| Storage | Free space and a usage bar | Android | On draw |
+| World clock | Dubai by default; up to 6 cities with time difference and day/night | On the phone; city search uses Open-Meteo | Every minute |
+| Countdown | Days left (or since) a date you pick, with progress | On the phone | Every 30 min |
+
+Weather needs a city, typed once (no location permission). Settings → Weather & speed widgets has the city, °C/°F, speed-test interval and Wi-Fi-only switch. Weather, air and sunrise share one call an hour; background jobs run only while one of these tiles is on your home screen. The offline build shows the phone-only tiles.
+
 ### Music stage (v2.16)
 - **DJ lights** behind Groove and Snake: sweeping ceiling beams, a floor wash and mirror-ball spots, all on the beat.
 - **Lyrics**: time-synced lines in bold rainbow letters that glide in one by one and ride a wave with the bass (standard build, from lrclib.net).

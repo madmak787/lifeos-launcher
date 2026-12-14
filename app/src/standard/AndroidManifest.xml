@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Standard build only: internet access for the news feed.
-  Code limits requests to https://dev.to, hn.algolia.com, api.github.com and lobste.rs (feed/NewsFeed.kt),
-  and only while the feed is open. Cleartext (http) traffic is blocked.
+  Standard build only: internet access for Discover (news, jobs, trends), music sources, lyrics,
+  and the weather / air / speed-test widgets (Open-Meteo, speed.cloudflare.com). See SECURITY.md for every host.
+  Cleartext (http) traffic is blocked.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
