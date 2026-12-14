@@ -21,9 +21,13 @@ import kotlin.math.sign
  */
 class SwipeBack(private val v: View, private val dir: Int, private val onClose: () -> Unit, private val onOpposite: (() -> Unit)? = null) {
     companion object {
-        /** Tag key: views that drag sideways themselves (seek bars, split bars) set this to true. */
-        val NO_SWIPE = View.generateViewId()
-        fun exclude(view: View) = view.setTag(NO_SWIPE, true)
+        /**
+         * Views that drag sideways themselves (seek bars, split bars). Kept in a weak set, not a view tag:
+         * Android only accepts tag keys declared in the app's resources and throws for any other number.
+         */
+        private val excluded: MutableSet<View> = java.util.Collections.newSetFromMap(java.util.WeakHashMap())
+        fun exclude(view: View) { excluded.add(view) }
+        internal fun isExcluded(view: View) = view in excluded
     }
     private var downX = 0f; private var downY = 0f; private var startX = 0f
     private var state = 0          // 0 undecided, 1 closing, -1 opposite, 2 not ours
@@ -96,7 +100,7 @@ class SwipeBack(private val v: View, private val dir: Int, private val onClose: 
                 if (c.visibility != View.VISIBLE || c.alpha < 0.05f) continue
                 c.getLocationOnScreen(loc); r.set(loc[0] - me[0], loc[1] - me[1], loc[0] - me[0] + c.width, loc[1] - me[1] + c.height)
                 if (!r.contains(x.toInt(), y.toInt())) continue
-                if (c.getTag(NO_SWIPE) == true) return true
+                if (isExcluded(c)) return true
                 if (c is WebView) { val edge = Theme.dp(36); return !(startX < edge || startX > v.width - edge) || c.canScrollHorizontally(direction) }
                 if (c.canScrollHorizontally(direction)) return true
                 if (c is ViewGroup && walk(c)) return true
