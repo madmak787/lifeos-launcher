@@ -85,6 +85,7 @@ class AppIconView(ctx: Context, var entry: AppEntry, val item: Item?, private va
         setOnLongClickListener { cb.itemLongPress(this, item, entry, source); true }
     }
 
+    private val restPaint = Paint().apply { alpha = 70 }
     fun iconRect(): RectF {
         val labelH = if (showLabel && Metrics.labelFits(height)) Theme.dp(20) else 0f
         val s = Metrics.icon(context).coerceAtMost(width - Theme.dpi(4)).coerceAtMost((height - labelH - Theme.dp(4)).toInt()).coerceAtLeast(Theme.dpi(24))
@@ -95,7 +96,8 @@ class AppIconView(ctx: Context, var entry: AppEntry, val item: Item?, private va
 
     override fun onDraw(c: Canvas) {
         val r = iconRect()
-        c.drawBitmap(repo.icon(entry, r.width().toInt()), r.left, r.top, null)
+        // Apps that rest during focus are dimmed.
+        c.drawBitmap(repo.icon(entry, r.width().toInt()), r.left, r.top, if (me.khanamir.lifeos.data.Mindful.resting(context, entry)) restPaint else null)
         if (showLabel && Metrics.labelFits(height)) {
             var t = entry.label
             val max = width - Theme.dp(6)

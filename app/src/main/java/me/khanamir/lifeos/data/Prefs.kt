@@ -85,6 +85,8 @@ class Prefs private constructor(ctx: Context) {
     var ccSliders by b("ccSliders", true)
     var ccCritters by b("ccCritters", true)
     var calmOnLowBattery by b("calmOnLowBattery", true)
+    var focusRestFolders: Set<String> get() = sp.getStringSet("focusRestFolders", setOf("social", "entertainment", "games"))!!.toSet(); set(v) = put { putStringSet("focusRestFolders", v) }
+    var focusDnd by b("focusDnd", false)
     var ccVolumes by b("ccVolumes", true)
     var ccPullShade by b("ccPullShade", true)
     var ccGroupApps by b("ccGroupApps", true)

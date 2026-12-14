@@ -405,7 +405,9 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
         access.visibility = if (enabled) GONE else VISIBLE
         list.removeAllViews()
         if (!enabled) return
-        val sigs = SignalService.signals
+        val focus = Focus.active(prefs)
+        val held = if (focus) SignalService.signals.filter { me.khanamir.lifeos.data.Mindful.distractingPkg(context, it.pkg) } else emptyList()
+        val sigs = SignalService.signals - held.toSet()
         val convo = sigs.filter { it.conversation && !it.silent }
         val normal = sigs.filter { !it.conversation && !it.silent }
         val silent = sigs.filter { it.silent }
@@ -415,6 +417,9 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
         if (sigs.any { it.clearable }) head.addView(pill("Clear all", false) { SignalService.dismissAll() }, LinearLayout.LayoutParams(-2, Theme.dpi(38)))
         list.addView(head)
         if (sigs.isEmpty()) { list.addView(TextView(context).apply { Theme.style(this, p.text3, 15f); text = "You're all caught up"; gravity = Gravity.CENTER; setPadding(0, Theme.dpi(32), 0, Theme.dpi(32)) }); return }
+        if (held.isNotEmpty()) list.addView(TextView(context).apply {
+            Theme.style(this, p.text3, 14f); setPadding(Theme.dpi(8), Theme.dpi(12), 0, 0)
+            text = "Held until focus ends · ${held.size} from " + held.map { appName(it.pkg) }.distinct().take(3).joinToString(", ") })
         section("Conversations", convo, true)
         section("Notifications", normal, true)
         if (silent.isNotEmpty()) {

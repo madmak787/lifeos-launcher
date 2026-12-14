@@ -252,6 +252,21 @@ class SettingsActivity : Activity() {
         toggle("Pull down again for Android's shade", prefs.ccPullShade) { prefs.ccPullShade = it }
         row("Tiles", "${prefs.ccTiles.split(",").count { it.isNotBlank() }}", "Pick tiles with the pencil at the top of Control Center. Long-press a tile for its full settings", onTap = null)
 
+        section("Mindful use", note = "Long-press any app → Daily limit. Opening it from LIFE.OS shows a short breathing pause with how long you've used it today. During a focus session, distracting apps rest: dimmed on home, hidden from the drawer, their notifications held in Control Center.")
+        row("Apps with limits", "${me.khanamir.lifeos.data.Mindful.limits(prefs).length()}") {
+            val o = me.khanamir.lifeos.data.Mindful.limits(prefs); val s = Sheet(root).title("Daily limits", "Tap to remove")
+            o.keys().asSequence().toList().forEach { pk -> val e = repo.findByPackage(pk); s.item(e?.label ?: pk, if (o.optInt(pk) == 0) "Pause only" else "${o.optInt(pk)} min", icon = e?.let { repo.icon(it, Theme.dpi(28)) }) { me.khanamir.lifeos.data.Mindful.setLimit(prefs, pk, null); changed() } }
+            if (o.length() == 0) s.note("None yet. Long-press an app → Daily limit")
+            s.show()
+        }
+        row("Rest during focus", prefs.focusRestFolders.joinToString(", ") { me.khanamir.lifeos.drawer.Library.name(this, it) }.ifBlank { "Only apps with limits" }) {
+            val s = Sheet(root).title("Rest during focus", "Folders from the App Library, plus every app with a limit")
+            listOf("social", "entertainment", "games", "shopping", "food", "news", "quick").forEach { id -> s.toggle(me.khanamir.lifeos.drawer.Library.name(this, id), { id in prefs.focusRestFolders }, { prefs.focusRestFolders = if (id in prefs.focusRestFolders) prefs.focusRestFolders - id else prefs.focusRestFolders + id; me.khanamir.lifeos.data.Mindful.invalidate() }) }
+            s.onDismiss { changed() }.button("Done", primary = true) { Sheet.back(root) }.show()
+        }
+        toggle("Do not disturb during focus", prefs.focusDnd, "Needs Do not disturb access") { prefs.focusDnd = it
+            if (it && getSystemService(android.app.NotificationManager::class.java)?.isNotificationPolicyAccessGranted != true) startSafely(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
+
         section("Music visualizer", note = "Groove punches on every beat with a ring of music bars and the live sound wave; Snake roams the screen with bars along its body. Shows while anything plays, in any app. Android doesn't let apps draw while the screen is off, so on lock it turns the screen back on, dim and nearly all black, and lets it sleep 20 seconds after the music stops.")
         row("Style", listOf("Groove", "Snake")[prefs.musicStyle.coerceIn(0, 1)], "Long-press the visualizer to switch") { choose("Visualizer style", listOf("Groove: beat-punching ring and sound wave", "Snake: roams with bars on its body"), prefs.musicStyle) { prefs.musicStyle = it } }
         toggle("Show when I lock the phone while music plays", prefs.snakeOnLock, if (!me.khanamir.lifeos.feed.SignalService.isEnabled(this)) "Needs notification access (to see what plays in other apps)" else if (!me.khanamir.lifeos.standby.SnakeOnLock.canFullScreen(this)) "Needs \"Full screen notifications\" for LIFE.OS: tap to allow" else "Uses more battery while music plays with the screen locked") {

@@ -161,6 +161,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         buildHome()
 
         repo.addListener(appsChanged)
+        me.khanamir.lifeos.data.Mindful.listeners.add { runOnUiThread { buildHome(); drawer.refresh(); library.refresh() } }
         SignalService.addListener(signals)
         val f = IntentFilter().apply { addAction(Intent.ACTION_TIME_TICK); addAction(Intent.ACTION_TIME_CHANGED); addAction(Intent.ACTION_TIMEZONE_CHANGED); addAction(Intent.ACTION_BATTERY_CHANGED); addAction(Intent.ACTION_DATE_CHANGED); addAction(Intent.ACTION_POWER_CONNECTED) }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(tick, f, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(tick, f)
@@ -435,8 +436,21 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
     // Callbacks -----------------------------------------------------------------------
 
     override fun launch(e: AppEntry, v: View) {
+        // Mindful pause: during focus for apps that rest, or before any app with a daily limit.
+        val inFocus = me.khanamir.lifeos.data.Mindful.resting(this, e)
+        val limit = me.khanamir.lifeos.data.Mindful.limit(prefs, e.pkg)
+        if (inFocus || limit != null) { pauseWall(e, if (inFocus) Focus.remaining(prefs) ?: "" else null, limit) { proceed(e, v) }; return }
+        proceed(e, v)
+    }
+    private fun proceed(e: AppEntry, v: View) {
         if (e.key in prefs.lockedApps) { authenticate("Open ${e.label}") { doLaunch(e, v) }; return }
         doLaunch(e, v)
+    }
+    private fun pauseWall(e: AppEntry, focusLeft: String?, limit: Int?, go: () -> Unit) {
+        closeOverlays()
+        var wall: View? = null
+        wall = me.khanamir.lifeos.data.PauseWall(this, e, focusLeft, limit, onOpen = { root.removeView(wall); go() }, onClose = { root.removeView(wall) })
+        wall.alpha = 0f; root.addView(wall, FrameLayout.LayoutParams(-1, -1)); wall.animate().alpha(1f).setDuration(Theme.ENTER).start()
     }
 
     private fun doLaunch(e: AppEntry, v: View) {
@@ -531,6 +545,15 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         s.item("Swipe-up action", repo.find(sw)?.label ?: "None", glyph = Glyphs.SWIPE) { pickApp("Swipe up on ${e.label} opens", allowNone = true) { k -> prefs.setSwipeAction(e.key, k); Snack.show(root, if (k == null) "Swipe action removed" else "Swipe up on the home icon to use it") } }
         s.item(if (e.key in prefs.favorites()) "Remove from list home" else "Add to list home", glyph = Glyphs.LIST) {
             val f = prefs.favorites(); if (e.key in f) f.remove(e.key) else f.add(e.key); prefs.setFavorites(f); listHome?.rebuild()
+        }
+        val lim = me.khanamir.lifeos.data.Mindful.limit(prefs, e.pkg)
+        s.item("Daily limit", when (lim) { null -> "None"; 0 -> "Pause before opening"; else -> "$lim min" }, glyph = Glyphs.CLOCK) {
+            val opts = listOf<Int?>(null, 0, 15, 30, 45, 60, 90, 120)
+            val c = Sheet(root).title("Daily limit for ${e.label}", "Opening it from LIFE.OS shows a short pause with today's use. It also rests during focus")
+            opts.forEach { m -> c.item(when (m) { null -> "No limit"; 0 -> "Pause before opening, no limit"; else -> "$m minutes a day" }, checked = m == lim) {
+                me.khanamir.lifeos.data.Mindful.setLimit(prefs, e.pkg, m); buildHome()
+                if (m != null && !repo.hasUsageAccess()) Snack.show(root, "Allow usage access in Config to see minutes used") } }
+            c.show()
         }
         s.item(if (e.key in prefs.hidden) "Unhide" else "Hide in vault", glyph = Glyphs.EYE_OFF) { toggleHidden(e) }
         val lockedApp = e.key in prefs.lockedApps

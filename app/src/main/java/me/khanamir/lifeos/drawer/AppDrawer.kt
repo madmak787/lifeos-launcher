@@ -217,7 +217,7 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
     }
 
     private fun filtered(): List<AppEntry> {
-        val src = source()
+        val src = source().let { l -> if (!vault && Focus0.active(context)) l.filter { !me.khanamir.lifeos.data.Mindful.distracting(context, it) } else l }
         val apps = when (tab) {
             "Vault" -> src
             "All" -> src.filter { !it.isPrivate }
@@ -270,6 +270,7 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
                 var last = ""
                 apps.forEach { e -> val l = letterOf(e); if (alpha && l != last && tab != "New") { out.add(Row.Header(l)); last = l }; out.add(Row.One(e)) }
             }
+            if (!vault && Focus0.active(context)) out.add(0, Row.Header("Focus · ${me.khanamir.lifeos.widgets.Focus.remaining(prefs) ?: ""} left · distracting apps are resting"))
             if (apps.isEmpty()) out.add(Row.Header(if (vault) "Nothing hidden. Long-press an app and choose Hide." else "No apps here"))
             scroller.letters = out.filterIsInstance<Row.Header>().map { it.t }
         }
@@ -369,3 +370,5 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
         }
     }
 }
+
+private object Focus0 { fun active(ctx: android.content.Context) = me.khanamir.lifeos.widgets.Focus.active(Prefs.get(ctx)) }

@@ -254,13 +254,16 @@ class BatteryWidget(ctx: Context, cb: HomeCallbacks, item: Item) : WidgetView(ct
 object Focus {
     fun end(p: Prefs) = p.json("focus").optLong("end", 0)
     fun minutes(p: Prefs) = p.json("focus").optInt("min", 50)
-    fun start(p: Prefs, m: Int) { val o = p.json("focus"); o.put("end", System.currentTimeMillis() + m * 60_000L); o.put("min", m); p.setJson("focus", o) }
-    fun active(p: Prefs) = end(p) > System.currentTimeMillis()
-    fun stop(p: Prefs) { val o = p.json("focus"); o.put("end", 0); p.setJson("focus", o) }
+    fun start(p: Prefs, m: Int) { val o = p.json("focus"); o.put("end", System.currentTimeMillis() + m * 60_000L); o.put("min", m); p.setJson("focus", o); endCache = -1; me.khanamir.lifeos.data.Mindful.onFocusChange(true) }
+    // Cached end time: active() is checked while drawing every icon, so it must not parse prefs each time.
+    @Volatile private var endCache = -1L
+    fun active(p: Prefs): Boolean { if (endCache < 0) endCache = end(p); return endCache > System.currentTimeMillis() }
+    fun stop(p: Prefs) { val o = p.json("focus"); o.put("end", 0); p.setJson("focus", o); endCache = -1; me.khanamir.lifeos.data.Mindful.onFocusChange(false) }
     fun remaining(p: Prefs): String? { val l = end(p) - System.currentTimeMillis(); if (l <= 0) return null; val m = (l + 59_999) / 60_000; return "$m min" }
     fun complete(p: Prefs) {
         val o = p.json("focus"); val days = o.optJSONObject("days") ?: JSONObject(); val t = LocalDate.now().toString()
         days.put(t, days.optInt(t, 0) + 1); o.put("days", days); o.put("end", 0); p.setJson("focus", o)
+        endCache = -1; me.khanamir.lifeos.data.Mindful.onFocusChange(false)
     }
     fun today(p: Prefs) = p.json("focus").optJSONObject("days")?.optInt(LocalDate.now().toString(), 0) ?: 0
     fun streak(p: Prefs): Int {
