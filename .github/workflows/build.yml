@@ -69,7 +69,7 @@ jobs:
           LIFEOS_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.LIFEOS_KEY_PASSWORD || '' }}
         run: |
           set -o pipefail
-          ./gradlew --no-daemon assembleStandardRelease assembleOfflineRelease -PvName=${{ steps.ver.outputs.name }} -PvCode=${{ steps.ver.outputs.code }} 2>&1 | tee build.log
+          ./gradlew --no-daemon testOfflineReleaseUnitTest assembleStandardRelease assembleOfflineRelease -PvName=${{ steps.ver.outputs.name }} -PvCode=${{ steps.ver.outputs.code }} 2>&1 | tee build.log
       - name: Report build errors as annotations
         if: failure()
         run: |

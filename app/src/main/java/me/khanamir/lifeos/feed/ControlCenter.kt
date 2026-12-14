@@ -333,7 +333,7 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
                 val (on, sub) = state(d.key)
                 val t = Tile(context, d.glyph, if (d.key == "ringer") sub ?: d.label else d.label, on)
                 if (d.key == "torch" && !Torch.available) t.alpha = 0.4f
-                t.setOnClickListener { act(d.key) }
+                t.setOnClickListener { t.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); t.animate().scaleX(0.9f).scaleY(0.9f).setDuration(70).withEndAction { t.animate().scaleX(1f).scaleY(1f).setDuration(260).setInterpolator(android.view.animation.OvershootInterpolator(3f)).start() }.start(); act(d.key) }
                 t.setOnLongClickListener { detail(d.key); true }
                 row.addView(t, LinearLayout.LayoutParams(0, Theme.dpi(92), 1f))
             }

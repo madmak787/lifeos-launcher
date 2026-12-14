@@ -142,38 +142,8 @@ object Jobs {
 
     // Salary ------------------------------------------------------------------------------
 
-    private val toUsd = mapOf("USD" to 1.0, "EUR" to 1.08, "GBP" to 1.27, "CAD" to 0.73, "AUD" to 0.66, "AED" to 0.272, "SAR" to 0.267, "QAR" to 0.275, "INR" to 0.012, "CHF" to 1.13, "SGD" to 0.74, "PLN" to 0.25, "SEK" to 0.095, "NZD" to 0.6)
-    fun usd(v: Double, cur: String?): Int = (v * (toUsd[(cur ?: "USD").uppercase()] ?: 1.0)).toInt()
-
-    /** Reads pay out of free text like "$120k – $150k", "€70,000/yr", "AED 25,000 per month", "$60/hr". Returns USD per year. */
-    fun parseSalary(text: String): Pair<Int, Int>? {
-        val t = text.replace(",", "").replace(" ", " ")
-        val cur = when {
-            t.contains("€") || Regex("(?i)\\beur\\b").containsMatchIn(t) -> "EUR"; t.contains("£") || Regex("(?i)\\bgbp\\b").containsMatchIn(t) -> "GBP"
-            Regex("(?i)\\baed\\b|dirham").containsMatchIn(t) -> "AED"; Regex("(?i)\\bsar\\b").containsMatchIn(t) -> "SAR"; Regex("(?i)\\bqar\\b").containsMatchIn(t) -> "QAR"
-            t.contains("₹") || Regex("(?i)\\binr\\b|lpa|lakh").containsMatchIn(t) -> "INR"; Regex("(?i)\\bcad\\b|c\\$").containsMatchIn(t) -> "CAD"; Regex("(?i)\\baud\\b|a\\$").containsMatchIn(t) -> "AUD"
-            else -> "USD"
-        }
-        val m = Regex("(?i)(?:[$€£₹]|usd|eur|gbp|aed|sar|qar|inr|cad|aud)?\\s?(\\d{2,7}(?:\\.\\d+)?)\\s?(k|lpa|lakhs?)?").findAll(t)
-            .mapNotNull { r ->
-                var v = r.groupValues[1].toDoubleOrNull() ?: return@mapNotNull null
-                when (r.groupValues[2].lowercase()) { "k" -> v *= 1000; "lpa", "lakh", "lakhs" -> v *= 100_000 }
-                v
-            }.filter { it >= 10 }.toList()
-        if (m.isEmpty()) return null
-        var lo = m.first(); var hi = m.getOrElse(1) { lo }.let { if (it < lo) lo else it }
-        if (lo * 100 < hi) lo *= 1000        // "40-60k"
-        val per = when {
-            Regex("(?i)/\\s?h(ou)?r|per hour|hourly|an hour").containsMatchIn(t) -> 2000.0
-            Regex("(?i)/\\s?mo|per month|monthly|a month|p\\.m\\.").containsMatchIn(t) -> 12.0
-            Regex("(?i)/\\s?day|per day|daily").containsMatchIn(t) -> 230.0
-            else -> 1.0
-        }
-        lo *= per; hi *= per
-        if (hi < 8000 && per == 1.0) return null      // probably not a salary
-        if (hi > 2_000_000 && cur != "INR") return null
-        return usd(lo, cur) to usd(hi, cur)
-    }
+    fun usd(v: Double, cur: String?): Int = Salary.usd(v, cur)
+    fun parseSalary(text: String): Pair<Int, Int>? = Salary.parse(text)
 
     // Sources -----------------------------------------------------------------------------
 
@@ -320,4 +290,42 @@ object Jobs {
         val l = tracked(ctx); val t = l.firstOrNull { it.job.key == j.key } ?: Tracked(j, 0, "", System.currentTimeMillis()).also { l.add(0, it) }
         t.note = note; t.updated = System.currentTimeMillis(); saveTracked(ctx, l)
     }
+}
+
+
+/** Reads pay out of free text and converts it to USD per year. Pure Kotlin, unit-tested. */
+object Salary {
+    private val toUsd = mapOf("USD" to 1.0, "EUR" to 1.08, "GBP" to 1.27, "CAD" to 0.73, "AUD" to 0.66, "AED" to 0.272, "SAR" to 0.267, "QAR" to 0.275, "INR" to 0.012, "CHF" to 1.13, "SGD" to 0.74, "PLN" to 0.25, "SEK" to 0.095, "NZD" to 0.6)
+    fun usd(v: Double, cur: String?): Int = (v * (toUsd[(cur ?: "USD").uppercase()] ?: 1.0)).toInt()
+
+    /** Reads pay out of free text like "$120k – $150k", "€70,000/yr", "AED 25,000 per month", "$60/hr". Returns USD per year. */
+    fun parse(text: String): Pair<Int, Int>? {
+        val t = text.replace(",", "").replace(" ", " ")
+        val cur = when {
+            t.contains("€") || Regex("(?i)\\beur\\b").containsMatchIn(t) -> "EUR"; t.contains("£") || Regex("(?i)\\bgbp\\b").containsMatchIn(t) -> "GBP"
+            Regex("(?i)\\baed\\b|dirham").containsMatchIn(t) -> "AED"; Regex("(?i)\\bsar\\b").containsMatchIn(t) -> "SAR"; Regex("(?i)\\bqar\\b").containsMatchIn(t) -> "QAR"
+            t.contains("₹") || Regex("(?i)\\binr\\b|lpa|lakh").containsMatchIn(t) -> "INR"; Regex("(?i)\\bcad\\b|c\\$").containsMatchIn(t) -> "CAD"; Regex("(?i)\\baud\\b|a\\$").containsMatchIn(t) -> "AUD"
+            else -> "USD"
+        }
+        val m = Regex("(?i)(?:[$€£₹]|usd|eur|gbp|aed|sar|qar|inr|cad|aud)?\\s?(\\d{2,7}(?:\\.\\d+)?)\\s?(k|lpa|lakhs?)?").findAll(t)
+            .mapNotNull { r ->
+                var v = r.groupValues[1].toDoubleOrNull() ?: return@mapNotNull null
+                when (r.groupValues[2].lowercase()) { "k" -> v *= 1000; "lpa", "lakh", "lakhs" -> v *= 100_000 }
+                v
+            }.filter { it >= 10 }.toList()
+        if (m.isEmpty()) return null
+        var lo = m.first(); var hi = m.getOrElse(1) { lo }.let { if (it < lo) lo else it }
+        if (lo * 100 < hi) lo *= 1000        // "40-60k"
+        val per = when {
+            Regex("(?i)/\\s?h(ou)?r|per hour|hourly|an hour").containsMatchIn(t) -> 2000.0
+            Regex("(?i)/\\s?mo|per month|monthly|a month|p\\.m\\.").containsMatchIn(t) -> 12.0
+            Regex("(?i)/\\s?day|per day|daily").containsMatchIn(t) -> 230.0
+            else -> 1.0
+        }
+        lo *= per; hi *= per
+        if (hi < 8000 && per == 1.0) return null      // probably not a salary
+        if (hi > 2_000_000 && cur != "INR") return null
+        return usd(lo, cur) to usd(hi, cur)
+    }
+
 }

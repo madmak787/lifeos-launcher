@@ -97,12 +97,18 @@ Two styles while anything plays, in any app (long-press to switch):
 - **Snake button**: on the music card, as a Control Center tile, or any gesture. One tap locks the phone (if screen lock is allowed for LIFE.OS) and brings the snake up over the lock screen
 - Clock and song name; tap to leave. Preview in Config → Music snake
 
+## Command bar
+Type in the drawer search and press Enter:
+`note buy milk` · `todo ship login` · `timer 25` / `timer 1h30` / `timer 90s` · `alarm 6:30` · `remind call mom at 6pm` · `focus 50` · `limit instagram 30` · `call 98…` · `sms 98… on my way` · `wa 98… hi` · `mail me@x.com Hello` · `yt arijit` · `play kesariya` · `job react dubai` · `map connaught place` · `g kotlin flows` · `define serendipity`.
+Typing just the word (`timer`) shows what it does. Alarms, timers, messages, maps and music are handed to your own apps.
+
 ## Mindful use
 - **Daily limits**: long-press any app → Daily limit (15 min to 2 h, or "pause before opening"). Opening it from LIFE.OS shows a short breathing pause with how long you've used it today; "Not now" is the bigger button
 - **Focus mode reshapes the launcher**: during a focus session, distracting apps (your limited apps plus Social, Entertainment and Games, adjustable) are dimmed on home, hidden from the drawer and paused before opening; their notifications are held in Control Center; the characters rest; optional Do not disturb
 - Covers apps opened from LIFE.OS. Android doesn't let a launcher step in when an app opens from a notification or recents
 
 ## Stability and battery
+- **Tests in CI**: the command, time, calculator, search and salary parsers are unit-tested before every release build
 - **Error log on the phone**: crashes and screens that failed to draw are written to a small log (Config → About → Error log) that you can share or clear. Nothing is sent automatically
 - A widget, character or visualizer that fails to draw is skipped instead of taking the home screen down
 - **Calm animations on low battery**: below 20% or in Android's power saving, the characters rest and visualizers drop to a slower frame rate

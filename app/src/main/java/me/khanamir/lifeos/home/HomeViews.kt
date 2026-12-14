@@ -69,7 +69,8 @@ class AppIconView(ctx: Context, var entry: AppEntry, val item: Item?, private va
                   private val source: DragSource, private val showLabel: Boolean = Prefs.get(ctx).labels,
                   private val labelColor: Int? = null) : View(ctx) {
     var count = 0
-        set(v) { if (field != v) { field = v; invalidate() } }
+        set(v) { if (field != v) { if (v > field && isAttachedToWindow) popAt = android.os.SystemClock.uptimeMillis(); field = v; invalidate() } }
+    private var popAt = 0L
     private val prefs = Prefs.get(ctx)
     private val repo = AppRepository.get(ctx)
     private val labelP = IconPaints.label(Theme.p.dark).apply { if (labelColor != null) { color = labelColor; clearShadowLayer() } }
@@ -104,8 +105,15 @@ class AppIconView(ctx: Context, var entry: AppEntry, val item: Item?, private va
             if (labelP.measureText(t) > max) { val n = labelP.breakText(t, true, max - labelP.measureText("…"), null); t = t.take(n.coerceAtLeast(1)) + "…" }
             c.drawText(t, width / 2f, r.bottom + Theme.dp(16), labelP)
         }
-        drawBadge(c, r, count, prefs.badge, dot, badgeT)
+        // New notifications make the badge pop in with a little overshoot.
+        val k = ((android.os.SystemClock.uptimeMillis() - popAt) / 380f).coerceIn(0f, 1f)
+        if (k < 1f) {
+            val y = k - 1; val s = 1 + 2.7f * y * y * y + 1.7f * y * y
+            c.save(); c.scale(s, s, r.right - r.width() * 0.1f, r.top + r.width() * 0.1f); drawBadge(c, r, count, prefs.badge, dot, badgeT); c.restore(); postInvalidateOnAnimation()
+        } else drawBadge(c, r, count, prefs.badge, dot, badgeT)
     }
+
+    override fun performClick(): Boolean { performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); return super.performClick() }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
@@ -120,7 +128,9 @@ class AppIconView(ctx: Context, var entry: AppEntry, val item: Item?, private va
 
     override fun setPressed(pressed: Boolean) {
         super.setPressed(pressed)
-        animate().scaleX(if (pressed) 0.94f else 1f).scaleY(if (pressed) 0.94f else 1f).setDuration(Theme.FAST).setInterpolator(Theme.EASE).start()
+        // Squash on press, spring back on release.
+        if (pressed) animate().scaleX(0.88f).scaleY(0.88f).setDuration(90).setInterpolator(Theme.EASE).start()
+        else animate().scaleX(1f).scaleY(1f).setDuration(320).setInterpolator(android.view.animation.OvershootInterpolator(3f)).start()
     }
 
     fun snapshot(): Bitmap { val b = Bitmap.createBitmap(width.coerceAtLeast(1), height.coerceAtLeast(1), Bitmap.Config.ARGB_8888); draw(Canvas(b)); return b }

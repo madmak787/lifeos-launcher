@@ -63,6 +63,8 @@ android {
         includeInBundle = false
     }
 
+    testOptions { unitTests.isReturnDefaultValues = true }
+
     lint {
         checkReleaseBuilds = false
         abortOnError = false
@@ -73,4 +75,7 @@ android {
     }
 }
 
-// Intentionally no dependencies besides the Kotlin standard library.
+// Intentionally no dependencies besides the Kotlin standard library. JUnit is for tests only and never ships in the APK.
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+}

@@ -88,7 +88,7 @@ class Sheet(val host: ViewGroup) {
     fun toggle(label: String, isOn: () -> Boolean, flip: () -> Unit, icon: android.graphics.Bitmap? = null): Sheet {
         val row = ListRow(ctx, label, null, null, false, icon)
         row.checked = isOn()
-        row.setOnClickListener { flip(); row.checked = isOn(); row.invalidate() }
+        row.setOnClickListener { flip(); row.checked = isOn(); row.invalidate(); row.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) }
         body.addView(row, LinearLayout.LayoutParams(-1, Theme.dpi(52)))
         return this
     }

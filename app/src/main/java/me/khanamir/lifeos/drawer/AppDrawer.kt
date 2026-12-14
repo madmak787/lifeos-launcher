@@ -85,7 +85,7 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
 
         bar = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = roundBg(p.surface2, 26f); setPadding(Theme.dpi(8), 0, Theme.dpi(4), 0) }
         bar.addView(GlyphButton(ctx, Glyphs.SEARCH).apply { isClickable = false }, LinearLayout.LayoutParams(Theme.dpi(40), Theme.dpi(52)))
-        Theme.style(field, p.text1, 16f); field.setHintTextColor(p.text3); field.hint = "Search apps, calculate, convert"
+        Theme.style(field, p.text1, 16f); field.setHintTextColor(p.text3); field.hint = "Search, or try: note … · timer 25 · job dubai"
         field.background = null; field.isSingleLine = true; field.imeOptions = EditorInfo.IME_ACTION_GO
         field.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         field.addTextChangedListener(object : TextWatcher {
@@ -241,6 +241,9 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
         if (prefs.recentDrawer != 0 && !vault) recents.visibility = if (q.isEmpty() && recents.shown.isNotEmpty()) VISIBLE else GONE
         if (q.isNotEmpty()) {
             scroller.visibility = GONE
+            // Command bar: "note …", "timer 25", "job react dubai"… comes first so Enter runs it.
+            val doIt = me.khanamir.lifeos.search.Commands.parse(context, q, { msg -> me.khanamir.lifeos.ui.Snack.show(cb.overlay, msg) }, runAction)
+            if (doIt.isNotEmpty()) { out.add(Row.Header("Do it")); doIt.forEach { out.add(Row.Cmd(it)) } }
             val res = Search.run(q, main())
             val apps = res.filterIsInstance<Search.Result.App>().map { it.e }
             res.forEach { r -> when (r) {
@@ -257,7 +260,7 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
             if (tab == "Private") repo.privateProfile()?.let { u ->
                 val locked = repo.isLocked(u)
                 out.add(Row.Cmd(Search.Result.Command(if (locked) "Unlock Private space" else "Lock Private space",
-                    if (locked) "Android asks for your screen lock" else "Hides these apps again until you unlock", null, -1) { repo.setLocked(u, !locked); postDelayed({ refresh() }, 600) }))
+                    if (locked) "Android asks for your screen lock" else "Hides these apps again until you unlock", null, -1, run = { repo.setLocked(u, !locked); postDelayed({ refresh() }, 600) })))
                 if (locked) { out.add(Row.Header("Private space is locked")); rows = out; adapter.notifyDataSetChanged(); scroller.visibility = GONE; return }
             }
             val alpha = prefs.drawerSort == 0 || tab == "New"
@@ -296,7 +299,11 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
         }
     }
 
-    private fun runCmd(r: Search.Result.Command) { r.run?.let { it(); return }; close(); if (r.intent != null) cb.startSafely(r.intent) else runAction(r.action) }
+    private fun runCmd(r: Search.Result.Command) {
+        performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
+        r.run?.let { if (r.closeAfter) close(); it(); return }
+        close(); if (r.intent != null) cb.startSafely(r.intent) else runAction(r.action)
+    }
     private fun web(q: String) { close(); cb.startSafely(Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, q)) }
     private fun copy(v: String) {
         context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("result", v.replace(",", "")))
