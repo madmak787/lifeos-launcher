@@ -98,6 +98,7 @@ class Prefs private constructor(ctx: Context) {
 
     // News feed (only in the build with internet access)
     var feedOn by b("feedOn", true)
+    var readerSize by i("readerSize", 17)
     var feedTags by s("feedTags", "nextjs, react, typescript, javascript, laravel, php, wordpress, ai, webdev")
     var feedSources: Set<String> get() = sp.getStringSet("feedSources", setOf("devto", "hn", "github", "lobsters"))!!.toSet(); set(v) = put { putStringSet("feedSources", v) }
 

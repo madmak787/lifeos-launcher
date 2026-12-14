@@ -23,6 +23,8 @@ object Glyphs {
     const val LIST = "list"; const val CELL = "cell"; const val SUN = "sun"; const val ALARM = "alarm"; const val STAR = "star"
     const val WIDGETS = "widgets"; const val SWIPE = "swipe"; const val EYE_OFF = "eyeoff"; const val CALC = "calc"
     const val BOLT = "bolt"; const val CLOCK = "clock"
+    const val HEART = "heart"; const val COMMENT = "comment"; const val BOOKMARK = "bookmark"; const val SHARE = "share"
+    const val ARROW = "arrow"; const val BACK = "back"; const val TEXT = "text"; const val MORE = "more"; const val HOME = "home"; const val REFRESH = "refresh"
 
     fun draw(c: Canvas, name: String, cx: Float, cy: Float, sizePx: Float, color: Int, strokeDp: Float = 1.5f) {
         val s = sizePx / 24f
@@ -98,6 +100,16 @@ object Glyphs {
                 path.moveTo(4f, 7f); path.lineTo(20f, 7f); path.moveTo(9f, 7f); path.lineTo(9f, 4f); path.lineTo(15f, 4f); path.lineTo(15f, 7f)
                 path.moveTo(6f, 7f); path.lineTo(7f, 20f); path.lineTo(17f, 20f); path.lineTo(18f, 7f)
             }
+            HEART -> { path.moveTo(12f, 20f); path.cubicTo(2f, 13f, 3f, 5f, 8f, 5f); path.cubicTo(10f, 5f, 11.5f, 6.5f, 12f, 8f); path.cubicTo(12.5f, 6.5f, 14f, 5f, 16f, 5f); path.cubicTo(21f, 5f, 22f, 13f, 12f, 20f) }
+            COMMENT -> { path.moveTo(4f, 5f); path.lineTo(20f, 5f); path.lineTo(20f, 16f); path.lineTo(10f, 16f); path.lineTo(6f, 20f); path.lineTo(6f, 16f); path.lineTo(4f, 16f); path.close() }
+            BOOKMARK -> { path.moveTo(6f, 3.5f); path.lineTo(18f, 3.5f); path.lineTo(18f, 21f); path.lineTo(12f, 16.5f); path.lineTo(6f, 21f); path.close() }
+            SHARE -> { c.drawCircle(6f, 12f, 2.5f, p); c.drawCircle(18f, 6f, 2.5f, p); c.drawCircle(18f, 18f, 2.5f, p); path.moveTo(8.3f, 10.8f); path.lineTo(15.7f, 7.2f); path.moveTo(8.3f, 13.2f); path.lineTo(15.7f, 16.8f) }
+            ARROW -> { path.moveTo(7f, 17f); path.lineTo(17f, 7f); path.moveTo(9f, 7f); path.lineTo(17f, 7f); path.lineTo(17f, 15f) }
+            BACK -> { path.moveTo(19f, 12f); path.lineTo(5f, 12f); path.moveTo(11f, 6f); path.lineTo(5f, 12f); path.lineTo(11f, 18f) }
+            TEXT -> { path.moveTo(3f, 18f); path.lineTo(8f, 6f); path.lineTo(13f, 18f); path.moveTo(5f, 14f); path.lineTo(11f, 14f); path.moveTo(14f, 18f); path.lineTo(17.5f, 10f); path.lineTo(21f, 18f); path.moveTo(15.2f, 15.5f); path.lineTo(19.8f, 15.5f) }
+            MORE -> { c.drawCircle(12f, 5.5f, 0.9f, p); c.drawCircle(12f, 12f, 0.9f, p); c.drawCircle(12f, 18.5f, 0.9f, p) }
+            HOME -> { path.moveTo(4f, 11f); path.lineTo(12f, 4f); path.lineTo(20f, 11f); path.moveTo(6f, 9.5f); path.lineTo(6f, 20f); path.lineTo(18f, 20f); path.lineTo(18f, 9.5f) }
+            REFRESH -> { c.drawArc(RectF(5f, 5f, 19f, 19f), -60f, 300f, false, p); path.moveTo(15.5f, 3.5f); path.lineTo(19f, 6f); path.lineTo(16f, 9f) }
             BOLT -> { path.moveTo(13f, 3f); path.lineTo(5f, 13.5f); path.lineTo(11f, 13.5f); path.lineTo(10f, 21f); path.lineTo(19f, 10f); path.lineTo(13f, 10f); path.close() }
             CLOCK -> { c.drawCircle(12f, 12f, 9f, p); path.moveTo(12f, 7f); path.lineTo(12f, 12f); path.lineTo(15.5f, 14f) }
             FOLDER -> { path.moveTo(3f, 6f); path.lineTo(9f, 6f); path.lineTo(11f, 8f); path.lineTo(21f, 8f); path.lineTo(21f, 19f); path.lineTo(3f, 19f); path.close() }

@@ -198,7 +198,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
             folderView?.isOpen == true -> folderView?.close()
             drawer.isOpen -> drawer.close()
             notif.isOpen -> notif.close()
-            feed.isOpen -> feed.close()
+            feed.isOpen -> feed.back()
             listHome?.closePanels() == true -> {}
             else -> if (prefs.homeMode == 0) pager.snapTo(0)
         }
@@ -248,7 +248,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         homeBox.setPadding(insets[0] + side, insets[1], insets[2] + side, insets[3] + Theme.dpi(8))
         drawer.setPadding(insets[0], insets[1] + Theme.dpi(8), insets[2], maxOf(insets[3], ime))
         notif.setPadding(insets[0] + Theme.dpi(20), insets[1] + Theme.dpi(4), insets[2] + Theme.dpi(20), insets[3])
-        feed.setPadding(insets[0] + Theme.dpi(16), insets[1] + Theme.dpi(4), insets[2] + Theme.dpi(16), insets[3])
+        feed.setPadding(insets[0], 0, insets[2], 0); feed.setInsets(insets[1], insets[3])
         (dropBar.layoutParams as FrameLayout.LayoutParams).apply { topMargin = insets[1]; leftMargin = insets[0] + side; rightMargin = insets[2] + side }
         dropBar.requestLayout()
     }

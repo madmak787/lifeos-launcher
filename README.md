@@ -77,12 +77,22 @@ A pure-black, always-on style screen that shifts a little every minute to protec
 - Open it by gesture, quick tile or search; as **Android's screen saver** while charging/docked; or automatically on charge
 - Shows over the lock screen when opened; tap to leave
 
-## News feed
+## Discover (news feed)
 *Standard build.* Swipe right on the first home page (anywhere in list/minimal home).
 - **dev.to** for your tags (default: nextjs, react, typescript, javascript, laravel, php, wordpress, ai, webdev)
 - **Hacker News** front page, **trending GitHub repos** (last 7 days), **Lobsters**
-- Filter by source, refresh, long-press to copy or share, opens in your browser
+- **Top stories** carousel with cover images, source and tag chips, **Latest** cards with reactions, comments and read time
+- Bottom bar: For you · Saved · Search (searches titles, descriptions and tags)
 - Cached on the phone so it opens instantly; refreshes at most every 30 minutes while open
+
+### Reading in the app
+Stories open inside LIFE.OS, not in your browser.
+- **dev.to** articles and **GitHub READMEs** render natively: headings, links, images, scrollable code blocks
+- **Hacker News** and **Lobsters** links open in an in-app page with an automatic **Reader view**; switch between reader and web page any time
+- **Discussion** threads from dev.to, Hacker News and Lobsters under each story
+- Text size, reading progress bar, share, copy link, open original
+- **Save** a story to read it later, offline; saved stories live only on your phone
+- The in-app page runs with cookies off, no file access and no mixed content; its cache, storage and history are wiped when you close the story
 
 ## Widgets
 At a Glance · Clock · Watch face · Now playing · Note · Month · Battery · Focus timer (25/50/90 min, streak) · Lifespan (your life in weeks) · Today (three tasks; unfinished ones carry over) · any Android widget from your other apps.
@@ -99,7 +109,7 @@ At a Glance · Clock · Watch face · Now playing · Note · Month · Battery ·
 
 | Permission | When | Why |
 |---|---|---|
-| `INTERNET` | Standard build only | News feed. Code allows only `dev.to`, `hn.algolia.com`, `api.github.com`, `lobste.rs`; HTTPS only; no cookies or identifiers |
+| `INTERNET` | Standard build only | News feed. Story lists come only from `dev.to`, `hn.algolia.com`, `api.github.com`, `lobste.rs`. When you open a story, its images and (for linked articles) the article page load from that story's own site. HTTPS only; no cookies or identifiers |
 | `ACCESS_NETWORK_STATE` | Install | Wi-Fi / mobile icons in the LIFE.OS status bar (connection type only) |
 | `EXPAND_STATUS_BAR` | Install | Gestures that open Android's shade or quick settings |
 | `REQUEST_DELETE_PACKAGES` | Install | Uninstall opens Android's own confirmation |

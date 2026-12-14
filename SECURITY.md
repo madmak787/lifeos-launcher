@@ -9,7 +9,8 @@ Please open a private report through **Security → Report a vulnerability** on 
 | Can | Can't |
 |---|---|
 | List launchable apps through `LauncherApps` | Use the network in the offline build (no `INTERNET` permission) |
-| Fetch public news lists from dev.to, hn.algolia.com, api.github.com and lobste.rs (standard build, feed only, HTTPS) | Contact any other host: the code rejects every other host and redirects are not followed |
+| Fetch public news lists from dev.to, hn.algolia.com, api.github.com and lobste.rs (standard build, feed only, HTTPS) | Fetch lists from any other host: the list code rejects every other host |
+| Load a story you tap: its images, and for linked articles the article's own page in an in-app view (HTTPS only, cookies off, no file access, cleared on close) | Load anything in the background, or keep cookies, storage or history from those pages |
 | Read notifications, **only** after you enable notification access | Read SMS, contacts, call logs, location, files, photos, camera or microphone |
 | Read app usage time, **only** after you enable usage access | See your screen or other apps' content: no accessibility service |
 | Ask Android to show the uninstall dialog | Uninstall anything without your confirmation |
