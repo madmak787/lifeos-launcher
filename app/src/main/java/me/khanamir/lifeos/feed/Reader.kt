@@ -100,6 +100,7 @@ object Articles {
             val gallery = post.optString("url_overridden_by_dest").takeIf { it.contains("i.redd.it") }?.let { "<img src=\"$it\">" }
             Article(text ?: gallery, "https://www.reddit.com/", ext, comments, null)
         }
+        "Web" -> Article(null, s.url, s.url, emptyList(), null)
         else -> { // Lobsters
             val o = JSONObject(json("https://lobste.rs/s/${s.id}.json"))
             val ca = o.optJSONArray("comments") ?: JSONArray()

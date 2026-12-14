@@ -131,6 +131,8 @@ class Prefs private constructor(ctx: Context) {
     var readerSize by i("readerSize", 17)
     var feedTags by s("feedTags", "nextjs, react, typescript, javascript, laravel, php, wordpress, ai, webdev")
     var feedSources: Set<String> get() = sp.getStringSet("feedSources", setOf("devto", "hn", "github", "lobsters", "reddit"))!!.toSet(); set(v) = put { putStringSet("feedSources", v) }
+    var trendsGeo by s("trendsGeo", "IN")
+    var trendsWorld by b("trendsWorld", true)
     var feedSubs by s("feedSubs", "programming, webdev, reactjs, nextjs, laravel, cscareerquestions")
     // Jobs
     var jobRole by s("jobRole", "full stack developer")

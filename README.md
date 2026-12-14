@@ -130,6 +130,14 @@ A pure-black, always-on style screen that shifts a little every minute to protec
 
 - **Reddit**: your subreddits (default programming, webdev, reactjs, nextjs, laravel, cscareerquestions), posts and comments read in the app, no account
 
+### Trending
+Tech first, then a short look at the world. Bottom bar → ⚡.
+- **Tech hashtags this week** from the top dev.to and Lobsters posts, with counts; tap one to filter your feed
+- **People to follow in tech**: this week's most-loved dev.to authors and the developers behind rising GitHub repos
+- **Rising on GitHub**: most-starred new repos this week
+- **Trending searches** (Google, your country: IN by default), **In the news** and **Most read today** (Wikipedia), which show the people and events everyone is looking up. World trends can be turned off
+- X/Twitter trends aren't included: there's no free public source
+
 ### Jobs
 A tab in Discover for finding high-paying remote work and jobs in Dubai and the Gulf, without doomscrolling job sites.
 - Real listings from **Remotive, RemoteOK, Jobicy, Himalayas, Arbeitnow** and the monthly **HN "Who is hiring"** thread (public APIs, no account or key)
@@ -173,7 +181,7 @@ At a Glance · Clock · Watch face · Now playing · Month · Battery · any And
 
 | Permission | When | Why |
 |---|---|---|
-| `INTERNET` | Standard build only | News feed. Story lists come only from `dev.to`, `hn.algolia.com`, `api.github.com`, `lobste.rs`, `www.reddit.com`; job lists only from `remotive.com`, `remoteok.com`, `jobicy.com`, `himalayas.app`, `www.arbeitnow.com`. When you open a story, its images and (for linked articles) the article page load from that story's own site. HTTPS only; no cookies or identifiers |
+| `INTERNET` | Standard build only | News feed. Story lists come only from `dev.to`, `hn.algolia.com`, `api.github.com`, `lobste.rs`, `www.reddit.com`; trends only from `trends.google.com` and `en.wikipedia.org` (plus the sources above); job lists only from `remotive.com`, `remoteok.com`, `jobicy.com`, `himalayas.app`, `www.arbeitnow.com`. When you open a story, its images and (for linked articles) the article page load from that story's own site. HTTPS only; no cookies or identifiers |
 | `ACCESS_NETWORK_STATE` | Install | Wi-Fi / mobile icons in the LIFE.OS status bar (connection type only) |
 | `EXPAND_STATUS_BAR` | Install | Gestures that open Android's shade or quick settings |
 | `REQUEST_DELETE_PACKAGES` | Install | Uninstall opens Android's own confirmation |

@@ -223,12 +223,12 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
     private val content = LinearLayout(ctx)
     private val scroll = ScrollView(ctx)
     private val searchBox = EditText(ctx)
-    private var tab = 0          // 0 for you, 1 jobs, 2 saved, 3 search
+    private var tab = 0          // 0 for you, 1 jobs, 2 saved, 3 search, 4 trending
     private var jobView: JobView? = null
     private val jobsTab = JobsTab(this, startSafely, { j -> openJob(j) }, { if (isOpen) render() })
     private var filter = "All"
     private var reader: ArticleView? = null
-    private val nav = NavPill(ctx) { i -> tab = i; if (i == 3) focusSearch() else hideKeyboard(); if (i == 1) Jobs.refresh(context, false) { if (isOpen) render() }; scroll.scrollTo(0, 0); render() }
+    private val nav = NavPill(ctx) { i -> tab = i; if (i == 3) focusSearch() else hideKeyboard(); if (i == 1) Jobs.refresh(context, false) { if (isOpen) render() }; if (i == 4) Trends.refresh(context, false) { if (isOpen && tab == 4) render() }; scroll.scrollTo(0, 0); render() }
     private var topInset = 0; private var bottomInset = 0
 
     init {
@@ -238,7 +238,7 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
         content.setPadding(Theme.dpi(16), 0, Theme.dpi(16), Theme.dpi(120))
         scroll.addView(content); scroll.isVerticalScrollBarEnabled = false; scroll.overScrollMode = OVER_SCROLL_NEVER
         addView(scroll, LayoutParams(-1, -1))
-        addView(nav, LayoutParams(Theme.dpi(272), Theme.dpi(64), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = Theme.dpi(20) })
+        addView(nav, LayoutParams(Theme.dpi(330), Theme.dpi(64), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = Theme.dpi(20) })
         Theme.style(searchBox, p.text1, 16f); searchBox.setHintTextColor(p.text3); searchBox.hint = "Search stories"
         searchBox.background = roundBg(p.surface, 26f); searchBox.setPadding(Theme.dpi(20), 0, Theme.dpi(20), 0)
         searchBox.isSingleLine = true; searchBox.imeOptions = EditorInfo.IME_ACTION_SEARCH
@@ -285,7 +285,7 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
     }
 
     private fun load(force: Boolean) {
-        if (tab == 1) Jobs.refresh(context, force) { if (isOpen) render() } else News.refresh(context, force) { if (isOpen) render() }
+        when (tab) { 1 -> Jobs.refresh(context, force) { if (isOpen) render() }; 4 -> Trends.refresh(context, force) { if (isOpen) render() }; else -> News.refresh(context, force) { if (isOpen) render() } }
         render()
     }
 
@@ -300,7 +300,7 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
         val head = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(Theme.dpi(4), Theme.dpi(12), 0, Theme.dpi(8)) }
         val titles = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         titles.addView(TextView(context).apply { Theme.style(this, p.text3, 14f, Type.medium); text = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault())) })
-        titles.addView(TextView(context).apply { Theme.style(this, p.text1, 32f, Type.semibold); text = listOf("Discover", "Jobs", "Saved", "Search")[tab] })
+        titles.addView(TextView(context).apply { Theme.style(this, p.text1, 32f, Type.semibold); text = listOf("Discover", "Jobs", "Saved", "Search", "Trending")[tab] })
         head.addView(titles, LinearLayout.LayoutParams(0, -2, 1f))
         head.addView(circle(Glyphs.REFRESH, "Refresh") { load(true) })
         head.addView(circle(Glyphs.GEAR, "Feed settings") { close(); openConfig() })
@@ -308,6 +308,13 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
         content.addView(head)
 
         if (tab == 1) { jobsTab.render(content); return }
+        if (tab == 4) {
+            Trends.render(context, content,
+                onTag = { t -> filter = "#$t"; tab = 0; nav.selected = 0; scroll.scrollTo(0, 0); render() },
+                read = { u, title -> read(Story("Web", u, title, u, "", null, "", emptyList(), 0, 0, 0, 0)) },
+                open = { u -> startSafely(Intent(Intent.ACTION_VIEW, Uri.parse(u))) })
+            return
+        }
         if (tab == 3) content.addView(searchBox, LinearLayout.LayoutParams(-1, Theme.dpi(52)).apply { topMargin = Theme.dpi(8); bottomMargin = Theme.dpi(8) })
         if (tab == 0) {
             content.addView(chips(), LinearLayout.LayoutParams(-1, Theme.dpi(52)))
@@ -388,7 +395,7 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
 
     private fun chips(): View {
         val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val names = listOf("All") + News.SOURCES.filterKeys { it in prefs.feedSources }.values + prefs.feedTags.split(",").map { it.trim() }.filter { it.isNotEmpty() }.map { "#$it" }
+        val names = (listOf("All") + News.SOURCES.filterKeys { it in prefs.feedSources }.values + prefs.feedTags.split(",").map { it.trim() }.filter { it.isNotEmpty() }.map { "#$it" }).let { if (filter !in it) it + filter else it }
         names.forEach { n ->
             val sel = n == filter
             row.addView(TextView(context).apply {
@@ -486,16 +493,18 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
     /** Floating pill navigation: For you, Saved, Search. */
     private class NavPill(ctx: Context, val pick: (Int) -> Unit) : View(ctx) {
         var selected = 0; set(v) { field = v; invalidate() }
-        private val glyphs = listOf(Glyphs.HOME, Glyphs.BRIEFCASE, Glyphs.BOOKMARK, Glyphs.SEARCH)
-        init { isClickable = true; elevation = Theme.dp(8); setOnTouchListener { _, e -> if (e.actionMasked == android.view.MotionEvent.ACTION_UP) { val i = (e.x / (width / 4f)).toInt().coerceIn(0, 3); pick(i) }; true } }
+        // Shown order: For you, Trending, Jobs, Saved, Search (tab numbers 0, 4, 1, 2, 3).
+        private val order = listOf(0, 4, 1, 2, 3)
+        private val glyphs = listOf(Glyphs.HOME, Glyphs.BOLT, Glyphs.BRIEFCASE, Glyphs.BOOKMARK, Glyphs.SEARCH)
+        init { isClickable = true; elevation = Theme.dp(8); setOnTouchListener { _, e -> if (e.actionMasked == android.view.MotionEvent.ACTION_UP) { val i = (e.x / (width / 5f)).toInt().coerceIn(0, 4); pick(order[i]) }; true } }
         override fun onDraw(c: Canvas) {
             val p = Theme.p
             c.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), height / 2f, height / 2f, Theme.fill(p.surface2))
-            val w = width / 4f
+            val w = width / 5f
             glyphs.forEachIndexed { i, g ->
                 val cx = w * i + w / 2; val cy = height / 2f
-                if (i == selected) c.drawCircle(cx, cy, height / 2f - Theme.dp(6), Theme.fill(p.accent))
-                Glyphs.draw(c, g, cx, cy, Theme.dp(22), if (i == selected) p.onAccent else p.text1)
+                if (order[i] == selected) c.drawCircle(cx, cy, height / 2f - Theme.dp(6), Theme.fill(p.accent))
+                Glyphs.draw(c, g, cx, cy, Theme.dp(22), if (order[i] == selected) p.onAccent else p.text1)
             }
         }
     }

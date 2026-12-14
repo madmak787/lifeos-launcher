@@ -224,6 +224,9 @@ class SettingsActivity : Activity() {
             toggle("News feed", prefs.feedOn) { prefs.feedOn = it }
             row("dev.to tags", prefs.feedTags, "Comma separated; the first four are fetched") {
                 Sheet(root).title("dev.to tags").input("react, nextjs, laravel", prefs.feedTags) { prefs.feedTags = it; changed() }.show() }
+            toggle("World trends in Trending", prefs.trendsWorld, "Google's trending searches and Wikipedia's news and most-read, below the tech trends") { prefs.trendsWorld = it }
+            row("Trending country", prefs.trendsGeo, "Two-letter code for Google's trending searches: IN, AE, US, GB…") {
+                Sheet(root).title("Trending country", "Two-letter code").input("IN", prefs.trendsGeo) { v -> val c = v.trim().uppercase().take(2); if (c.length == 2) { prefs.trendsGeo = c; changed() } }.show() }
             row("Subreddits", prefs.feedSubs, "Comma separated, up to ten") {
                 Sheet(root).title("Subreddits").input("programming, webdev", prefs.feedSubs) { prefs.feedSubs = it; changed() }.show() }
             row("Sources", News.SOURCES.filterKeys { it in prefs.feedSources }.values.joinToString(", ").ifBlank { "None" }) {
