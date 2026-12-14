@@ -82,6 +82,7 @@ class Prefs private constructor(ctx: Context) {
     var rotation by i("rotation", 0)   // 0 follow Android's auto-rotate, 1 portrait, 2 landscape
     var ccTiles by s("ccTiles", "wifi,data,bluetooth,torch,dnd,rotate,location,airplane,hotspot,ringer,snake")
     var ccSliders by b("ccSliders", true)
+    var ccCritters by b("ccCritters", true)
     var ccVolumes by b("ccVolumes", true)
     var ccPullShade by b("ccPullShade", true)
     var ccGroupApps by b("ccGroupApps", true)

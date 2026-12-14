@@ -245,6 +245,7 @@ class SettingsActivity : Activity() {
         toggle("Brightness slider", prefs.ccSliders, "Needs \"Modify system settings\" the first time you use it") { prefs.ccSliders = it }
         toggle("Volume sliders", prefs.ccVolumes, "Media, ring and alarm") { prefs.ccVolumes = it }
         toggle("Group notifications by app", prefs.ccGroupApps) { prefs.ccGroupApps = it }
+        toggle("Little characters", prefs.ccCritters, "Eight characters take turns peeking from behind cards and screen edges while Control Center is open") { prefs.ccCritters = it }
         toggle("Pull down again for Android's shade", prefs.ccPullShade) { prefs.ccPullShade = it }
         row("Tiles", "${prefs.ccTiles.split(",").count { it.isNotBlank() }}", "Pick tiles with the pencil at the top of Control Center. Long-press a tile for its full settings", onTap = null)
 

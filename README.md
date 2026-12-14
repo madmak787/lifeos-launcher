@@ -103,6 +103,7 @@ A neon rainbow snake that roams the whole screen, curls into loops and grows **m
   - Tiles that switch right there: torch, Do not disturb, auto-rotate, auto-brightness, sound/vibrate/silent, focus timer. Wi-Fi, mobile data, Bluetooth, location, airplane, hotspot, NFC and cast show their live state and open Android's own panel, since Android 10+ doesn't let apps switch those. Long-press a tile for its full settings
   - Notifications sorted into **Conversations, Notifications and Silent**, grouped by app with "N more", message threads shown, the app's own buttons, **quick reply**, snooze 1 hour, per-app clear, swipe left or right to dismiss
   - Swipe up to close; pull down again at the top to open Android's own shade
+  - **Little characters** live behind the cards and take turns peeking out, one at a time: Mochi the cloud blob and Boo the ghost peek over cards, Fuzz and Bean pop in from the edges, Noodle sways its long neck from the side, Peepers and Daisy blink in empty space, Squiggle crawls along the bottom. Off in Config if you prefer
   - Android doesn't let any app replace its system notification shade, so Control Center is LIFE.OS's own pull-down
 - **Quick tiles**: torch, internet, Bluetooth, volume, do not disturb, display, standby, settings
 - **Media card** with artwork and controls

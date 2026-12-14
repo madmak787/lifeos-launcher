@@ -83,6 +83,7 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
     private val access = LinearLayout(ctx)
     private val list = LinearLayout(ctx)
     private val hint = TextView(ctx)
+    private val critters = CritterLayer(ctx)
     private val expanded = HashSet<String>()
     private var silentOpen = false
     private val listener: () -> Unit = { if (isOpen) rebuild() }
@@ -127,6 +128,15 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
         col.addView(list, LinearLayout.LayoutParams(-1, -2))
         scroll.isVerticalScrollBarEnabled = false; scroll.overScrollMode = OVER_SCROLL_NEVER
         scroll.addView(col)
+        // Characters live under the content, so cards hide them and they peek out from behind.
+        critters.anchors = {
+            buildList {
+                for (i in 0 until bigRow.childCount) add(bigRow.getChildAt(i))
+                add(media)
+                for (r in 0 until tiles.childCount) (tiles.getChildAt(r) as? LinearLayout)?.let { row -> for (i in 0 until row.childCount) if (row.getChildAt(i).javaClass.simpleName == "Tile") add(row.getChildAt(i)) }
+            }
+        }
+        addView(critters, LayoutParams(-1, -1))
         addView(scroll, LayoutParams(-1, -1))
         Theme.style(hint, p.text2, 13f, Type.medium); hint.text = "Release for Android's notifications"; hint.gravity = Gravity.CENTER; hint.alpha = 0f
         addView(hint, LayoutParams(-1, Theme.dpi(28), Gravity.TOP))
@@ -176,6 +186,7 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
         animate().alpha(1f).setDuration(Theme.ENTER).setInterpolator(Theme.EASE).start()
         scroll.animate().translationY(0f).setDuration(Theme.ENTER + 40).setInterpolator(Theme.EASE).start()
         removeCallbacks(tick); post(tick)
+        critters.running = prefs.ccCritters
     }
 
     /** Called when returning from a settings panel, so states are fresh. */
@@ -183,7 +194,7 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
 
     fun close() {
         if (!isOpen) return
-        isOpen = false; removeCallbacks(tick)
+        isOpen = false; removeCallbacks(tick); critters.running = false
         SignalService.removeListener(listener); Torch.unlisten(torchL); media.detach()
         animate().alpha(0f).setDuration(Theme.FAST).setInterpolator(Theme.EASE).withEndAction { visibility = GONE }.start()
         scroll.animate().translationY(-Theme.dp(32)).setDuration(Theme.FAST).setInterpolator(Theme.EASE).start()
@@ -557,9 +568,8 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
             val r = height / 2f
             c.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), r, r, Theme.fill(p.surface))
             val w = (height + (width - height) * f)
-            c.drawRoundRect(0f, 0f, w, height.toFloat(), r, r, Theme.fill(p.text1))
-            val iconOn = w > height
-            Glyphs.draw(c, glyph, height / 2f, height / 2f, Theme.dp(20), if (iconOn) p.bg else p.text1)
+            c.drawRoundRect(0f, 0f, w, height.toFloat(), r, r, Theme.fill(p.accentSoft))
+            Glyphs.draw(c, glyph, height / 2f, height / 2f, Theme.dp(20), p.text1)
             if (width > Theme.dp(160)) {
                 val t = Theme.text(p.text2, 13f, tabular = true).apply { textAlign = Paint.Align.RIGHT }
                 c.drawText("${(f * 100).toInt()}%", width - Theme.dp(18), height / 2f + Theme.dp(5), t)
