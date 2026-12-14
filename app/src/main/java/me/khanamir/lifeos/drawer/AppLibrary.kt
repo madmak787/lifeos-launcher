@@ -154,8 +154,8 @@ class AppLibrary(ctx: Context, private val cb: HomeCallbacks) : FrameLayout(ctx)
     private val slop = ViewConfiguration.get(ctx).scaledTouchSlop * 2
 
     init {
-        setBackgroundColor(Theme.withAlpha(p.bg, 0.98f)); isClickable = true; visibility = GONE
-        col.orientation = LinearLayout.VERTICAL; col.setPadding(Theme.dpi(16), Theme.dpi(8), Theme.dpi(16), Theme.dpi(40))
+        setBackgroundColor(p.bg); isClickable = true; visibility = GONE
+        col.orientation = LinearLayout.VERTICAL; col.setPadding(Theme.dpi(10), Theme.dpi(4), Theme.dpi(10), Theme.dpi(32))
         val bar = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = roundBg(p.surface, 26f); setPadding(Theme.dpi(16), 0, Theme.dpi(8), 0) }
         bar.addView(object : View(ctx) { override fun onDraw(c: Canvas) = Glyphs.draw(c, Glyphs.SEARCH, width / 2f, height / 2f, Theme.dp(20), p.text2) }, LinearLayout.LayoutParams(Theme.dpi(24), Theme.dpi(52)))
         Theme.style(field, p.text1, 16f); field.setHintTextColor(p.text3); field.hint = "App Library"; field.background = null; field.isSingleLine = true
@@ -172,7 +172,7 @@ class AppLibrary(ctx: Context, private val cb: HomeCallbacks) : FrameLayout(ctx)
             override fun onDraw(c: Canvas) = Glyphs.draw(c, Glyphs.MORE, width / 2f, height / 2f, Theme.dp(20), p.text1)
         }, LinearLayout.LayoutParams(Theme.dpi(44), Theme.dpi(52)))
         val outer = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        outer.addView(bar, LinearLayout.LayoutParams(-1, Theme.dpi(52)).apply { setMargins(Theme.dpi(16), Theme.dpi(8), Theme.dpi(16), Theme.dpi(8)) })
+        outer.addView(bar, LinearLayout.LayoutParams(-1, Theme.dpi(48)).apply { setMargins(Theme.dpi(15), Theme.dpi(6), Theme.dpi(15), Theme.dpi(10)) })
         scroll.isVerticalScrollBarEnabled = false; scroll.overScrollMode = OVER_SCROLL_NEVER; scroll.addView(col)
         outer.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         addView(outer, LayoutParams(-1, -1))
@@ -194,10 +194,18 @@ class AppLibrary(ctx: Context, private val cb: HomeCallbacks) : FrameLayout(ctx)
         return true
     }
 
+    private var dirty = true
+    /** Build the folders ahead of time so opening is instant. */
+    fun prerender() { if (dirty && !isOpen) { render(); dirty = false } }
+
     fun open() {
-        isOpen = true; visibility = VISIBLE; field.setText(""); render(); scroll.scrollTo(0, 0)
+        isOpen = true; visibility = VISIBLE; scroll.scrollTo(0, 0)
+        if (field.text.isNotEmpty()) field.setText("")
+        if (dirty || col.childCount == 0) { render(); dirty = false }
         translationX = resources.displayMetrics.widthPixels.toFloat()
-        animate().translationX(0f).setDuration(Theme.ENTER + 40).setInterpolator(Theme.EASE).start()
+        animate().translationX(0f).setDuration(Theme.ENTER).setInterpolator(Theme.EASE)
+            .withEndAction { if (isOpen) render() }   // refresh suggestions after the slide, not during it
+            .start()
     }
     fun close() {
         if (!isOpen) return
@@ -205,7 +213,7 @@ class AppLibrary(ctx: Context, private val cb: HomeCallbacks) : FrameLayout(ctx)
         animate().translationX(width.toFloat()).setDuration(Theme.ENTER).setInterpolator(Theme.EASE).withEndAction { visibility = GONE; translationX = 0f }.start()
     }
     fun back(): Boolean { if (Sheet.back(this)) return true; if (folderOverlay != null) { closeFolder(true); return true }; close(); return true }
-    fun refresh() { if (isOpen) { render(); openFolderId?.let { showFolder(it, animate = false) } } }
+    fun refresh() { if (isOpen) { render(); openFolderId?.let { showFolder(it, animate = false) } } else dirty = true }
 
     private fun hideKeyboard() { context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(field.windowToken, 0); field.clearFocus() }
     private fun apps() = repo.visible().filter { !it.isPrivate }
@@ -228,12 +236,13 @@ class AppLibrary(ctx: Context, private val cb: HomeCallbacks) : FrameLayout(ctx)
         val fresh = repo.recent()
         if (fresh.isNotEmpty()) cards.add(Library.Folder("_new", "Recently added", false) to fresh)
         cards.addAll(Library.build(context, all))
-        val per = if (me.khanamir.lifeos.home.Metrics.landscape(context)) 4 else 2
+        val land = me.khanamir.lifeos.home.Metrics.landscape(context)
+        val per = when (prefs.librarySize) { 2 -> if (land) 4 else 2; 1 -> if (land) 5 else 3; else -> if (land) 7 else 4 }
         cards.chunked(per).forEach { pair ->
             val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-            pair.forEach { (f, l) -> row.addView(card(f, l), LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(Theme.dpi(6), 0, Theme.dpi(6), 0) }) }
-            repeat(per - pair.size) { row.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f).apply { setMargins(Theme.dpi(6), 0, Theme.dpi(6), 0) }) }
-            col.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = Theme.dpi(18) })
+            pair.forEach { (f, l) -> row.addView(card(f, l, per), LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(Theme.dpi(5), 0, Theme.dpi(5), 0) }) }
+            repeat(per - pair.size) { row.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f).apply { setMargins(Theme.dpi(5), 0, Theme.dpi(5), 0) }) }
+            col.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = Theme.dpi(if (per >= 4) 10 else 16) })
         }
         col.addView(TextView(context).apply {
             Theme.style(this, p.text1, 15f, Type.medium); text = "New folder"; gravity = Gravity.CENTER; background = roundBg(p.surface, 24f)
@@ -246,21 +255,22 @@ class AppLibrary(ctx: Context, private val cb: HomeCallbacks) : FrameLayout(ctx)
     }
 
     /** iOS-style card: three big icons that open their app, and a 2×2 cluster that opens the folder. */
-    private fun card(f: Library.Folder, l: List<AppEntry>): View {
+    private fun card(f: Library.Folder, l: List<AppEntry>, per: Int): View {
+        val compact = per >= 4
         val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
         val counts = SignalService.counts()
         val grid = object : FrameLayout(context) {
             override fun onMeasure(w: Int, h: Int) { super.onMeasure(w, w) }
         }
-        grid.background = roundBg(p.surface, 28f)
+        grid.background = roundBg(p.surface, if (compact) 18f else 28f)
         grid.setOnClickListener { showFolder(f.id, true) }
         grid.setOnLongClickListener { folderMenu(f, grid); true }
         val big = l.take(if (l.size <= 4) 4 else 3)
         val cells = ArrayList<View>()
         big.forEach { e -> cells.add(IconCell(e, counts[e.pkg] ?: 0).apply { setOnClickListener { launch(e, this) }; setOnLongClickListener { appMenu(e, this); true } }) }
         if (l.size > 4) cells.add(Cluster(l.drop(3).take(4)).apply { setOnClickListener { showFolder(f.id, true) } })
-        if (l.isEmpty()) grid.addView(TextView(context).apply { Theme.style(this, p.text3, 13f); text = "Empty\nlong-press an app\nto move it here"; gravity = Gravity.CENTER }, LayoutParams(-1, -1))
-        val pad = Theme.dpi(12); val gap = Theme.dpi(10)
+        if (l.isEmpty()) grid.addView(TextView(context).apply { Theme.style(this, p.text3, if (compact) 11f else 13f); text = if (compact) "Empty" else "Empty\nlong-press an app\nto move it here"; gravity = Gravity.CENTER }, LayoutParams(-1, -1))
+        val pad = Theme.dpi(if (compact) 7 else 12); val gap = Theme.dpi(if (compact) 5 else 10)
         grid.addView(object : FrameLayout(context) {
             init { cells.forEach { addView(it) } }
             override fun onLayout(changed: Boolean, a: Int, b: Int, c: Int, d: Int) {
@@ -270,7 +280,7 @@ class AppLibrary(ctx: Context, private val cb: HomeCallbacks) : FrameLayout(ctx)
             override fun onMeasure(w: Int, h: Int) { val W = MeasureSpec.getSize(w); setMeasuredDimension(W, W); val s = (W - gap) / 2; for (i in 0 until childCount) getChildAt(i).measure(MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY)) }
         }, LayoutParams(-1, -1).apply { setMargins(pad, pad, pad, pad) })
         box.addView(grid, LinearLayout.LayoutParams(-1, -2))
-        box.addView(TextView(context).apply { Theme.style(this, p.text1, 14f, Type.medium); text = f.name; gravity = Gravity.CENTER; maxLines = 1; setPadding(0, Theme.dpi(8), 0, 0) })
+        box.addView(TextView(context).apply { Theme.style(this, p.text1, if (compact) 11f else 14f, Type.medium); text = f.name; gravity = Gravity.CENTER; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, Theme.dpi(if (compact) 4 else 8), 0, 0) })
         return box
     }
 
@@ -280,7 +290,7 @@ class AppLibrary(ctx: Context, private val cb: HomeCallbacks) : FrameLayout(ctx)
             val s = (minOf(width, height) * if (isPressed) 0.86f else 0.92f).toInt()
             val b = repo.icon(e, s); val l = (width - s) / 2f; val t = (height - s) / 2f
             c.drawBitmap(b, l, t, null)
-            if (badge > 0 && prefs.badge != 0) { val r = Theme.dp(9); c.drawCircle(l + s - r * 0.6f, t + r * 0.6f, r, Theme.fill(0xFFE5484D.toInt()))
+            if (badge > 0 && prefs.badge != 0) { val r = minOf(Theme.dp(9), s * 0.22f); c.drawCircle(l + s - r * 0.6f, t + r * 0.6f, r, Theme.fill(0xFFE5484D.toInt()))
                 val tp = Theme.text(0xFFFFFFFF.toInt(), 10f, Type.semibold).apply { textAlign = Paint.Align.CENTER }
                 c.drawText(if (badge > 99) "99" else "$badge", l + s - r * 0.6f, t + r * 0.6f + Theme.dp(3.5f), tp) }
         }
@@ -416,6 +426,10 @@ class AppLibrary(ctx: Context, private val cb: HomeCallbacks) : FrameLayout(ctx)
     private fun options() {
         Sheet(this).title("App Library")
             .item("New folder", glyph = Glyphs.PLUS) { newFolder(null) }
+            .item("Folder size", listOf("Compact, 4 across", "Medium, 3 across", "Large, 2 across")[prefs.librarySize.coerceIn(0, 2)], keepOpen = true) {
+                val c = Sheet(this).title("Folder size")
+                listOf("Compact, 4 across", "Medium, 3 across", "Large, 2 across").forEachIndexed { i, n -> c.item(n, checked = i == prefs.librarySize) { prefs.librarySize = i; render() } }
+                c.show() }
             .item("Reset folders", "Undo renames, custom folders and moves", danger = true) { Library.resetAll(context); render() }
             .show()
     }

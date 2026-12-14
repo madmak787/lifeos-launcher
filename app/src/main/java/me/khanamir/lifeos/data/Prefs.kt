@@ -65,6 +65,7 @@ class Prefs private constructor(ctx: Context) {
     var gDown by i("gDown2", Actions.NOTIFICATIONS)
     // Control Center (the LIFE.OS pull-down)
     var libraryOn by b("libraryOn", true)
+    var librarySize by i("librarySize", 0)   // 0 compact (4 across), 1 medium (3), 2 large (2)
     var rotation by i("rotation", 0)   // 0 follow Android's auto-rotate, 1 portrait, 2 landscape
     var ccTiles by s("ccTiles", "wifi,data,bluetooth,torch,dnd,rotate,location,airplane,hotspot,ringer")
     var ccSliders by b("ccSliders", true)

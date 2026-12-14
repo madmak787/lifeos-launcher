@@ -359,8 +359,9 @@ class Pager(ctx: Context) : ViewGroup(ctx) {
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 vt?.computeCurrentVelocity(1000)
                 val v = vt?.xVelocity ?: 0f
-                if (!infinite || childCount <= 1) if (current == childCount - 1 && scrollX > (childCount - 1) * width + Theme.dp(48) && onPullLeft != null) { snapTo(current); vt?.recycle(); vt = null; dragging = false; onPullLeft?.invoke(); return true }
-                if (current == 0 && scrollX < -Theme.dp(48) && onPullRight != null) { snapTo(0); vt?.recycle(); vt = null; dragging = false; onPullRight?.invoke(); return true }
+                val last = (childCount - 1) * width
+                if (!infinite || childCount <= 1) if (current == childCount - 1 && onPullLeft != null && (scrollX > last + Theme.dp(24) || (scrollX > last && v < -minFling))) { snapTo(current); vt?.recycle(); vt = null; dragging = false; onPullLeft?.invoke(); return true }
+                if (current == 0 && onPullRight != null && (scrollX < -Theme.dp(24) || (scrollX < 0 && v > minFling))) { snapTo(0); vt?.recycle(); vt = null; dragging = false; onPullRight?.invoke(); return true }
                 var target = Math.round(scrollX.toFloat() / width.coerceAtLeast(1))
                 if (abs(v) > minFling) target = if (v < 0) current + 1 else current - 1
                 if (infinite && childCount > 1) {

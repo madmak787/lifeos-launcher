@@ -134,6 +134,15 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         root.addView(feed, FrameLayout.LayoutParams(-1, -1))
         library = me.khanamir.lifeos.drawer.AppLibrary(this, this)
         root.addView(library, FrameLayout.LayoutParams(-1, -1))
+        // Keep Android's back gesture off the middle of both screen edges on the home screen,
+        // so edge swipes reach the news feed and the App Library. Android allows up to 200dp per edge.
+        root.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+            if (Build.VERSION.SDK_INT >= 29) {
+                val band = Theme.dpi(100); val edge = Theme.dpi(36); val cy = v.height / 2
+                v.systemGestureExclusionRects = listOf(android.graphics.Rect(0, cy - band, edge, cy + band), android.graphics.Rect(v.width - edge, cy - band, v.width, cy + band))
+            }
+        }
+        root.postDelayed({ library.prerender() }, 1500)
         dragLayer = FrameLayout(this)
         root.addView(dragLayer, FrameLayout.LayoutParams(-1, -1))
         pager = Pager(this); dock = Dock(this)
