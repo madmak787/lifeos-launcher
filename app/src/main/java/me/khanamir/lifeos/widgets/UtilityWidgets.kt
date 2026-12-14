@@ -193,7 +193,7 @@ class SpeedWidget(ctx: Context, cb: HomeCallbacks, item: Item) : TileWidget(ctx,
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow(); Utility.listen(l)
-        if (!Utility.online(context)) return
+        if (!Utility.online(context) || preview) return
         Utility.seen(context, weather = false, speed = true)
         // Catch up if the background test hasn't run (phone was off, job delayed): at most one try per 30 minutes.
         val last = Utility.lastSpeed(context); val every = prefs.speedEveryHours
@@ -287,7 +287,7 @@ class SpeedWidget(ctx: Context, cb: HomeCallbacks, item: Item) : TileWidget(ctx,
 class WeatherWidget(ctx: Context, cb: HomeCallbacks, item: Item) : TileWidget(ctx, cb, item) {
     private val l: () -> Unit = { invalidate() }
     private val tick = Runnable { Utility.refreshWeather(context); invalidate() }
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); Utility.listen(l); Utility.seen(context, weather = true, speed = false); Utility.refreshWeather(context) }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); Utility.listen(l); if (!preview) { Utility.seen(context, weather = true, speed = false); Utility.refreshWeather(context) } }
     override fun onDetachedFromWindow() { Utility.unlisten(l); removeCallbacks(tick); super.onDetachedFromWindow() }
 
     override fun drawContent(c: Canvas, r: RectF) {
@@ -390,7 +390,7 @@ fun weatherSheet(cb: HomeCallbacks) {
 
 class AirWidget(ctx: Context, cb: HomeCallbacks, item: Item) : TileWidget(ctx, cb, item) {
     private val l: () -> Unit = { invalidate() }
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); Utility.listen(l); Utility.seen(context, weather = true, speed = false); Utility.refreshWeather(context) }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); Utility.listen(l); if (!preview) { Utility.seen(context, weather = true, speed = false); Utility.refreshWeather(context) } }
     override fun onDetachedFromWindow() { Utility.unlisten(l); super.onDetachedFromWindow() }
 
     override fun drawContent(c: Canvas, r: RectF) {
@@ -442,7 +442,7 @@ class AirWidget(ctx: Context, cb: HomeCallbacks, item: Item) : TileWidget(ctx, c
 class SunWidget(ctx: Context, cb: HomeCallbacks, item: Item) : TileWidget(ctx, cb, item) {
     private val l: () -> Unit = { invalidate() }
     private val tick = Runnable { invalidate() }
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); Utility.listen(l); Utility.seen(context, weather = true, speed = false); Utility.refreshWeather(context) }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); Utility.listen(l); if (!preview) { Utility.seen(context, weather = true, speed = false); Utility.refreshWeather(context) } }
     override fun onDetachedFromWindow() { Utility.unlisten(l); removeCallbacks(tick); super.onDetachedFromWindow() }
 
     override fun drawContent(c: Canvas, r: RectF) {

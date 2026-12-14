@@ -45,6 +45,8 @@ abstract class WidgetView(ctx: Context, val cb: HomeCallbacks, val item: Item) :
     protected val prefs: Prefs = Prefs.get(ctx)
     protected val p = Theme.p
     open val card = true
+    /** A live miniature in the widget gallery: draw normally, but start no network, jobs or timers that change anything. */
+    val preview get() = item.id < 0
     /** Inner padding of the card; small utility tiles use less so their numbers can be big. */
     open val padDp = 18f
     protected val content = RectF()

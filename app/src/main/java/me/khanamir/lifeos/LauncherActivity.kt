@@ -237,6 +237,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
     private fun closeOverlays(): Boolean {
         var had = false
         if (Sheet.open.any { it.host === root }) { Sheet.closeAll(); had = true }
+        if (gallery != null) { closeGallery(); had = true }
         Popup.current?.let { it.dismiss(); had = true }
         resizing?.let { dragLayer.removeView(it); resizing = null; had = true }
         folderView?.let { if (it.isOpen) { it.close(); had = true } }
@@ -253,6 +254,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
     override fun onBackPressed() {
         when {
             Sheet.back(root) -> {}
+            gallery != null -> closeGallery()
             Popup.current != null -> Popup.current?.dismiss()
             resizing != null -> { dragLayer.removeView(resizing); resizing = null; commit() }
             folderView?.isOpen == true -> folderView?.close()
@@ -719,27 +721,26 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
             }.show()
     }
 
+    private var gallery: me.khanamir.lifeos.widgets.WidgetGallery? = null
+    private fun closeGallery() { gallery?.let { g -> g.animate().alpha(0f).setDuration(Theme.FAST).withEndAction { root.removeView(g) }.start() }; gallery = null }
+
+    /** Full-screen widget gallery: live miniatures of LIFE.OS widgets, preview images of other apps' widgets. */
     private fun widgetPicker(page: Int) {
-        val s = Sheet(root).title("Widgets").section("LIFE.OS")
-        WidgetCatalog.kinds.forEach { k ->
-            val fits = k.sizes.filter { it.first <= cols && it.second <= rows }.map { (w0, h0) -> (if (w0 == 4 && cols == 5) 5 else w0) to h0 }.distinct()
-            if (fits.isEmpty()) return@forEach
-            val (w, h) = fits.first()
-            s.item(k.title, if (fits.size > 1) "${k.blurb} · ${fits.joinToString("  ") { "${it.first}×${it.second}" }}" else "${k.blurb} · ${w}×$h", glyph = Glyphs.WIDGETS) {
-                if (fits.size == 1) place(page, Item.widget(k.id, 0, 0, w, h))
-                else { val z = Sheet(root).title(k.title, "Pick a size. You can resize it later with a long press.")
-                    fits.forEach { (fw, fh) -> z.item("${fw}×$fh", when { fw <= 2 && fh == 1 -> "Small"; fw <= 2 -> "Square"; fh == 1 -> "Wide strip"; else -> "Large" }) { place(page, Item.widget(k.id, 0, 0, fw, fh)) } }
-                    z.show() }
-            }
-        }
-        s.section("From your apps")
-        val providers = try { awm.installedProviders } catch (e: Exception) { emptyList<AppWidgetProviderInfo>() }
-        providers.sortedBy { (repo.findByPackage(it.provider.packageName)?.label ?: it.provider.packageName).lowercase() }.forEach { info ->
+        if (gallery != null) return
+        val g0 = pager.page(0)
+        val cw = if (g0 != null && g0.width > 0) g0.cellW else Theme.dp(90); val ch = if (g0 != null && g0.height > 0) g0.cellH else Theme.dp(110)
+        val providers = (try { awm.installedProviders } catch (e: Exception) { emptyList<AppWidgetProviderInfo>() }).map { info ->
             val app = repo.findByPackage(info.provider.packageName)
-            val (w, h) = spanFor(info)
-            s.item("${app?.label ?: info.provider.packageName} · ${info.loadLabel(packageManager)}", "${w}×$h", icon = app?.let { repo.icon(it, Theme.dpi(28)) }) { bindWidget(info, page) }
-        }
-        s.show()
+            val label = try { info.loadLabel(packageManager) } catch (e: Exception) { info.provider.shortClassName }
+            Triple(info, "${app?.label ?: info.provider.packageName} · $label", app?.let { android.graphics.drawable.BitmapDrawable(resources, repo.icon(it, Theme.dpi(40))) } as android.graphics.drawable.Drawable?)
+        }.sortedBy { it.second.lowercase() }
+        val g = me.khanamir.lifeos.widgets.WidgetGallery(this, this, cols, rows, cw, ch,
+            onPick = { kind, w, h -> closeGallery(); place(page, Item.widget(kind, 0, 0, w, h)); Snack.show(root, "Added. Long-press it to resize or move") },
+            providers = providers, providerSpan = { spanFor(it) },
+            onPickProvider = { info -> closeGallery(); bindWidget(info, page) },
+            onClose = { closeGallery() })
+        gallery = g
+        root.addView(g, FrameLayout.LayoutParams(-1, -1))
     }
 
     private fun place(page: Int, item: Item) {

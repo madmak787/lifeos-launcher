@@ -191,13 +191,15 @@ class ListRow(ctx: Context, var label: String, var detail: String?, val glyph: S
         if (icon != null) { c.drawBitmap(icon, null, RectF(0f, cy - Theme.dp(14), Theme.dp(28), cy + Theme.dp(14)), null); x = Theme.dp(44) }
         else if (glyph != null) { Glyphs.draw(c, glyph, Theme.dp(12), cy, Theme.dp(20), if (danger) p.danger else p.text2); x = Theme.dp(40) }
         val right = width - if (checked) Theme.dp(32) else 0f
-        val dW = detail?.let { dp.measureText(it) + Theme.dp(12) } ?: 0f
-        var t = label
-        val avail = right - x - dW
-        if (lp.measureText(t) > avail) { val n = lp.breakText(t, true, avail - lp.measureText("…"), null); t = t.take(n.coerceAtLeast(1)) + "…" }
+        // Label and detail share the row: when both don't fit, the label keeps at least 45% and each is cut with "…".
+        val avail = right - x; val gap = Theme.dp(12)
+        val lw = lp.measureText(label); val dw = detail?.let { dp.measureText(it) } ?: 0f
+        val labelMax = if (detail == null || lw + gap + dw <= avail) avail else maxOf(avail * 0.45f, avail - dw - gap).coerceAtMost(lw)
+        fun cut(s: String, pt: Paint, w: Float): String { if (pt.measureText(s) <= w) return s; val n = pt.breakText(s, true, (w - pt.measureText("…")).coerceAtLeast(0f), null); return s.take(n.coerceAtLeast(1)) + "…" }
+        val t = cut(label, lp, labelMax)
         val f = lp.fontMetrics
         c.drawText(t, x, cy - (f.ascent + f.descent) / 2f, lp)
-        detail?.let { val g = dp.fontMetrics; c.drawText(it, right, cy - (g.ascent + g.descent) / 2f, dp) }
+        detail?.let { d -> val dMax = avail - lp.measureText(t) - gap; if (dMax > Theme.dp(24)) { val g = dp.fontMetrics; c.drawText(cut(d, dp, dMax), right, cy - (g.ascent + g.descent) / 2f, dp) } }
         if (checked) Glyphs.draw(c, Glyphs.CHECK, width - Theme.dp(12), cy, Theme.dp(20), p.accent, 2f)
     }
     override fun onTouchEvent(e: MotionEvent): Boolean { val r = super.onTouchEvent(e); invalidate(); return r }

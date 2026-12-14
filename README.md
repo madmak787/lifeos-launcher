@@ -32,6 +32,9 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Widget gallery (v2.19.3)
+Long-press the home screen → Widgets opens a full-screen gallery: two cards per row, grouped (Time, Focus and habits, Weather and internet, Phone, Music). Each LIFE.OS card shows a live miniature of the real widget at the size you pick with the size chips, with its own icon; Add places it. "From your apps" shows other apps' widgets with the preview their app ships. Also fixed: menu rows where a long description ran over the title.
+
 ### Crash rescue (v2.19.1)
 If LIFE.OS crashes twice within three minutes, a rescue screen opens (it runs in its own process) with the exact error and buttons to **Copy** or **Share** it, **Start in safe mode** (no widgets, moments, living background or background jobs), **Try again** or **Use another launcher**. A widget that fails to start now shows a small placeholder instead of taking the home screen down. Safe mode is also in Settings → About.
 
