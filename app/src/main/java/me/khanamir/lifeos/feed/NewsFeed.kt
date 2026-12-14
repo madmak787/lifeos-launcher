@@ -262,13 +262,13 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
         jobView = v
         addView(v, LayoutParams(-1, -1)); v.setInsets(topInset, bottomInset)
         v.translationX = resources.displayMetrics.widthPixels.toFloat()
-        v.animate().translationX(0f).setDuration(Theme.ENTER + 40).setInterpolator(Theme.EASE).start()
+        v.animate().translationX(0f).setDuration(Theme.ENTER + 40).setInterpolator(Theme.EASE).withLayer().start()
     }
 
     fun open() {
         isOpen = true; visibility = VISIBLE
         translationX = -resources.displayMetrics.widthPixels.toFloat()
-        animate().translationX(0f).setDuration(Theme.ENTER + 40).setInterpolator(Theme.EASE).start()
+        animate().translationX(0f).setDuration(Theme.ENTER + 40).setInterpolator(Theme.EASE).withLayer().start()
         News.loadCache(context); render(); load(false)
     }
 
@@ -377,7 +377,7 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
         reader = r
         addView(r, LayoutParams(-1, -1)); r.setInsets(topInset, bottomInset)
         r.translationX = resources.displayMetrics.widthPixels.toFloat()
-        r.animate().translationX(0f).setDuration(Theme.ENTER + 40).setInterpolator(Theme.EASE).start()
+        r.animate().translationX(0f).setDuration(Theme.ENTER + 40).setInterpolator(Theme.EASE).withLayer().start()
     }
 
     private fun sectionTitle(t: String, sub: String?) = LinearLayout(context).apply {

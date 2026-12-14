@@ -254,7 +254,7 @@ class MediaScreen(ctx: Context, private val start: (Intent) -> Unit, private val
     fun open() {
         isOpen = true; visibility = VISIBLE
         translationX = resources.displayMetrics.widthPixels.toFloat()
-        animate().translationX(0f).setDuration(Theme.ENTER).setInterpolator(Theme.EASE).withEndAction { if (isOpen) { ensureWeb(); renderMusic() } }.start()
+        animate().translationX(0f).setDuration(Theme.ENTER).setInterpolator(Theme.EASE).withLayer().withEndAction { if (isOpen) { ensureWeb(); renderMusic() } }.start()
         if (musicChips.childCount == 0) musicChipsBuild()
     }
     fun close() {

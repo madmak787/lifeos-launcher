@@ -183,6 +183,11 @@ class StandbyActivity : Activity() {
 
     override fun onDestroy() { idle.removeCallbacks(watch); super.onDestroy() }
 
+    override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
+        super.onRequestPermissionsResult(code, perms, res)
+        if (code == 44 && res.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) { Prefs.get(this).snakeRealBars = true; recreate() }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Theme.init(this)
@@ -193,9 +198,20 @@ class StandbyActivity : Activity() {
         val fromLock = intent.getBooleanExtra(SNAKE, false) && !demo
         val snake = demo || fromLock || (prefs.snakeAuto && PlayingNow.any(this))
         if (fromLock) { setTurnScreenOn(true); SnakeOnLock.clear(this); idle.postDelayed(watch, 4000) }
-        val v: View = if (snake) MusicSnakeView(this, demo) else StandbyView(this)
+        val v: View = if (!snake) StandbyView(this) else if (prefs.musicStyle == 1) MusicSnakeView(this, demo) else GrooveView(this, demo)
         v.setOnClickListener { finish() }
-        setContentView(v)
+        v.setOnLongClickListener { if (snake) { prefs.musicStyle = 1 - prefs.musicStyle; recreate() }; true }
+        if (snake && !Spectrum.granted(this)) {
+            // One tap to sync the visuals to the real sound.
+            val frame = android.widget.FrameLayout(this)
+            frame.addView(v, android.widget.FrameLayout.LayoutParams(-1, -1))
+            frame.addView(android.widget.TextView(this).apply {
+                Theme.style(this, 0xFFFFFFFF.toInt(), 15f, me.khanamir.lifeos.theme.Type.medium); text = "Sync to music"; gravity = android.view.Gravity.CENTER
+                setPadding(Theme.dpi(22), 0, Theme.dpi(22), 0); background = me.khanamir.lifeos.ui.roundBg(0x33FFFFFF, 22f)
+                setOnClickListener { requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 44) }
+            }, android.widget.FrameLayout.LayoutParams(-2, Theme.dpi(44), android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL).apply { bottomMargin = Theme.dpi(110) })
+            setContentView(frame)
+        } else setContentView(v)
         if (Build.VERSION.SDK_INT >= 30) {
             window.setDecorFitsSystemWindows(false)
             window.insetsController?.let { it.hide(WindowInsets.Type.systemBars()); it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE }
@@ -211,6 +227,7 @@ class StandbyDream : DreamService() {
         super.onAttachedToWindow()
         Theme.init(this)
         isInteractive = false; isFullscreen = true; isScreenBright = false
-        setContentView(if (Prefs.get(this).snakeDream && PlayingNow.any(this)) MusicSnakeView(this) else StandbyView(this))
+        val pr = Prefs.get(this)
+        setContentView(if (pr.snakeDream && PlayingNow.any(this)) (if (pr.musicStyle == 1) MusicSnakeView(this) else GrooveView(this)) else StandbyView(this))
     }
 }

@@ -52,7 +52,7 @@ class RecentStrip(ctx: Context, private val cb: HomeCallbacks, private val onWal
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { super.onSizeChanged(w, h, ow, oh); if (w != ow && w > 0) post { refresh() } }
 
     fun refresh() {
-        shown = repo.recentApps(prefs.recentCount)
+        shown = repo.recentCached(prefs.recentCount) { post { refresh() } }
         row.removeAllViews()
         visibility = if (shown.isEmpty()) GONE else VISIBLE
         val land = me.khanamir.lifeos.home.Metrics.landscape(context)

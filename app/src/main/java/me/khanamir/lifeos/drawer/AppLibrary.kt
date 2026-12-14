@@ -213,14 +213,12 @@ class AppLibrary(ctx: Context, private val cb: HomeCallbacks) : FrameLayout(ctx)
         if (field.text.isNotEmpty()) field.setText("")
         if (dirty || col.childCount == 0) { render(); dirty = false }
         translationX = resources.displayMetrics.widthPixels.toFloat()
-        animate().translationX(0f).setDuration(Theme.ENTER).setInterpolator(Theme.EASE)
-            .withEndAction { if (isOpen) render() }   // refresh suggestions after the slide, not during it
-            .start()
+        animate().translationX(0f).setDuration(Theme.ENTER).setInterpolator(Theme.EASE).withLayer().start()
     }
     fun close() {
         if (!isOpen) return
         isOpen = false; hideKeyboard(); closeFolder(false)
-        animate().translationX(width.toFloat()).setDuration(Theme.ENTER).setInterpolator(Theme.EASE).withEndAction { visibility = GONE; translationX = 0f }.start()
+        animate().translationX(width.toFloat()).setDuration(Theme.ENTER).setInterpolator(Theme.EASE).withLayer().withEndAction { visibility = GONE; translationX = 0f }.start()
     }
     fun back(): Boolean { if (Sheet.back(this)) return true; if (folderOverlay != null) { closeFolder(true); return true }; close(); return true }
     fun refresh() { if (isOpen) { render(); openFolderId?.let { showFolder(it, animate = false) } } else dirty = true }
@@ -241,7 +239,7 @@ class AppLibrary(ctx: Context, private val cb: HomeCallbacks) : FrameLayout(ctx)
         }
         val all = apps()
         val cards = ArrayList<Pair<Library.Folder, List<AppEntry>>>()
-        val sugg = repo.recentApps(8).ifEmpty { all.take(4) }
+        val sugg = repo.recentCached(8) { if (isOpen) post { render() } else dirty = true }.ifEmpty { all.take(4) }
         cards.add(Library.Folder("_sugg", "Suggestions", false) to sugg)
         val fresh = repo.recent()
         if (fresh.isNotEmpty()) cards.add(Library.Folder("_new", "Recently added", false) to fresh)
@@ -327,7 +325,7 @@ class AppLibrary(ctx: Context, private val cb: HomeCallbacks) : FrameLayout(ctx)
     // Folder view ---------------------------------------------------------------------
 
     private fun folderApps(id: String): List<AppEntry> = when (id) {
-        "_sugg" -> repo.recentApps(8); "_new" -> repo.recent()
+        "_sugg" -> repo.recentCached(8); "_new" -> repo.recent()
         else -> apps().filter { Library.folderOf(context, it) == id }
     }
     private fun folderName(id: String) = when (id) { "_sugg" -> "Suggestions"; "_new" -> "Recently added"; else -> Library.name(context, id) }

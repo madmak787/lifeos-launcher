@@ -245,11 +245,12 @@ class SettingsActivity : Activity() {
         toggle("Brightness slider", prefs.ccSliders, "Needs \"Modify system settings\" the first time you use it") { prefs.ccSliders = it }
         toggle("Volume sliders", prefs.ccVolumes, "Media, ring and alarm") { prefs.ccVolumes = it }
         toggle("Group notifications by app", prefs.ccGroupApps) { prefs.ccGroupApps = it }
-        toggle("Little characters", prefs.ccCritters, "Eight characters take turns peeking from behind cards and screen edges while Control Center is open") { prefs.ccCritters = it }
+        toggle("Little characters", prefs.ccCritters, "Eight characters play little scenes while Control Center is open: peeking, chases, hide and seek, naps, balloons. Tap one to make it jump") { prefs.ccCritters = it }
         toggle("Pull down again for Android's shade", prefs.ccPullShade) { prefs.ccPullShade = it }
         row("Tiles", "${prefs.ccTiles.split(",").count { it.isNotBlank() }}", "Pick tiles with the pencil at the top of Control Center. Long-press a tile for its full settings", onTap = null)
 
-        section("Music snake", note = "A neon snake that roams the screen with music bars along its body while anything plays, in any app. Android doesn't let apps draw while the screen is off, so on lock it turns the screen back on, dim and nearly all black, and lets it sleep 20 seconds after the music stops.")
+        section("Music visualizer", note = "Groove punches on every beat with a ring of music bars and the live sound wave; Snake roams the screen with bars along its body. Shows while anything plays, in any app. Android doesn't let apps draw while the screen is off, so on lock it turns the screen back on, dim and nearly all black, and lets it sleep 20 seconds after the music stops.")
+        row("Style", listOf("Groove", "Snake")[prefs.musicStyle.coerceIn(0, 1)], "Long-press the visualizer to switch") { choose("Visualizer style", listOf("Groove: beat-punching ring and sound wave", "Snake: roams with bars on its body"), prefs.musicStyle) { prefs.musicStyle = it } }
         toggle("Show when I lock the phone while music plays", prefs.snakeOnLock, if (!me.khanamir.lifeos.feed.SignalService.isEnabled(this)) "Needs notification access (to see what plays in other apps)" else if (!me.khanamir.lifeos.standby.SnakeOnLock.canFullScreen(this)) "Needs \"Full screen notifications\" for LIFE.OS: tap to allow" else "Uses more battery while music plays with the screen locked") {
             prefs.snakeOnLock = it
             if (it) {
@@ -258,7 +259,7 @@ class SettingsActivity : Activity() {
                 else if (!me.khanamir.lifeos.feed.SignalService.isEnabled(this)) startSafely(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             }
         }
-        toggle("Real music bars", prefs.snakeRealBars && me.khanamir.lifeos.standby.Spectrum.granted(this), "Reads the sound the phone plays through Android's audio Visualizer. Android puts it behind the microphone permission; LIFE.OS records nothing. Off: the bars follow a made-up beat") {
+        toggle("Sync to music", prefs.snakeRealBars && me.khanamir.lifeos.standby.Spectrum.granted(this), "Recommended: the visuals hit on the real beat. Reads the sound the phone plays through Android's audio Visualizer, which Android puts behind the microphone permission; LIFE.OS records nothing. Off: a steady made-up beat") {
             prefs.snakeRealBars = it
             if (it && !me.khanamir.lifeos.standby.Spectrum.granted(this)) requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 42)
         }

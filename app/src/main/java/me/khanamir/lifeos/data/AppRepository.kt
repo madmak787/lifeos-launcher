@@ -162,7 +162,24 @@ class AppRepository private constructor(private val ctx: Context) {
             .take(n).map { it.first }.toList()
     }
 
+    // Recent apps read Android's usage history, which is slow: keep a cached list and refresh it in the background.
+    @Volatile private var recentCache: List<AppEntry> = emptyList()
+    @Volatile private var recentAt = 0L
+    @Volatile private var recentBusy = false
+    /** Instant: returns the last known recent apps and refreshes them off the main thread; onUpdate runs if they changed. */
+    fun recentCached(n: Int, onUpdate: (() -> Unit)? = null): List<AppEntry> {
+        if (!recentBusy && System.currentTimeMillis() - recentAt > 4000) {
+            recentBusy = true
+            me.khanamir.lifeos.feed.Net.io.execute {
+                val l = try { recentApps(12) } catch (e: Exception) { recentCache }
+                main.post { recentBusy = false; recentAt = System.currentTimeMillis(); val changed = l.map { it.key } != recentCache.map { it.key }; recentCache = l; if (changed) onUpdate?.invoke() }
+            }
+        }
+        return recentCache.take(n)
+    }
+
     fun launch(e: AppEntry, bounds: Rect? = null, opts: Bundle? = null) {
+        recentAt = 0L
         noteLaunch(e)
         try { la.startMainActivity(e.component, e.user, bounds, opts) } catch (ex: Exception) {
             try { ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(e.pkg)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}

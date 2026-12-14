@@ -83,7 +83,9 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
     private val access = LinearLayout(ctx)
     private val list = LinearLayout(ctx)
     private val hint = TextView(ctx)
-    private val critters = CritterLayer(ctx)
+    private val director = CritterDirector(ctx)
+    private val crittersBack = CritterLayer(ctx, director, front = false)
+    private val crittersFront = CritterLayer(ctx, director, front = true).also { it.other = crittersBack }
     private val expanded = HashSet<String>()
     private var silentOpen = false
     private val listener: () -> Unit = { if (isOpen) rebuild() }
@@ -129,15 +131,17 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
         scroll.isVerticalScrollBarEnabled = false; scroll.overScrollMode = OVER_SCROLL_NEVER
         scroll.addView(col)
         // Characters live under the content, so cards hide them and they peek out from behind.
-        critters.anchors = {
+        director.anchors = {
             buildList {
                 for (i in 0 until bigRow.childCount) add(bigRow.getChildAt(i))
                 add(media)
                 for (r in 0 until tiles.childCount) (tiles.getChildAt(r) as? LinearLayout)?.let { row -> for (i in 0 until row.childCount) if (row.getChildAt(i).javaClass.simpleName == "Tile") add(row.getChildAt(i)) }
             }
         }
-        addView(critters, LayoutParams(-1, -1))
+        addView(crittersBack, LayoutParams(-1, -1))
         addView(scroll, LayoutParams(-1, -1))
+        addView(crittersFront, LayoutParams(-1, -1))      // never takes touches; taps go to the content
+        scroll.setOnScrollChangeListener { _, _, y, _, oy -> if (abs(y - oy) > 2) director.startle() }
         Theme.style(hint, p.text2, 13f, Type.medium); hint.text = "Release for Android's notifications"; hint.gravity = Gravity.CENTER; hint.alpha = 0f
         addView(hint, LayoutParams(-1, Theme.dpi(28), Gravity.TOP))
     }
@@ -145,6 +149,12 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
     // Gestures: swipe up closes; pulling down at the top opens Android's own shade.
     private var downX = 0f; private var downY = 0f; private var gesture = 0
     private val slop = ViewConfiguration.get(ctx).scaledTouchSlop * 2
+    /** Tapping a character makes it jump; the tap still reaches whatever is underneath. */
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN && crittersFront.running) director.touch(e.x - crittersFront.left, e.y - crittersFront.top)
+        return super.dispatchTouchEvent(e)
+    }
+
     override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; gesture = 0 }
@@ -186,7 +196,7 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
         animate().alpha(1f).setDuration(Theme.ENTER).setInterpolator(Theme.EASE).start()
         scroll.animate().translationY(0f).setDuration(Theme.ENTER + 40).setInterpolator(Theme.EASE).start()
         removeCallbacks(tick); post(tick)
-        critters.running = prefs.ccCritters
+        crittersBack.running = prefs.ccCritters; crittersFront.running = prefs.ccCritters
     }
 
     /** Called when returning from a settings panel, so states are fresh. */
@@ -194,7 +204,7 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
 
     fun close() {
         if (!isOpen) return
-        isOpen = false; removeCallbacks(tick); critters.running = false
+        isOpen = false; removeCallbacks(tick); crittersBack.running = false; crittersFront.running = false
         SignalService.removeListener(listener); Torch.unlisten(torchL); media.detach()
         animate().alpha(0f).setDuration(Theme.FAST).setInterpolator(Theme.EASE).withEndAction { visibility = GONE }.start()
         scroll.animate().translationY(-Theme.dp(32)).setDuration(Theme.FAST).setInterpolator(Theme.EASE).start()

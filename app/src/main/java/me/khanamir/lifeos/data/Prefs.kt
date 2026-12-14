@@ -70,6 +70,7 @@ class Prefs private constructor(ctx: Context) {
     // Control Center (the LIFE.OS pull-down)
     var libraryOn by b("libraryOn", true)
     var snakeOnLock by b("snakeOnLock", false)
+    var musicStyle by i("musicStyle", 0)   // 0 Groove, 1 Snake
     var snakeRealBars by b("snakeRealBars", false)
     var snakeDream by b("snakeDream", true)
     var snakeAuto by b("snakeAuto", true)
