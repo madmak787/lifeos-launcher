@@ -212,7 +212,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         root.postDelayed({ me.khanamir.lifeos.Rescue.resetStreak(this) }, 60_000)
         applyStatusBar(); refreshWidgets(); updateBadges(); drawer.refresh(); homeRecents?.refresh(); if (notif.isOpen) notif.refreshAll()
     }
-    override fun onPause() { super.onPause(); resumed = false; drag.cancel(); media.onPause(); living.running = false }
+    override fun onPause() { super.onPause(); gamesPage?.left(); resumed = false; drag.cancel(); media.onPause(); living.running = false }
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
         super.onRequestPermissionsResult(code, perms, res)

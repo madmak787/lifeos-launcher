@@ -43,6 +43,8 @@ abstract class GameBoard(ctx: Context, val level: Int, val host: GameHost, seedS
     open val hasHint = false
     open fun hint() {}
     open val endless = false   // arcade games: no puzzle to "solve", just a target
+    /** Moving games stop when the page is swiped away or the phone locks; they wait for a tap to go on. */
+    open fun pause() {}
 
     /** Start/stop a frame loop for games that move by themselves. */
     protected fun animate(on: Boolean) { animating = on; if (on) postInvalidateOnAnimation() }
@@ -190,7 +192,7 @@ class GamesPage(ctx: Context) : FrameLayout(ctx), GameHost {
 
     /** The page came into view. */
     fun arrived() { if (leftAt > 0 && SystemClock.elapsedRealtime() - leftAt > 2 * 60_000L && card == null) pickRandom() else board?.invalidate() }
-    fun left() { leftAt = SystemClock.elapsedRealtime() }
+    fun left() { leftAt = SystemClock.elapsedRealtime(); board?.pause() }
 
     // ---- GameHost ----
     override fun won() {
