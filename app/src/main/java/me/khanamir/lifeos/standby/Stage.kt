@@ -1,0 +1,372 @@
+package me.khanamir.lifeos.standby
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.Context
+import android.graphics.BlendMode
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RadialGradient
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaMetadata
+import android.media.MediaRecorder
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.View
+import me.khanamir.lifeos.data.Power
+import me.khanamir.lifeos.data.Prefs
+import me.khanamir.lifeos.feed.Net
+import me.khanamir.lifeos.feed.News
+import me.khanamir.lifeos.feed.SignalService
+import me.khanamir.lifeos.media.Lyrics
+import me.khanamir.lifeos.media.Player
+import me.khanamir.lifeos.theme.Theme
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.ln
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/**
+ * Listens to the room through the microphone when the phone itself isn't playing anything, so the
+ * visualizer dances to a speaker, a party or a car stereo. Sound is turned into 48 levels on the spot;
+ * nothing is recorded, saved or sent. Android shows its green microphone dot while this runs.
+ */
+object Mic {
+    @Volatile var wanted = false
+    @Volatile private var run = false
+    private var th: Thread? = null
+
+    fun start(ctx: Context) {
+        if (th != null || !Spectrum.granted(ctx) || !Prefs.get(ctx).snakeMic) return
+        run = true
+        th = Thread({ loop() }, "lifeos-mic").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1; start() }
+    }
+    fun stop() { run = false; th = null; wanted = false }
+
+    @SuppressLint("MissingPermission")   // checked in start()
+    private fun loop() {
+        val sr = 22050; val n = 1024
+        var rec: AudioRecord? = null
+        val buf = ShortArray(n); val re = FloatArray(n); val im = FloatArray(n)
+        val win = FloatArray(n) { (0.5 - 0.5 * cos(2 * PI * it / (n - 1))).toFloat() }
+        try {
+            while (run) {
+                if (!wanted) { rec?.let { try { it.stop() } catch (_: Exception) {}; it.release() }; rec = null; Thread.sleep(300); continue }
+                if (rec == null) {
+                    val minB = AudioRecord.getMinBufferSize(sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+                    val r = AudioRecord(MediaRecorder.AudioSource.MIC, sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, max(minB, n * 4))
+                    if (r.state != AudioRecord.STATE_INITIALIZED) { r.release(); Thread.sleep(2000); continue }
+                    r.startRecording(); rec = r
+                }
+                var got = 0
+                while (got < n && run) { val k = rec.read(buf, got, n - got); if (k <= 0) break; got += k }
+                if (got < n) { Thread.sleep(50); continue }
+                for (i in 0 until n) { re[i] = buf[i] / 32768f * win[i]; im[i] = 0f }
+                fft(re, im)
+                Spectrum.feedMic(re, im, buf)
+            }
+        } catch (e: Exception) { me.khanamir.lifeos.data.Diag.caught("mic", e) }
+        finally { rec?.let { try { it.stop() } catch (_: Exception) {}; it.release() } }
+    }
+
+    /** In-place radix-2 FFT. */
+    fun fft(re: FloatArray, im: FloatArray) {
+        val n = re.size
+        var j = 0
+        for (i in 1 until n) {
+            var bit = n shr 1
+            while (j and bit != 0) { j = j xor bit; bit = bit shr 1 }
+            j = j xor bit
+            if (i < j) { var t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t }
+        }
+        var len = 2
+        while (len <= n) {
+            val ang = -2 * PI / len
+            val wr = cos(ang).toFloat(); val wi = sin(ang).toFloat()
+            var i = 0
+            while (i < n) {
+                var cr = 1f; var ci = 0f
+                for (k in 0 until len / 2) {
+                    val a = i + k; val b = a + len / 2
+                    val tr = re[b] * cr - im[b] * ci; val ti = re[b] * ci + im[b] * cr
+                    re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti
+                    val nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr
+                }
+                i += len
+            }
+            len = len shl 1
+        }
+    }
+}
+
+/** The playing song, its position, and its time-synced lyrics (from lrclib.net, standard build only). */
+object NowTrack {
+    private var mc: MediaController? = null
+    private var at = 0L
+    var title = ""; private set
+    var artist = ""; private set
+    @Volatile var lines: List<Lyrics.Line> = emptyList(); private set
+    private var key = ""
+
+    fun refresh(ctx: Context) {
+        val now = SystemClock.uptimeMillis(); if (now - at < 1200) return; at = now
+        mc = try { ctx.getSystemService(MediaSessionManager::class.java)?.getActiveSessions(SignalService.component(ctx))?.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } } catch (e: Exception) { null }
+        val md = mc?.metadata
+        val t: String; val a: String; val d: Long
+        if (md != null) { t = md.getString(MediaMetadata.METADATA_KEY_TITLE) ?: ""; a = md.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: ""; d = md.getLong(MediaMetadata.METADATA_KEY_DURATION) }
+        else if (Player.playing) { val c = Player.current; t = c?.title ?: ""; a = c?.artist ?: ""; d = Player.duration() }
+        else { t = ""; a = ""; d = 0 }
+        title = t; artist = a
+        val k = "$t|$a"
+        if (k == key) return
+        key = k; lines = emptyList()
+        if (t.isBlank() || !Prefs.get(ctx).snakeLyrics || !News.available(ctx)) return
+        Net.async({ Lyrics.find(t, a, d) }) { r -> if (key == k) lines = r?.takeIf { it.isNotEmpty() && it.first().ms >= 0 } ?: emptyList() }
+    }
+
+    fun position(): Long {
+        val c = mc
+        if (c == null) return if (Player.playing) Player.position() else -1
+        val st = c.playbackState ?: return -1
+        var pos = st.position
+        if (st.state == PlaybackState.STATE_PLAYING && st.lastPositionUpdateTime > 0) pos += ((SystemClock.elapsedRealtime() - st.lastPositionUpdateTime) * st.playbackSpeed).toLong()
+        return pos
+    }
+}
+
+/**
+ * Club lighting behind the visualizer and lyrics in front of it. Both views call [back] before
+ * drawing and [front] after, so the snake and the groove share one stage.
+ */
+class Stage(private val ctx: Context) {
+    private val add = Paint(Paint.ANTI_ALIAS_FLAG).apply { blendMode = BlendMode.PLUS }
+    private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { blendMode = BlendMode.PLUS }
+    private val path = Path()
+    private val hsv = FloatArray(3)
+    private fun hue(h: Float, a: Int, v: Float = 1f): Int { hsv[0] = ((h % 360) + 360) % 360; hsv[1] = 0.85f; hsv[2] = v; return Color.HSVToColor(a.coerceIn(0, 255), hsv) }
+    private val prefs = Prefs.get(ctx)
+    private var hueBase = (Math.random() * 360).toFloat()
+    private var seenBeat = 0
+    private var flash = 0f
+
+    // Mirror-ball spots: fixed points on a sphere, rotating.
+    private val spots = Array(36) { floatArrayOf((Math.random() * 2 * PI).toFloat(), (Math.random() * 2 - 1).toFloat(), (Math.random() * 360).toFloat()) }
+
+    fun back(c: Canvas, w: Int, h: Int, t: Float, dt: Float) {
+        if (!prefs.snakeDj || w == 0) return
+        val calm = Power.calm(ctx)
+        val pulse = Spectrum.pulse; val bass = Spectrum.bass()
+        if (Spectrum.beats != seenBeat) {
+            seenBeat = Spectrum.beats; hueBase += 37f
+            if (seenBeat % 8 == 0 && bass > 0.45f && !calm) flash = 1f
+        }
+        hueBase += dt * 14f
+        // Beams from the ceiling, sweeping at different speeds.
+        val beams = if (calm) 3 else 6
+        val len = hypot(w.toFloat(), h.toFloat()) * 1.05f
+        for (i in 0 until beams) {
+            val sx = w * (i + 0.5f) / beams
+            val sy = -Theme.dp(12)
+            val sweep = sin(t * (0.35f + i * 0.13f) + i * 1.7f) * 0.62f + sin(t * 0.9f + i) * 0.12f * (1 + bass)
+            val ang = (PI / 2).toFloat() + sweep
+            val spread = 0.07f + bass * 0.05f + pulse * 0.03f
+            val a1 = ang - spread; val a2 = ang + spread
+            path.reset(); path.moveTo(sx, sy)
+            path.lineTo(sx + cos(a1) * len, sy + sin(a1) * len); path.lineTo(sx + cos(a2) * len, sy + sin(a2) * len); path.close()
+            val al = (26 + bass * 70 + pulse * 55).toInt()
+            val col = hue(hueBase + i * (360f / beams), al)
+            add.shader = RadialGradient(sx, sy, len, intArrayOf(col, (col and 0x00FFFFFF) or ((al / 3) shl 24), 0), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+            c.drawPath(path, add)
+            // Hot source lamp.
+            add.shader = null; add.color = hue(hueBase + i * (360f / beams), (120 + pulse * 120).toInt()); c.drawCircle(sx, 0f, Theme.dp(5) + pulse * Theme.dp(4), add)
+        }
+        add.shader = null
+        // Floor wash that breathes on the bass.
+        val fw = w * (0.6f + bass * 0.4f)
+        add.shader = RadialGradient(w / 2f, h * 1.02f, fw, intArrayOf(hue(hueBase + 180, (50 + bass * 90).toInt()), 0), null, Shader.TileMode.CLAMP)
+        c.drawCircle(w / 2f, h * 1.02f, fw, add); add.shader = null
+        // Mirror-ball reflections drifting across the room.
+        if (!calm) {
+            val rot = t * 0.5f
+            for (s in spots) {
+                val lon = s[0] + rot; val lat = s[1]
+                val z = cos(lon) * sqrt(1 - lat * lat); if (z < 0) continue
+                val x = w / 2f + sin(lon) * sqrt(1 - lat * lat) * w * 0.55f
+                val y = h * 0.45f + lat * h * 0.48f
+                val tw = 0.5f + 0.5f * sin(t * 5f + s[2])
+                dot.color = hue(s[2] + hueBase * 0.3f, (z * tw * (90 + pulse * 120)).toInt(), 1f)
+                c.drawCircle(x, y, Theme.dp(2f + z * 2.5f + pulse * 1.5f), dot)
+            }
+        }
+        // A soft white flash every eighth strong beat. Kept faint on purpose.
+        if (flash > 0.01f) { c.drawColor(Color.argb((flash * 34).toInt(), 255, 255, 255)); flash *= 0.8f }
+    }
+
+    // ---- Lyrics ----------------------------------------------------------------------------------
+    private val bold = Typeface.create(Typeface.SANS_SERIF, 900, false)
+    private val lyr = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = bold; textAlign = Paint.Align.LEFT }
+    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = bold; style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND; color = Color.argb(170, 0, 0, 0) }
+    private val next = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(Typeface.SANS_SERIF, 600, false); textAlign = Paint.Align.CENTER; color = Color.argb(120, 255, 255, 255) }
+    private val mat = Matrix()
+    private var rainbow: LinearGradient? = null; private var rainbowW = 0
+    private var cur = -1; private var prev = -1; private var changedAt = 0L
+    private var layoutFor = -1
+    private var rows: List<String> = emptyList(); private var size = 0f
+    private var prevRows: List<String> = emptyList(); private var prevSize = 0f
+
+    private fun fit(text: String, w: Int, land: Boolean): Pair<List<String>, Float> {
+        val maxW = w * 0.9f
+        var s = Theme.dp(if (land) 30 else 38)
+        val minS = Theme.dp(if (land) 20 else 24)
+        lyr.textSize = s
+        while (lyr.measureText(text) > maxW && s > minS) { s -= Theme.dp(1); lyr.textSize = s }
+        if (lyr.measureText(text) <= maxW) return listOf(text) to s
+        // Two rows, split at the space nearest the middle.
+        val mid = text.length / 2
+        val sp = (0 until text.length).filter { text[it] == ' ' }.minByOrNull { abs(it - mid) } ?: mid
+        val a = text.substring(0, sp).trim(); val b = text.substring(sp).trim()
+        s = Theme.dp(if (land) 30 else 38); lyr.textSize = s
+        while (max(lyr.measureText(a), lyr.measureText(b)) > maxW && s > Theme.dp(16)) { s -= Theme.dp(1); lyr.textSize = s }
+        return listOf(a, b) to s
+    }
+
+    fun front(c: Canvas, w: Int, h: Int, t: Float) {
+        if (!prefs.snakeLyrics || w == 0) return
+        NowTrack.refresh(ctx)
+        val lines = NowTrack.lines; if (lines.isEmpty()) { cur = -1; return }
+        val pos = NowTrack.position(); if (pos < 0) return
+        val i = lines.indexOfLast { it.ms <= pos + 250 }
+        val land = w > h
+        val now = SystemClock.uptimeMillis()
+        if (i != cur) { prev = cur; prevRows = rows; prevSize = size; cur = i; changedAt = now; layoutFor = -1 }
+        if (cur < 0) return
+        if (layoutFor != cur) { val txt = lines[cur].text.ifBlank { "♪  ♪  ♪" }; val (r, s) = fit(txt, w, land); rows = r; size = s; layoutFor = cur }
+        if (rainbowW != w) {
+            rainbowW = w
+            val cols = IntArray(8) { hue(it * 51f, 255) }; cols[7] = cols[0]
+            rainbow = LinearGradient(0f, 0f, w * 0.9f, 0f, cols, null, Shader.TileMode.REPEAT)
+        }
+        mat.setTranslate(t * Theme.dp(90), 0f); rainbow!!.setLocalMatrix(mat)
+        val baseY = h * (if (land) 0.83f else 0.8f)
+        val since = (now - changedAt) / 1000f
+        val bass = Spectrum.bass(); val pulse = Spectrum.pulse
+        // Outgoing line slides left and fades.
+        if (prev >= 0 && since < 0.5f && prevRows.isNotEmpty()) {
+            val p = ease(since / 0.5f)
+            drawRows(c, prevRows, prevSize, w, baseY - p * Theme.dp(26), t, bass, 0f, -p * w * 0.55f, (1 - p), 9f)
+        }
+        // Incoming line glides in from the right, letter by letter.
+        drawRows(c, rows, size * (1 + pulse * 0.05f), w, baseY, t, bass, since, 0f, 1f, 0f)
+        // Next line, small and quiet.
+        lines.getOrNull(cur + 1)?.text?.takeIf { it.isNotBlank() }?.let { n ->
+            next.textSize = Theme.dp(if (land) 13 else 15)
+            var s = n; while (next.measureText(s) > w * 0.85f && s.length > 4) s = s.dropLast(2)
+            next.alpha = (110 * min(1f, since / 0.6f)).toInt()
+            c.drawText(if (s != n) "$s…" else s, w / 2f, baseY + rows.size * size * 1.15f + Theme.dp(10), next)
+        }
+    }
+
+    private fun ease(p: Float) = 1 - (1 - p.coerceIn(0f, 1f)).pow(3)
+
+    /** Each letter enters on its own delay and bobs on a travelling wave, so the line looks like it glides. */
+    private fun drawRows(c: Canvas, rows: List<String>, size: Float, w: Int, baseY: Float, t: Float, bass: Float, since: Float, dx: Float, alpha: Float, settled: Float) {
+        lyr.textSize = size; edge.textSize = size; edge.strokeWidth = size * 0.16f
+        lyr.shader = rainbow
+        val lineH = size * 1.15f
+        var k0 = 0
+        rows.forEachIndexed { r, row ->
+            val widths = FloatArray(row.length); lyr.getTextWidths(row, widths)
+            var x = (w - widths.sum()) / 2f + dx
+            val y = baseY + r * lineH
+            for (k in row.indices) {
+                val ch = row[k]; val idx = k0 + k
+                val local = if (settled > 0f) 1f else ease((since - idx * 0.022f) / 0.42f)
+                if (local <= 0f) { x += widths[k]; continue }
+                val slide = (1 - local) * w * 0.45f
+                val bob = sin(t * 3.2f - idx * 0.42f) * Theme.dp(4f + bass * 7f)
+                val a = (255 * alpha * local).toInt()
+                if (ch != ' ') {
+                    edge.alpha = (a * 0.66f).toInt(); lyr.alpha = a
+                    c.drawText(ch.toString(), x + slide, y + bob, edge)
+                    c.drawText(ch.toString(), x + slide, y + bob, lyr)
+                }
+                x += widths[k]
+            }
+            k0 += row.length
+        }
+        lyr.shader = null
+    }
+}
+
+/**
+ * A little sun in the corner. Touch and slide up or down to set the brightness of this screen; it fades
+ * to a faint dot when you leave it alone.
+ */
+class BrightnessDial(private val act: Activity) : View(act) {
+    private val prefs = Prefs.get(act)
+    private var value = prefs.standbyBrightness.coerceIn(1, 100) / 100f
+    private var open = 0f; private var holding = false; private var lastTouch = 0L
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    init { isClickable = true; contentDescription = "Brightness"; alpha = 0.35f; wake() }
+
+    fun wake() { lastTouch = SystemClock.uptimeMillis(); animate().alpha(1f).setDuration(180).start(); postDelayed(::sleepIfIdle, 4200) }
+    private fun sleepIfIdle() { if (!holding && SystemClock.uptimeMillis() - lastTouch >= 4000) { animate().alpha(0.3f).setDuration(600).start(); open = 0f; invalidate() } }
+
+    private fun apply() {
+        act.window.attributes = act.window.attributes.apply { screenBrightness = value.coerceIn(0.01f, 1f) }
+        prefs.standbyBrightness = (value * 100).toInt().coerceIn(1, 100)
+    }
+
+    private val knobR get() = Theme.dp(18)
+    private val trackTop get() = Theme.dp(14)
+    private val trackBot get() = height - knobR * 2 - Theme.dp(16)
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { holding = true; open = 1f; wake(); parent?.requestDisallowInterceptTouchEvent(true); invalidate() }
+            MotionEvent.ACTION_MOVE -> if (e.y < trackBot + Theme.dp(8)) {
+                value = (1 - (e.y - trackTop) / (trackBot - trackTop)).coerceIn(0.01f, 1f); apply(); invalidate()
+                performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { holding = false; lastTouch = SystemClock.uptimeMillis(); postDelayed(::sleepIfIdle, 4200) }
+        }
+        return true
+    }
+
+    override fun onDraw(c: Canvas) {
+        val cx = width / 2f; val ky = height - knobR - Theme.dp(6)
+        if (open > 0f) {
+            p.style = Paint.Style.FILL
+            p.color = Color.argb(60, 255, 255, 255); c.drawRoundRect(cx - Theme.dp(3), trackTop, cx + Theme.dp(3), trackBot, Theme.dp(3), Theme.dp(3), p)
+            val fy = trackBot - (trackBot - trackTop) * value
+            p.color = Color.argb(220, 255, 255, 255); c.drawRoundRect(cx - Theme.dp(3), fy, cx + Theme.dp(3), trackBot, Theme.dp(3), Theme.dp(3), p)
+            c.drawCircle(cx, fy, Theme.dp(8), p)
+        }
+        // Sun glyph: disc plus eight rays, bigger rays when brighter.
+        p.color = Color.argb(40, 255, 255, 255); p.style = Paint.Style.FILL; c.drawCircle(cx, ky, knobR, p)
+        p.color = Color.WHITE; c.drawCircle(cx, ky, Theme.dp(4.5f), p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = Theme.dp(1.5f); p.strokeCap = Paint.Cap.ROUND
+        val r1 = Theme.dp(7.5f); val r2 = r1 + Theme.dp(2f + value * 3f)
+        for (k in 0 until 8) { val a = k * PI.toFloat() / 4; c.drawLine(cx + cos(a) * r1, ky + sin(a) * r1, cx + cos(a) * r2, ky + sin(a) * r2, p) }
+    }
+}
+
+@Suppress("unused") private fun log10(x: Double) = ln(x) / ln(10.0)

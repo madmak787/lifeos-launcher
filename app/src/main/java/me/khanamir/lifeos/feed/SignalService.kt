@@ -37,7 +37,7 @@ class SignalAction(val title: String, val intent: PendingIntent, val reply: andr
 class SignalService : NotificationListenerService() {
 
     private val screenOff = object : android.content.BroadcastReceiver() {
-        override fun onReceive(c: Context, i: android.content.Intent) { me.khanamir.lifeos.standby.SnakeOnLock.onScreenOff(c) }
+        override fun onReceive(c: Context, i: android.content.Intent) { me.khanamir.lifeos.standby.SnakeOnLock.onScreenOff(c); me.khanamir.lifeos.Tidy.onLock(c) }
     }
     private var screenReg = false
 

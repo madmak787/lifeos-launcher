@@ -74,6 +74,7 @@ object LocalMusic {
 object Lyrics {
     class Line(val ms: Long, val text: String)
     private val cache = HashMap<String, List<Line>?>()
+    fun clear() = synchronized(cache) { cache.clear() }
     fun find(title: String, artist: String, durationMs: Long): List<Line>? {
         val clean = title.replace(Regex("(?i)\\(official.*?\\)|\\[official.*?\\]|\\(lyric.*?\\)|\\(full video.*?\\)|official (music )?video|lyrical|full song|\\| .*$"), "").replace(Regex("\\s+"), " ").trim()
         val key = "$clean|$artist"

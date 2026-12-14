@@ -57,4 +57,11 @@ class ParsersTest {
         assertTrue(c.first in 80_000..83_000)
         assertNull(Salary.parse("Competitive"))
     }
+
+    @Test fun fftFindsTheTone() {
+        val n = 1024; val re = FloatArray(n) { kotlin.math.sin(2 * Math.PI * 64 * it / n).toFloat() }; val im = FloatArray(n)
+        me.khanamir.lifeos.standby.Mic.fft(re, im)
+        val peak = (1 until n / 2).maxByOrNull { kotlin.math.hypot(re[it], im[it]) }
+        org.junit.Assert.assertEquals(64, peak)
+    }
 }

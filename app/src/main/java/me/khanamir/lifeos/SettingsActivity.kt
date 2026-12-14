@@ -259,6 +259,9 @@ class SettingsActivity : Activity() {
         row("Your name", prefs.userName.ifBlank { "Not set" }, "For the morning greeting. Stays on this phone") {
             Sheet(root).title("Your name").input("MAK", prefs.userName) { prefs.userName = it.trim(); changed() }.show() }
 
+        section("Memory", note = "LIFE.OS frees its own image and lyrics caches each time you lock the phone, and whenever Android asks for memory back. It doesn't close other apps: Android would restart them at once, using more battery, and they'd open slower.")
+        toggle("Tidy on lock", prefs.tidyOnLock, if (me.khanamir.lifeos.Tidy.lastFreedKb > 0) "Last tidy freed ${me.khanamir.lifeos.Tidy.lastFreedKb / 1024} MB" else "Runs when the screen turns off. Needs notification access") { prefs.tidyOnLock = it }
+
         section("Mindful use", note = "Long-press any app → Daily limit. Opening it from LIFE.OS shows a short breathing pause with how long you've used it today. During a focus session, distracting apps rest: dimmed on home, hidden from the drawer, their notifications held in Control Center.")
         row("Apps with limits", "${me.khanamir.lifeos.data.Mindful.limits(prefs).length()}") {
             val o = me.khanamir.lifeos.data.Mindful.limits(prefs); val s = Sheet(root).title("Daily limits", "Tap to remove")
@@ -274,7 +277,7 @@ class SettingsActivity : Activity() {
         toggle("Do not disturb during focus", prefs.focusDnd, "Needs Do not disturb access") { prefs.focusDnd = it
             if (it && getSystemService(android.app.NotificationManager::class.java)?.isNotificationPolicyAccessGranted != true) startSafely(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
 
-        section("Music visualizer", note = "Groove punches on every beat with a ring of music bars and the live sound wave; Snake roams the screen with bars along its body. Shows while anything plays, in any app. Android doesn't let apps draw while the screen is off, so on lock it turns the screen back on, dim and nearly all black, and lets it sleep 20 seconds after the music stops.")
+        section("Music visualizer", note = "Double-tap to close, tap the sun in the corner for brightness. Groove punches on every beat with a ring of music bars and the live sound wave; Snake roams the screen with bars along its body. Shows while anything plays, in any app. Android doesn't let apps draw while the screen is off, so on lock it turns the screen back on, dim and nearly all black, and lets it sleep 20 seconds after the music stops.")
         row("Style", listOf("Groove", "Snake")[prefs.musicStyle.coerceIn(0, 1)], "Long-press the visualizer to switch") { choose("Visualizer style", listOf("Groove: beat-punching ring and sound wave", "Snake: roams with bars on its body"), prefs.musicStyle) { prefs.musicStyle = it } }
         toggle("Show when I lock the phone while music plays", prefs.snakeOnLock, if (!me.khanamir.lifeos.feed.SignalService.isEnabled(this)) "Needs notification access (to see what plays in other apps)" else if (!me.khanamir.lifeos.standby.SnakeOnLock.canFullScreen(this)) "Needs \"Full screen notifications\" for LIFE.OS: tap to allow" else "Uses more battery while music plays with the screen locked") {
             prefs.snakeOnLock = it
@@ -288,6 +291,12 @@ class SettingsActivity : Activity() {
             prefs.snakeRealBars = it
             if (it && !me.khanamir.lifeos.standby.Spectrum.granted(this)) requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 42)
         }
+        toggle("Dance to music in the room", prefs.snakeMic, "When the phone itself plays nothing, the visualizer listens through the microphone and follows a speaker or party nearby. Levels only: nothing is recorded, saved or sent. Android shows its green mic dot while it listens") {
+            prefs.snakeMic = it
+            if (it && !me.khanamir.lifeos.standby.Spectrum.granted(this)) requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 42)
+        }
+        toggle("DJ lights", prefs.snakeDj, "Sweeping beams, a floor wash and mirror-ball spots behind the visualizer, on the beat") { prefs.snakeDj = it }
+        if (me.khanamir.lifeos.feed.News.available(this)) toggle("Lyrics on the visualizer", prefs.snakeLyrics, "Time-synced lyrics in bold rainbow letters. The song title and artist are looked up on lrclib.net") { prefs.snakeLyrics = it }
         toggle("Snake in standby when music plays", prefs.snakeAuto, "Opening standby shows the snake instead of the clock while something plays") { prefs.snakeAuto = it }
         toggle("Snake as screen saver when music plays", prefs.snakeDream, "While charging, if you use LIFE.OS standby as Android's screen saver") { prefs.snakeDream = it }
         toggle("Clock and song name", prefs.snakeClock) { prefs.snakeClock = it }

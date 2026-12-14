@@ -50,6 +50,8 @@ object Net {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
     private val inflight = HashMap<String, MutableList<(Bitmap?) -> Unit>>()
+    /** Drop decoded news and cover images; they reload from the disk cache when needed. */
+    fun trimImages(keepHalf: Boolean = false) { if (keepHalf) mem.trimToSize(mem.maxSize() / 2) else mem.evictAll() }
 
     private fun key(s: String) = MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
 

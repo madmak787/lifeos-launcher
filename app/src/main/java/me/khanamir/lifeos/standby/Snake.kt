@@ -56,7 +56,36 @@ object Spectrum {
 
     fun granted(ctx: Context) = ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
+    // ---- Microphone (room music) ----
+    @Volatile private var micAt = 0L
+    @Volatile var lastBeatMs = 0L; private set
+    private var micPeak = -20.0
+    /** True while the microphone is hearing sound loud enough to dance to. */
+    val micLive get() = Mic.wanted && SystemClock.uptimeMillis() - micAt < 1500
+
+    /** Called from the microphone thread with one FFT frame (re/im) and its raw samples. */
+    internal fun feedMic(re: FloatArray, im: FloatArray, raw: ShortArray) {
+        val n = re.size / 2
+        var sum = 0.0; for (s in raw) sum += s.toDouble() * s
+        val rmsDb = 10 * ln(sum / raw.size / (32768.0 * 32768.0) + 1e-12) / ln(10.0)
+        var frameMax = -120.0
+        val db = DoubleArray(N)
+        for (b in 0 until N) {
+            val lo = max(1, (Math.pow(n.toDouble(), b.toDouble() / N)).toInt())
+            val hi = max(lo + 1, (Math.pow(n.toDouble(), (b + 1).toDouble() / N)).toInt()).coerceAtMost(n)
+            var m = 0.0
+            for (k in lo until hi) m = max(m, hypot(re[k].toDouble(), im[k].toDouble()))
+            db[b] = 20 * ln(m + 1e-9) / ln(10.0); frameMax = max(frameMax, db[b])
+        }
+        micPeak = max(micPeak - 0.04, frameMax)   // automatic gain: quiet rooms and loud parties both fill the bars
+        val loud = rmsDb > -50
+        for (b in 0 until N) target[b] = if (loud) ((db[b] - (micPeak - 34)) / 34).toFloat().coerceIn(0f, 1f) else 0f
+        for (i in wave.indices) wave[i] = raw[i * raw.size / wave.size] / 32768f * 4f
+        if (loud) micAt = SystemClock.uptimeMillis()
+    }
+
     fun start(ctx: Context) {
+        Mic.start(ctx)
         if (vis != null || !Prefs.get(ctx).snakeRealBars || !granted(ctx)) return
         try {
             val v = Visualizer(0)
@@ -72,7 +101,7 @@ object Spectrum {
             vis = v; real = true
         } catch (e: Exception) { real = false; vis = null }
     }
-    fun stop() { try { vis?.enabled = false; vis?.release() } catch (_: Exception) {}; vis = null; real = false }
+    fun stop() { Mic.stop(); try { vis?.enabled = false; vis?.release() } catch (_: Exception) {}; vis = null; real = false }
 
     /** FFT bytes into 48 log-spaced bands, 0..1. */
     private fun take(fft: ByteArray) {
@@ -92,20 +121,20 @@ object Spectrum {
 
     /** Called every frame: eases bands toward their targets, or invents a beat when there's no real data. */
     fun step(playing: Boolean, t: Float) {
-        val fresh = real && SystemClock.uptimeMillis() - lastData < 1500
+        val fresh = (real && SystemClock.uptimeMillis() - lastData < 1500) || micLive
         stepBands(playing, t, fresh)
         // Beat: bass energy jumps above its recent average. Without real sound, a steady 120 BPM.
         val dtp = 1f / 60f
         pulse *= 0.86f
         if (fresh) {
             val e = (bands[0] + bands[1] + bands[2] + bands[3] + bands[4]) / 5f
-            if (e > avgE * 1.28f + 0.05f && t - lastBeat > 0.27f) { pulse = 1f; beats++; lastBeat = t }
+            if (e > avgE * 1.28f + 0.05f && t - lastBeat > 0.27f) { pulse = 1f; beats++; lastBeat = t; lastBeatMs = SystemClock.uptimeMillis() }
             avgE = avgE * 0.94f + e * 0.06f
         } else if (playing && t >= fakeNext) { pulse = 1f; beats++; fakeNext = t + 0.5f }
         if (!fresh) for (i in wave.indices) wave[i] = if (playing) (sin(i * 0.25f + t * 9f) * 0.35f + sin(i * 0.11f - t * 5f) * 0.25f) * (0.3f + bass()) else 0f
         @Suppress("UNUSED_VARIABLE") val u = dtp
     }
-    val synced get() = real && SystemClock.uptimeMillis() - lastData < 1500
+    val synced get() = (real && SystemClock.uptimeMillis() - lastData < 1500) || micLive
 
     private fun stepBands(playing: Boolean, t: Float, fresh: Boolean) {
         if (!fresh) for (b in 0 until N) {
@@ -152,7 +181,7 @@ class MusicSnakeView(ctx: Context, private val demo: Boolean = false) : View(ctx
     private var hx = 0f; private var hy = 0f; private var ang = 0f
     private var curl = 0f; private var curlLeft = 0f
     private var t0 = SystemClock.uptimeMillis(); private var last = t0
-    private var title: String? = null; private var titleAt = 0L; private var playing = false
+    private var title: String? = null; private var titleAt = 0L; private var playing = false; private var media = false; private val stage = Stage(ctx); private var stT = 0f
     private val core = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND; style = Paint.Style.STROKE }
     private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND; style = Paint.Style.STROKE }
     private val spike = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND; style = Paint.Style.STROKE; strokeWidth = Theme.dp(1.4f) }
@@ -173,14 +202,15 @@ class MusicSnakeView(ctx: Context, private val demo: Boolean = false) : View(ctx
 
     private fun color(h: Float, s: Float, v: Float, a: Int): Int { hsv[0] = ((h % 360) + 360) % 360; hsv[1] = s; hsv[2] = v; return Color.HSVToColor(a, hsv) }
 
-    override fun onDraw(c: Canvas) { try { frame(c) } catch (e: Exception) { me.khanamir.lifeos.data.Diag.caught("snake", e) }
+    override fun onDraw(c: Canvas) { try { val tt = SystemClock.uptimeMillis() / 1000f; val d = (tt - stT).coerceIn(0f, 0.05f); stT = tt; stage.back(c, width, height, tt, d); frame(c); stage.front(c, width, height, tt) } catch (e: Exception) { me.khanamir.lifeos.data.Diag.caught("snake", e) }
         if (me.khanamir.lifeos.data.Power.calm(context)) postInvalidateDelayed(50) else postInvalidateOnAnimation() }
 
     private fun frame(c: Canvas) {
         val now = SystemClock.uptimeMillis()
         val dt = ((now - last) / 1000f).coerceIn(0f, 0.05f); last = now
         val t = (now - t0) / 1000f
-        if (now - titleAt > 2000) { title = PlayingNow.title(context); playing = demo || title != null || Player.playing; titleAt = now }
+        if (now - titleAt > 2000) { title = PlayingNow.title(context); media = demo || title != null || Player.playing; Mic.wanted = title == null && !Player.playing; titleAt = now }
+        playing = media || Spectrum.micLive
         Spectrum.step(playing, t)
         val energy = Spectrum.bass()
         move(dt, t, energy)
@@ -257,7 +287,7 @@ class MusicSnakeView(ctx: Context, private val demo: Boolean = false) : View(ctx
 class GrooveView(ctx: Context, private val demo: Boolean = false) : View(ctx) {
     private val prefs = Prefs.get(ctx)
     private var last = SystemClock.uptimeMillis(); private val t0 = last
-    private var title: String? = null; private var titleAt = 0L; private var playing = false
+    private var title: String? = null; private var titleAt = 0L; private var playing = false; private var media = false; private val stage = Stage(ctx); private var stT = 0f
     private var art: android.graphics.Bitmap? = null
     private var seen = 0; private var nod = 0f; private var core = 1f; private var spinA = 0f
     private var palette = 0; private var mix = 1f
@@ -298,13 +328,14 @@ class GrooveView(ctx: Context, private val demo: Boolean = false) : View(ctx) {
         return Color.rgb(r, g, b)
     }
 
-    override fun onDraw(c: Canvas) { try { frame(c) } catch (e: Exception) { me.khanamir.lifeos.data.Diag.caught("groove", e) }
+    override fun onDraw(c: Canvas) { try { val tt = SystemClock.uptimeMillis() / 1000f; val d = (tt - stT).coerceIn(0f, 0.05f); stT = tt; stage.back(c, width, height, tt, d); frame(c); stage.front(c, width, height, tt) } catch (e: Exception) { me.khanamir.lifeos.data.Diag.caught("groove", e) }
         if (me.khanamir.lifeos.data.Power.calm(context)) postInvalidateDelayed(50) else postInvalidateOnAnimation() }
 
     private fun frame(c: Canvas) {
         val now = SystemClock.uptimeMillis(); val dt = ((now - last) / 1000f).coerceIn(0f, 0.05f); last = now
         val t = (now - t0) / 1000f
-        if (now - titleAt > 2000) { title = PlayingNow.title(context); art = PlayingNow.art(context); playing = demo || title != null || Player.playing; titleAt = now }
+        if (now - titleAt > 2000) { title = PlayingNow.title(context); art = PlayingNow.art(context); media = demo || title != null || Player.playing; Mic.wanted = title == null && !Player.playing; titleAt = now }
+        playing = media || Spectrum.micLive
         Spectrum.step(playing, t)
         val pulse = Spectrum.pulse; val bass = Spectrum.bass()
         if (Spectrum.beats != seen) {

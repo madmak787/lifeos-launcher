@@ -174,7 +174,7 @@ class StandbyActivity : Activity() {
     private val watch = object : Runnable {
         override fun run() {
             // The snake stays only while music plays; 20 s after it stops, let the screen sleep again.
-            if (PlayingNow.any(this@StandbyActivity)) quietSince = 0L
+            if (PlayingNow.any(this@StandbyActivity) || (Spectrum.micLive && android.os.SystemClock.uptimeMillis() - Spectrum.lastBeatMs < 8000)) quietSince = 0L
             else if (quietSince == 0L) quietSince = android.os.SystemClock.uptimeMillis()
             else if (android.os.SystemClock.uptimeMillis() - quietSince > 20_000) { finish(); return }
             idle.postDelayed(this, 4000)
@@ -199,19 +199,36 @@ class StandbyActivity : Activity() {
         val snake = demo || fromLock || (prefs.snakeAuto && PlayingNow.any(this))
         if (fromLock) { setTurnScreenOn(true); SnakeOnLock.clear(this); idle.postDelayed(watch, 4000) }
         val v: View = if (!snake) StandbyView(this) else if (prefs.musicStyle == 1) MusicSnakeView(this, demo) else GrooveView(this, demo)
-        v.setOnClickListener { finish() }
-        v.setOnLongClickListener { if (snake) { prefs.musicStyle = 1 - prefs.musicStyle; recreate() }; true }
+        val frame = android.widget.FrameLayout(this)
+        frame.addView(v, android.widget.FrameLayout.LayoutParams(-1, -1))
+        if (!snake) v.setOnClickListener { finish() }
+        else {
+            // On the music screen a stray tap shouldn't end the party: double-tap closes, one tap shows the hint
+            // and wakes the brightness sun, long-press switches Groove/Snake.
+            val dial = BrightnessDial(this)
+            frame.addView(dial, android.widget.FrameLayout.LayoutParams(Theme.dpi(52), Theme.dpi(230), android.view.Gravity.BOTTOM or android.view.Gravity.END).apply { setMargins(0, 0, Theme.dpi(10), Theme.dpi(24)) })
+            val hint = android.widget.TextView(this).apply {
+                Theme.style(this, 0xCCFFFFFF.toInt(), 14f, me.khanamir.lifeos.theme.Type.medium); text = "Double-tap to close"; alpha = 0f
+                setPadding(Theme.dpi(16), Theme.dpi(8), Theme.dpi(16), Theme.dpi(8)); background = me.khanamir.lifeos.ui.roundBg(0x55000000, 18f) }
+            frame.addView(hint, android.widget.FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL).apply { topMargin = Theme.dpi(48) })
+            val gd = android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
+                override fun onDown(e: android.view.MotionEvent) = true
+                override fun onSingleTapConfirmed(e: android.view.MotionEvent): Boolean {
+                    dial.wake(); hint.animate().cancel(); hint.alpha = 1f; hint.animate().alpha(0f).setStartDelay(1400).setDuration(500).start(); return true }
+                override fun onDoubleTap(e: android.view.MotionEvent): Boolean { finish(); return true }
+                override fun onLongPress(e: android.view.MotionEvent) { v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); prefs.musicStyle = 1 - prefs.musicStyle; recreate() }
+            })
+            v.setOnTouchListener { _, e -> gd.onTouchEvent(e); true }
+        }
         if (snake && !Spectrum.granted(this)) {
-            // One tap to sync the visuals to the real sound.
-            val frame = android.widget.FrameLayout(this)
-            frame.addView(v, android.widget.FrameLayout.LayoutParams(-1, -1))
+            // One tap to sync the visuals to the real sound (and to music playing in the room).
             frame.addView(android.widget.TextView(this).apply {
                 Theme.style(this, 0xFFFFFFFF.toInt(), 15f, me.khanamir.lifeos.theme.Type.medium); text = "Sync to music"; gravity = android.view.Gravity.CENTER
                 setPadding(Theme.dpi(22), 0, Theme.dpi(22), 0); background = me.khanamir.lifeos.ui.roundBg(0x33FFFFFF, 22f)
                 setOnClickListener { requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 44) }
             }, android.widget.FrameLayout.LayoutParams(-2, Theme.dpi(44), android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL).apply { bottomMargin = Theme.dpi(110) })
-            setContentView(frame)
-        } else setContentView(v)
+        }
+        setContentView(frame)
         if (Build.VERSION.SDK_INT >= 30) {
             window.setDecorFitsSystemWindows(false)
             window.insetsController?.let { it.hide(WindowInsets.Type.systemBars()); it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE }

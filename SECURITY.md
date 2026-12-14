@@ -42,3 +42,13 @@ Every future version is signed with the same certificate. If an update ever show
 - `gradle-wrapper.jar` is validated against Gradle's published checksums on every CI run.
 - Releases are built only by `.github/workflows/build.yml` from a tagged commit; the signing key lives in repository secrets, never in the repository.
 - R8 minification is off so the shipped bytecode can be compared against this source.
+
+## Microphone for room music (v2.16)
+With "Dance to music in the room" on and the microphone permission granted, the music visualizer reads the
+microphone only while its screen is showing and the phone itself plays nothing. Each 46 ms frame is turned into
+48 loudness levels in memory and thrown away. Nothing is recorded, written to storage or sent. Android shows
+its green microphone dot while this runs. Turn it off in Settings, Music visualizer.
+
+## Lyrics on the visualizer
+The title and artist of the playing song are sent to lrclib.net to fetch synced lyrics (standard build only),
+the same lookup the player's lyrics already use. Off switch: Settings, Music visualizer, Lyrics.

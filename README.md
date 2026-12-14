@@ -32,6 +32,13 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Music stage (v2.16)
+- **DJ lights** behind Groove and Snake: sweeping ceiling beams, a floor wash and mirror-ball spots, all on the beat.
+- **Lyrics**: time-synced lines in bold rainbow letters that glide in one by one and ride a wave with the bass (standard build, from lrclib.net).
+- **Room music**: when the phone plays nothing, the visualizer listens through the microphone and dances to a speaker nearby. Levels only, nothing recorded.
+- **Brightness sun** in the corner: touch and slide. **Double-tap to close**; one tap only shows the hint.
+- **Tidy on lock**: LIFE.OS frees its own image and lyrics caches when the screen turns off and whenever Android asks for memory.
+
 ### Moments (v2.15)
 At most one a day, dismissed with a tap, switchable off in Settings → Moments:
 - **Morning** (first visit home, 5–11 AM): greeting, today's open tasks, next alarm, lifespan, yesterday's screen time, one-tap 50-minute focus.
