@@ -264,6 +264,8 @@ class SettingsActivity : Activity() {
         toggle("Snake in standby when music plays", prefs.snakeAuto, "Opening standby shows the snake instead of the clock while something plays") { prefs.snakeAuto = it }
         toggle("Snake as screen saver when music plays", prefs.snakeDream, "While charging, if you use LIFE.OS standby as Android's screen saver") { prefs.snakeDream = it }
         toggle("Clock and song name", prefs.snakeClock) { prefs.snakeClock = it }
+        row("Snake button", if (me.khanamir.lifeos.lock.Locker.isActive(this)) "Locks too" else "Opens only", "On the music card, the Control Center tile \"Music snake\", or any gesture set to it. With screen lock allowed (Screen lock section) it locks the phone and shows the snake over the lock screen") {
+            if (!me.khanamir.lifeos.lock.Locker.isActive(this)) me.khanamir.lifeos.lock.Locker.lock(this)?.let { startSafely(it) } }
         row("Preview", null, "Tap the snake to leave") { startActivity(Intent(this, me.khanamir.lifeos.standby.StandbyActivity::class.java).putExtra("demo", true)) }
 
         section("Standby and always-on", note = "Android doesn't let apps replace the lock screen or the built-in always-on display. LIFE.OS standby is a full always-on style screen you open with a gesture, as the screen saver while charging, or automatically on charge.")

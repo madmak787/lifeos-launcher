@@ -80,7 +80,7 @@ class Prefs private constructor(ctx: Context) {
     var jamendoKey by s("jamendoKey", "")
     var librarySize by i("librarySize", 0)   // 0 compact (4 across), 1 medium (3), 2 large (2)
     var rotation by i("rotation", 0)   // 0 follow Android's auto-rotate, 1 portrait, 2 landscape
-    var ccTiles by s("ccTiles", "wifi,data,bluetooth,torch,dnd,rotate,location,airplane,hotspot,ringer")
+    var ccTiles by s("ccTiles", "wifi,data,bluetooth,torch,dnd,rotate,location,airplane,hotspot,ringer,snake")
     var ccSliders by b("ccSliders", true)
     var ccVolumes by b("ccVolumes", true)
     var ccPullShade by b("ccPullShade", true)
@@ -189,8 +189,8 @@ class Prefs private constructor(ctx: Context) {
 object Actions {
     const val NONE = 0; const val DRAWER = 1; const val SEARCH = 2; const val NOTIFICATIONS = 3; const val SHADE = 4
     const val QUICK_SETTINGS = 5; const val STANDBY = 6; const val LOCK = 7; const val OPEN_APP = 8; const val TORCH = 9
-    const val CONFIG = 10; const val VAULT = 11; const val EDIT = 12; const val FIRST_PAGE = 13; const val TOGGLE_STATUS = 14; const val FEED = 15; const val LIBRARY = 16; const val MEDIA = 17
+    const val CONFIG = 10; const val VAULT = 11; const val EDIT = 12; const val FIRST_PAGE = 13; const val TOGGLE_STATUS = 14; const val FEED = 15; const val LIBRARY = 16; const val MEDIA = 17; const val SNAKE = 18
     val NAMES = arrayOf("Nothing", "App drawer", "Search", "Control Center (LIFE.OS)", "Android's notification shade",
         "Quick settings", "Standby screen", "Lock screen", "Open an app", "Torch", "Config", "Vault", "Edit home",
-        "First page", "Show or hide status bar", "News feed", "App Library", "Media")
+        "First page", "Show or hide status bar", "News feed", "App Library", "Media", "Music snake (lock + snake)")
 }

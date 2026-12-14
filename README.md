@@ -91,6 +91,7 @@ A neon rainbow snake that roams the whole screen, curls into loops and grows **m
 - **On lock**: lock the phone while music plays and the screen comes back on, dim and almost all black, with the snake running over the lock screen; it sleeps again 20 seconds after the music stops. Uses Android's full-screen notification (how alarm screens appear), since no app can draw on a screen that's off
 - **In standby** and as the **screen saver** while charging, whenever music plays
 - **Real music bars** (optional): reads the sound the phone plays through Android's audio Visualizer. Android puts that behind the microphone permission; nothing is recorded or stored. Off, the bars follow a made-up beat
+- **Snake button**: on the music card, as a Control Center tile, or any gesture. One tap locks the phone (if screen lock is allowed for LIFE.OS) and brings the snake up over the lock screen
 - Clock and song name; tap to leave. Preview in Config → Music snake
 
 ## Rotation

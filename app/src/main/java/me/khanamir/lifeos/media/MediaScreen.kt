@@ -55,7 +55,6 @@ class MediaScreen(ctx: Context, private val start: (Intent) -> Unit, private val
     private var fullView: View? = null
     private var fullCallback: WebChromeClient.CustomViewCallback? = null
     private val progress = View(ctx)
-    private val elsewhere = NowPlaying(ctx, filter = { it in VIDEO_APPS && it != ctx.packageName }, compact = true)
 
     // Bottom: music
     private val musicItems = LinearLayout(ctx)
@@ -97,12 +96,10 @@ class MediaScreen(ctx: Context, private val start: (Intent) -> Unit, private val
         val yt = if (prefs.mediaSwap) 1f - split else split
         val ytSmall = yt <= 0.2f; val musicSmall = 1f - yt <= 0.2f
         webFrame.visibility = if (ytSmall) GONE else VISIBLE
-        elsewhere.alpha = if (ytSmall) 0f else 1f
+        // Exactly one player card: the full one, or the mini one when music is shrunk.
+        nowPlaying.allowed = !musicSmall
+        miniNow.allowed = musicSmall
         val playing = nowPlaying.visibility == VISIBLE || miniNow.visibility == VISIBLE
-        miniNow.visibility = if (musicSmall) VISIBLE else GONE
-        if (musicSmall) miniNow.refresh()
-        nowPlaying.alpha = 1f
-        nowPlaying.visibility = if (musicSmall) GONE else nowPlaying.visibility.let { if (it == GONE && !musicSmall) { nowPlaying.refresh(); nowPlaying.visibility } else it }
         musicSearchBar.visibility = if (musicSmall) GONE else VISIBLE
         musicChipsScroll.visibility = if (musicSmall && playing) GONE else VISIBLE
         musicList.visibility = if (musicSmall) GONE else VISIBLE
@@ -217,13 +214,12 @@ class MediaScreen(ctx: Context, private val start: (Intent) -> Unit, private val
         ytBox.addView(progress, LinearLayout.LayoutParams(-1, Theme.dpi(2)))
         webFrame.background = roundBg(0xFF000000.toInt(), 16f); webFrame.clipToOutline = true
         ytBox.addView(webFrame, LinearLayout.LayoutParams(-1, 0, 1f))
-        ytBox.addView(elsewhere, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Theme.dpi(6) })
         col.addView(ytBox, LinearLayout.LayoutParams(-1, 0, 1.1f))
 
 
         // ---- Music half
         mBox = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(Theme.dpi(12), Theme.dpi(8), Theme.dpi(12), 0) }
-        mBox.addView(miniNow.apply { visibility = GONE }, LinearLayout.LayoutParams(-1, -2))
+        mBox.addView(miniNow.apply { allowed = false }, LinearLayout.LayoutParams(-1, -2))
         mBox.addView(nowPlaying, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = Theme.dpi(6) })
         musicSearchBar = search(musicField, "Search radio, songs, your music") { renderMusic() }
         mBox.addView(musicSearchBar, LinearLayout.LayoutParams(-1, Theme.dpi(44)))

@@ -732,6 +732,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
             Actions.FEED -> openFeed()
             Actions.LIBRARY -> openLibrary()
             Actions.MEDIA -> { closeOverlays(); media.open() }
+            Actions.SNAKE -> me.khanamir.lifeos.standby.SnakeOnLock.now(this)
         }
     }
 

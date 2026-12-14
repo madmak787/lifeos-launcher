@@ -47,6 +47,9 @@ class NowPlaying(ctx: Context, private val filter: ((String) -> Boolean)? = null
     private var lyricsOn = false
     private var lyricsKey = ""
     var onEmpty: ((Boolean) -> Unit)? = null
+    /** Off: stays hidden even when something plays (only one player card shows on a screen). */
+    var allowed = true
+        set(v) { field = v; refresh() }
 
     private val cb = object : MediaController.Callback() {
         override fun onPlaybackStateChanged(state: PlaybackState?) = bind()
@@ -78,6 +81,7 @@ class NowPlaying(ctx: Context, private val filter: ((String) -> Boolean)? = null
         addView(bar, LayoutParams(-1, Theme.dpi(24)))
         if (!compact) {
             val extra = LinearLayout(ctx).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            extra.addView(chip("Snake") { me.khanamir.lifeos.standby.SnakeOnLock.now(context) })
             extra.addView(chip("Lyrics") { lyricsOn = !lyricsOn; loadLyrics(); bind() })
             extra.addView(chip("Open app") { mc?.packageName?.let { pk -> context.packageManager.getLaunchIntentForPackage(pk)?.let { context.startActivity(it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } } })
             addView(extra, LayoutParams(-1, -2))
@@ -99,7 +103,7 @@ class NowPlaying(ctx: Context, private val filter: ((String) -> Boolean)? = null
         sessions = list.filter { it.metadata != null && (filter == null || filter.invoke(it.packageName)) }.distinctBy { it.packageName }
         val pick = sessions.firstOrNull { it.packageName == chosen } ?: sessions.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: sessions.firstOrNull()
         if (pick?.sessionToken != mc?.sessionToken) { mc?.unregisterCallback(cb); mc = pick; mc?.registerCallback(cb, main) }
-        visibility = if (mc == null) GONE else VISIBLE
+        visibility = if (mc == null || !allowed) GONE else VISIBLE
         onEmpty?.invoke(mc == null)
         switcher.removeAllViews()
         if (sessions.size > 1) sessions.forEach { s -> switcher.addView(chip(appName(s.packageName), s.packageName == mc?.packageName) { chosen = s.packageName; refresh() }) }

@@ -221,9 +221,10 @@ object SnakeOnLock {
 
     fun canFullScreen(ctx: Context) = Build.VERSION.SDK_INT < 34 || ctx.getSystemService(NotificationManager::class.java)!!.canUseFullScreenIntent()
 
-    fun onScreenOff(ctx: Context) {
+    fun onScreenOff(ctx: Context, force: Boolean = false) {
         val p = Prefs.get(ctx)
-        if (!p.snakeOnLock || !PlayingNow.any(ctx) || !canFullScreen(ctx)) return
+        if (!force && (!p.snakeOnLock || !PlayingNow.any(ctx))) return
+        if (!canFullScreen(ctx)) return
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(NotificationChannel(CH, "Music snake", NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null); enableVibration(false); setShowBadge(false) })
         val i = Intent(ctx, StandbyActivity::class.java).putExtra(StandbyActivity.SNAKE, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
@@ -235,5 +236,17 @@ object SnakeOnLock {
             .build()
         try { nm.notify(ID, n) } catch (_: Exception) {}
     }
+    /**
+     * The Snake button: locks the phone (if screen lock is allowed for LIFE.OS) and brings the snake up over
+     * the lock screen, dim. Without lock permission it just opens the snake; tap it to leave.
+     */
+    fun now(ctx: Context) {
+        val app = ctx.applicationContext
+        if (me.khanamir.lifeos.lock.Locker.isActive(app) && canFullScreen(app)) {
+            me.khanamir.lifeos.lock.Locker.lock(app)
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ onScreenOff(app, force = true) }, 700)
+        } else ctx.startActivity(Intent(ctx, StandbyActivity::class.java).putExtra(StandbyActivity.SNAKE, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     fun clear(ctx: Context) { try { ctx.getSystemService(NotificationManager::class.java)?.cancel(ID) } catch (_: Exception) {} }
 }
