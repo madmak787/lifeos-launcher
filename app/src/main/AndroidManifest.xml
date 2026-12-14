@@ -15,6 +15,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />     <!-- Wi-Fi / mobile icons in the LIFE.OS status bar -->
 
     <!-- Special access, OFF until you enable it in Android settings -->
+    <!-- Android 15+: lets the default home app list apps in Private space. Granted only while LIFE.OS is your home app. -->
+    <uses-permission android:name="android.permission.ACCESS_HIDDEN_PROFILES" />
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />                                     <!-- scroll meter, most-used sort -->
 

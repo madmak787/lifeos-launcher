@@ -53,6 +53,7 @@ Per icon:
 
 ## App drawer and search
 - Grid (3–6 columns) or list, A–Z or most used
+- **Private space** (Android 15+): its own tab with lock and unlock; work profile apps get a Work tab
 - **Automatic category tabs** (Smart Launcher style) from Android's own app categories: Social, Productivity, Games, Audio, Video, Photos, News, Maps…
 - **New** tab (installed in the last 7 days), **Work** tab (work profile)
 - A–Z fast scroller; swipe down at the top to close
@@ -116,6 +117,7 @@ At a Glance · Clock · Watch face · Now playing · Note · Month · Battery ·
 | `USE_BIOMETRIC` | Install | Vault, app lock, layout unlock |
 | `VIBRATE` | Install | Haptics |
 | `PACKAGE_USAGE_STATS` | Off until you allow it | "Most used" drawer sort |
+| `ACCESS_HIDDEN_PROFILES` | Android 15+, only while LIFE.OS is your home app | Lists apps in **Private space** under their own drawer tab, with lock and unlock. They never appear in All, search or suggestions |
 | Notification access | Off until you allow it | Panel, badges, previews, media. Kept in memory only |
 | Device admin (force-lock only) | Off until you allow it | Gesture to lock the screen. Can't wipe or read anything; disable before uninstalling |
 | Bind widget | Asked per app | Placing other apps' widgets |

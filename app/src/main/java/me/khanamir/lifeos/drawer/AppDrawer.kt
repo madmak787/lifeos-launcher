@@ -147,6 +147,7 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
     private fun hideKeyboard() { context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(field.windowToken, 0); field.clearFocus() }
 
     private fun source(): List<AppEntry> = if (vault) repo.hiddenApps() else repo.visible()
+    private fun main(): List<AppEntry> = source().filter { !it.isPrivate }
 
     private fun buildTabs() {
         tabsRow.removeAllViews()
@@ -155,10 +156,11 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
             names.add("All")
             if (repo.recent().isNotEmpty()) names.add("New")
             if (prefs.drawerTabs) {
-                val cats = source().map { repo.categoryName(it.category) }.toSet()
+                val cats = main().map { repo.categoryName(it.category) }.toSet()
                 listOf("Social", "Productivity", "Games", "Audio", "Video", "Photos", "News", "Maps", "Accessibility", "Other").filter { it in cats }.forEach { names.add(it) }
             }
             if (source().any { it.isWork }) names.add("Work")
+            if (repo.privateProfile() != null) names.add("Private")
         }
         if (tab !in names) tab = names.first()
         names.forEach { n ->
@@ -175,10 +177,12 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
     private fun filtered(): List<AppEntry> {
         val src = source()
         val apps = when (tab) {
-            "All", "Vault" -> src
-            "New" -> repo.recent()
+            "Vault" -> src
+            "All" -> src.filter { !it.isPrivate }
+            "New" -> repo.recent().filter { !it.isPrivate }
             "Work" -> src.filter { it.isWork }
-            else -> src.filter { repo.categoryName(it.category) == tab }
+            "Private" -> src.filter { it.isPrivate }
+            else -> src.filter { !it.isPrivate && repo.categoryName(it.category) == tab }
         }
         if (prefs.drawerSort == 1 && tab != "New") {
             val now = System.currentTimeMillis()
@@ -194,7 +198,7 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
         tabsScroll.visibility = if (q.isEmpty()) VISIBLE else GONE
         if (q.isNotEmpty()) {
             scroller.visibility = GONE
-            val res = Search.run(q, source())
+            val res = Search.run(q, main())
             val apps = res.filterIsInstance<Search.Result.App>().map { it.e }
             res.forEach { r -> when (r) {
                 is Search.Result.Calc -> out.add(Row.Card(r.expr, r.value))
@@ -207,6 +211,12 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
             out.add(Row.Web(q))
         } else {
             val apps = filtered()
+            if (tab == "Private") repo.privateProfile()?.let { u ->
+                val locked = repo.isLocked(u)
+                out.add(Row.Cmd(Search.Result.Command(if (locked) "Unlock Private space" else "Lock Private space",
+                    if (locked) "Android asks for your screen lock" else "Hides these apps again until you unlock", null, -1) { repo.setLocked(u, !locked); postDelayed({ refresh() }, 600) }))
+                if (locked) { out.add(Row.Header("Private space is locked")); rows = out; adapter.notifyDataSetChanged(); scroller.visibility = GONE; return }
+            }
             val alpha = prefs.drawerSort == 0 || tab == "New"
             scroller.visibility = if (alpha && tab != "New" && apps.size > 20) VISIBLE else GONE
             if (prefs.drawerGrid) {
@@ -242,7 +252,7 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
         }
     }
 
-    private fun runCmd(r: Search.Result.Command) { close(); if (r.intent != null) cb.startSafely(r.intent) else runAction(r.action) }
+    private fun runCmd(r: Search.Result.Command) { r.run?.let { it(); return }; close(); if (r.intent != null) cb.startSafely(r.intent) else runAction(r.action) }
     private fun web(q: String) { close(); cb.startSafely(Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, q)) }
     private fun copy(v: String) {
         context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("result", v.replace(",", "")))

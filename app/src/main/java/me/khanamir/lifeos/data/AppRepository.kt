@@ -30,7 +30,8 @@ class AppEntry(
     var label: String,
     val isWork: Boolean,
     val category: Int,
-    val installed: Long
+    val installed: Long,
+    val isPrivate: Boolean = false
 ) {
     val pkg: String get() = component.packageName
 }
@@ -59,10 +60,29 @@ class AppRepository private constructor(private val ctx: Context) {
         override fun onShortcutsChanged(p: String, s: MutableList<ShortcutInfo>, u: UserHandle) {}
     }
 
+    /** Profiles turning on or off (work profile paused, Private space locked) change what can be launched. */
+    private val profiles = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context, i: android.content.Intent) { iconCache.clear(); reload(); notifyListeners() }
+    }
+
     init {
         la.registerCallback(callback, main)
+        val f = android.content.IntentFilter().apply {
+            listOf("android.intent.action.PROFILE_AVAILABLE", "android.intent.action.PROFILE_UNAVAILABLE", "android.intent.action.PROFILE_ADDED",
+                "android.intent.action.PROFILE_REMOVED", "android.intent.action.MANAGED_PROFILE_AVAILABLE", "android.intent.action.MANAGED_PROFILE_UNAVAILABLE",
+                "android.intent.action.MANAGED_PROFILE_ADDED", "android.intent.action.MANAGED_PROFILE_REMOVED").forEach { addAction(it) }
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(profiles, f, Context.RECEIVER_NOT_EXPORTED) else ctx.registerReceiver(profiles, f)
         reload()
     }
+
+    /** The Android 15 Private space profile, if this launcher is allowed to see it. */
+    fun privateProfile(): UserHandle? = if (android.os.Build.VERSION.SDK_INT >= 35) la.profiles.firstOrNull { isPrivate(it) } else null
+    private fun isPrivate(u: UserHandle): Boolean = android.os.Build.VERSION.SDK_INT >= 35 &&
+        try { la.getLauncherUserInfo(u)?.userType == UserManager.USER_TYPE_PROFILE_PRIVATE } catch (e: Exception) { false }
+    fun isLocked(u: UserHandle) = try { um.isQuietModeEnabled(u) } catch (e: Exception) { false }
+    /** Ask Android to lock or unlock a profile. Unlocking shows the system's own credential prompt. */
+    fun setLocked(u: UserHandle, locked: Boolean) { try { um.requestQuietModeEnabled(locked, u) } catch (_: Exception) {} }
 
     private fun changed(pkg: String?) {
         if (pkg != null) invalidateIcons(pkg) else iconCache.clear()
@@ -79,6 +99,7 @@ class AppRepository private constructor(private val ctx: Context) {
         val list = ArrayList<AppEntry>()
         for (user in la.profiles) {
             val serial = um.getSerialNumberForUser(user)
+            val priv = user != me && isPrivate(user)
             for (info in la.getActivityList(null, user)) {
                 if (info.componentName.packageName == ctx.packageName && user == me) continue
                 val key = "${info.componentName.flattenToString()}#$serial"
@@ -86,7 +107,7 @@ class AppRepository private constructor(private val ctx: Context) {
                 val ai = info.applicationInfo
                 val cat = if (android.os.Build.VERSION.SDK_INT >= 26) ai.category else -1
                 val inst = info.firstInstallTime
-                list.add(AppEntry(key, info.componentName, user, info, orig, renames.optString(key, orig), user != me, cat, inst))
+                list.add(AppEntry(key, info.componentName, user, info, orig, renames.optString(key, orig), user != me && !priv, cat, inst, priv))
             }
         }
         val col = Collator.getInstance(Locale.getDefault())
@@ -96,7 +117,7 @@ class AppRepository private constructor(private val ctx: Context) {
     }
 
     fun find(key: String?): AppEntry? = key?.let { byKey[it] }
-    fun findByPackage(pkg: String): AppEntry? = apps.firstOrNull { it.pkg == pkg && !it.isWork }
+    fun findByPackage(pkg: String): AppEntry? = apps.firstOrNull { it.pkg == pkg && !it.isWork && !it.isPrivate }
 
     fun visible(): List<AppEntry> {
         val hidden = Prefs.get(ctx).hidden

@@ -14,7 +14,7 @@ object Search {
         class App(val e: AppEntry, val score: Int) : Result()
         class Calc(val expr: String, val value: String) : Result()
         class Convert(val text: String, val value: String) : Result()
-        class Command(val title: String, val detail: String, val intent: Intent?, val action: Int = -1) : Result()
+        class Command(val title: String, val detail: String, val intent: Intent?, val action: Int = -1, val run: (() -> Unit)? = null) : Result()
         class Web(val q: String) : Result()
     }
 

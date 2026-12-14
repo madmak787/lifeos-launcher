@@ -158,6 +158,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
     override fun onResume() {
         super.onResume(); resumed = true
         if (prefs.rev != rev) { recreate(); return }
+        val before = repo.apps.size; repo.reload(); if (repo.apps.size != before) repo.notifyListeners()
         applyStatusBar(); refreshWidgets(); updateBadges(); drawer.refresh()
     }
     override fun onPause() { super.onPause(); resumed = false; drag.cancel() }
