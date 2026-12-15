@@ -263,31 +263,71 @@ class DanceView(ctx: Context, kind: Int, seed: Long) : View(ctx) {
     }
 }
 
-/** One of your videos, muted, looping, filling the screen (cropped, never stretched). */
-class LoopVideo(ctx: Context, private val uri: Uri, private val failed: () -> Unit) : TextureView(ctx), TextureView.SurfaceTextureListener {
-    private var mp: MediaPlayer? = null; private var vw = 0; private var vh = 0
-    init { surfaceTextureListener = this }
-    override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
-        try {
-            mp = MediaPlayer().apply {
-                setDataSource(context, uri); setSurface(Surface(st)); isLooping = true; setVolume(0f, 0f)
-                setOnVideoSizeChangedListener { _, a, b -> vw = a; vh = b; crop() }
-                setOnPreparedListener { it.start() }
-                setOnErrorListener { _, _, _ -> post { failed() }; true }
-                prepareAsync()
-            }
-        } catch (e: Exception) { post { failed() } }
+/**
+ * A video, muted, filling the screen (cropped, never stretched) and looping without a jump: just before the
+ * end a second copy starts from the beginning and fades in over half a second, so any clip you add loops
+ * smoothly without being re-encoded.
+ */
+class LoopVideo(ctx: Context, private val uri: Uri, private val failed: () -> Unit) : FrameLayout(ctx) {
+    private inner class Layer : TextureView(context), TextureView.SurfaceTextureListener {
+        var mp: MediaPlayer? = null; var ready = false; private var vw = 0; private var vh = 0
+        init { surfaceTextureListener = this }
+        override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
+            try {
+                mp = MediaPlayer().apply {
+                    setDataSource(context, uri); setSurface(Surface(st)); setVolume(0f, 0f)
+                    setOnVideoSizeChangedListener { _, a, b -> vw = a; vh = b; crop() }
+                    setOnPreparedListener { ready = true; prepared(this@Layer) }
+                    setOnErrorListener { _, _, _ -> post { failed() }; true }
+                    prepareAsync()
+                }
+            } catch (e: Exception) { post { failed() } }
+        }
+        fun crop() {
+            if (vw == 0 || vh == 0 || width == 0) return
+            val s = max(width / vw.toFloat(), height / vh.toFloat())
+            setTransform(Matrix().apply { setScale(vw * s / width, vh * s / height, width / 2f, height / 2f) })
+        }
+        override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { super.onSizeChanged(w, h, ow, oh); crop() }
+        override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) = crop()
+        override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean { release(); return true }
+        override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+        fun release() { ready = false; try { mp?.release() } catch (e: Exception) {}; mp = null }
     }
-    private fun crop() {
-        if (vw == 0 || vh == 0 || width == 0) return
-        val s = max(width / vw.toFloat(), height / vh.toFloat())
-        setTransform(Matrix().apply { setScale(vw * s / width, vh * s / height, width / 2f, height / 2f) })
+
+    private val fade = 550L
+    private val a = Layer(); private val b = Layer()
+    private var front = a; private var fading = false; private var started = false; private var gone = false
+    private val tick = object : Runnable { override fun run() { if (!gone) { step(); postDelayed(this, 40) } } }
+
+    init { addView(a, LayoutParams(-1, -1)); addView(b, LayoutParams(-1, -1)); b.alpha = 0f }
+
+    private fun prepared(l: Layer) {
+        if (l === a && !started) {
+            started = true
+            val d = a.mp?.duration ?: 0
+            if (d in 1..2000) { a.mp?.isLooping = true; a.mp?.start(); return }   // too short to blend: plain loop
+            a.mp?.start(); post(tick)
+        }
     }
-    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { super.onSizeChanged(w, h, ow, oh); crop() }
-    override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) = crop()
-    override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean { release(); return true }
-    override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
-    fun release() { try { mp?.release() } catch (e: Exception) {}; mp = null }
+
+    private fun step() {
+        val cur = front; val nxt = if (front === a) b else a
+        val mp = cur.mp ?: return; if (!cur.ready || !nxt.ready || fading) return
+        val d = mp.duration; if (d <= 2000) return
+        val pos = try { mp.currentPosition } catch (e: Exception) { return }
+        if (pos < d - fade - 80) return
+        fading = true
+        val n = nxt.mp ?: return
+        try { n.seekTo(0); n.start() } catch (e: Exception) { fading = false; return }
+        nxt.alpha = 0f; nxt.bringToFront()
+        nxt.animate().alpha(1f).setDuration(fade).withEndAction {
+            try { mp.pause(); mp.seekTo(0) } catch (e: Exception) {}
+            cur.alpha = 0f; front = nxt; fading = false
+        }.start()
+    }
+
+    fun release() { gone = true; removeCallbacks(tick); a.release(); b.release() }
 }
 
 /** Round answer / decline button with a handset. Answer is a swipe up, so it can't happen in a pocket. */
