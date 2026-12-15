@@ -32,6 +32,9 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### India FM (v2.22.2)
+The music player opens on **India FM**: Radio Mirchi, Red FM, Big FM, Radio City, Fever FM, Ishq FM, AIR Vividh Bharati and AIR FM Gold. Streams come from the listener-run Radio Browser directory: LIFE.OS keeps those online now, puts your city's first (the Weather tile's city), and if a station has no working stream its row opens the official app in the Play Store. Next/previous step through the stations. Also a **Radio** home widget (your favourite or last station, play/pause, next) and the `fm` command (`fm red`, `fm mirchi`, `radio vividh`). Only secure (https) streams play.
+
 ### Pompom and page options (v2.22.1)
 The character page now has **Pompom**, a plush chibi panda built from its character sheet: big head, fluffy black ears, tilted eye patches with glossy brown eyes, pink cheeks, black shoulder band, paw pads. Poses: sit, stand, walk, run, jump, fall over, roll, lie down, sleep. Expressions: happy, excited (paws to cheeks), curious, surprised, thinking (paw to chin), sleepy, mischievous, delighted, sad, focused, plus dizzy and scared. It reads a book, sips tea in a scarf on cold mornings and wears sunglasses on hot sunny days (both from the Weather tile's city), puts on headphones while music plays, holds a heart while petted, sleeps under a blanket at night, is sad if you've been away for days, and takes your photo when you come back after a few hours. Touch: tap (giggle, then laughing on its back), ears, hold to pet, drag and throw, quick sideways swipe to roll, double-tap to jump, tap the ground to walk or run there, shake for dizzy. Switch between Pompom and Radi with the chip on the page. Settings → Extra pages turns Play and the character page on or off and sets their order.
 

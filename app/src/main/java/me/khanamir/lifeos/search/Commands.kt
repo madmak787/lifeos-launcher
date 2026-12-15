@@ -31,7 +31,7 @@ object Commands {
         Hint("timer", "timer 25", "Start a timer"), Hint("alarm", "alarm 6:30", "Set an alarm"), Hint("remind", "remind call mom at 6pm", "Alarm with a label"),
         Hint("focus", "focus 50", "Start a focus session"), Hint("limit", "limit instagram 30", "Daily limit for an app"),
         Hint("call", "call 9876543210", "Dial a number"), Hint("sms", "sms 9876543210 on my way", "Text message"), Hint("wa", "wa 9876543210 hi", "WhatsApp message"),
-        Hint("mail", "mail me@x.com Hello", "New email"), Hint("yt", "yt arijit singh", "Search YouTube"), Hint("play", "play kesariya", "Play in your music app"),
+        Hint("mail", "mail me@x.com Hello", "New email"), Hint("yt", "yt arijit singh", "Search YouTube"), Hint("play", "play kesariya", "Play in your music app"), Hint("fm", "fm red", "Live Indian FM radio"),
         Hint("job", "job react dubai", "Search jobs on LinkedIn"), Hint("map", "map connaught place", "Open in maps"), Hint("g", "g kotlin flows", "Web search"), Hint("define", "define serendipity", "Meaning of a word"),
     )
 
@@ -85,6 +85,24 @@ object Commands {
             "g", "google", "web", "search" -> listOf(cmd("Search the web: $rest", "Browser", Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY, rest)))
             "define", "meaning" -> listOf(cmd("Define \"$rest\"", "Web", Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY, "define $rest")))
             "snake", "groove" -> listOf(cmd("Music visualizer", "Lock and show") { action(Actions.SNAKE) })
+            "fm", "radio" -> {
+                val b = if (rest.isBlank()) null else me.khanamir.lifeos.media.IndiaFM.findBrand(rest)
+                val label = b?.name ?: if (rest.isBlank()) "your radio" else "\"$rest\""
+                listOf(cmd("Play $label", if (b != null) "Live, ${b.tagline}" else "Live radio") {
+                    say("Tuning in…")
+                    me.khanamir.lifeos.feed.Net.async({
+                        val all = me.khanamir.lifeos.media.IndiaFM.all(ctx); val list = me.khanamir.lifeos.media.IndiaFM.playlist(all)
+                        when {
+                            b != null -> all.firstOrNull { it.brand.id == b.id }?.streams?.firstOrNull()?.let { s -> list.ifEmpty { listOf(s) } to s }
+                            rest.isNotBlank() -> me.khanamir.lifeos.media.Radio.search(rest).firstOrNull()?.let { listOf(it) to it }
+                            else -> list.firstOrNull()?.let { list to it }
+                        }
+                    }) { r ->
+                        if (r == null) { if (b != null) me.khanamir.lifeos.media.IndiaFM.officialApp(ctx, b) else say("No station found") }
+                        else { val (q, s) = r; me.khanamir.lifeos.media.Player.play(ctx, q, q.indexOfFirst { it.id == s.id }.coerceAtLeast(0)) }
+                    }
+                })
+            }
             "look", "theme" -> {
                 val l = me.khanamir.lifeos.data.Looks.find(rest)
                 if (l != null) listOf(cmd("Look: ${l.name}", l.blurb) { me.khanamir.lifeos.data.Looks.apply(ctx, l); say("${l.name} look on. Say \"look undo\" to go back"); (ctx as? android.app.Activity)?.recreate() })

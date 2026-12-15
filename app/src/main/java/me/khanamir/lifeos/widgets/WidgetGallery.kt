@@ -55,7 +55,7 @@ class WidgetGallery(
         "Focus and habits" to listOf("focus", "directives", "habits", "notes", "motivation", "screentime"),
         "Weather and internet" to listOf("weather", "air", "sun", "speed", "netmeter"),
         "Phone" to listOf("phone", "battery", "ram", "temp", "storage"),
-        "Music" to listOf("media"),
+        "Music" to listOf("media", "radio"),
     )
 
     init {
@@ -252,6 +252,7 @@ class KindIcon(ctx: Context, private val kind: String) : View(ctx) {
             "storage" -> { c.drawOval(RectF(cx - s * 0.36f, cy - s * 0.42f, cx + s * 0.36f, cy - s * 0.18f), st); line(-0.36f, -0.3f, -0.36f, 0.3f); line(0.36f, -0.3f, 0.36f, 0.3f)
                 c.drawArc(RectF(cx - s * 0.36f, cy + s * 0.18f, cx + s * 0.36f, cy + s * 0.42f), 0f, 180f, false, st) }
             "media" -> Glyphs.draw(c, Glyphs.PLAY, cx, cy, s, ink)
+            "radio" -> { rect(-0.42f, -0.12f, 0.42f, 0.4f, 0.1f); line(-0.3f, -0.12f, 0.24f, -0.44f); fl.color = acc; c.drawCircle(cx + s * 0.18f, cy + s * 0.14f, s * 0.13f, fl); line(-0.3f, 0.04f, -0.06f, 0.04f); line(-0.3f, 0.2f, -0.06f, 0.2f) }
             else -> Glyphs.draw(c, Glyphs.WIDGETS, cx, cy, s, ink)
         }
     }

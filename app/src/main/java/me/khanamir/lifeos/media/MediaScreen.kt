@@ -59,7 +59,7 @@ class MediaScreen(ctx: Context, private val start: (Intent) -> Unit, private val
     // Bottom: music
     private val musicItems = LinearLayout(ctx)
     private val musicField = EditText(ctx)
-    private var musicTab = "Hindi radio"
+    private var musicTab = "India FM"
     private val nowPlaying = NowPlaying(ctx)
     private val tracksCache = HashMap<String, List<Track>>()
     private var musicChips = LinearLayout(ctx)
@@ -335,7 +335,7 @@ class MediaScreen(ctx: Context, private val start: (Intent) -> Unit, private val
 
     // ---------------------------------------------------------------- Music
 
-    private val musicTabs get() = listOfNotNull("Hindi radio", "English radio", "On phone", "Free songs", "Favourites", "History")
+    private val musicTabs get() = listOfNotNull("India FM", "Hindi radio", "English radio", "On phone", "Free songs", "Favourites", "History")
 
     private fun musicChipsBuild() {
         musicChips.removeAllViews()
@@ -354,6 +354,14 @@ class MediaScreen(ctx: Context, private val start: (Intent) -> Unit, private val
                 }
                 load("local", { LocalMusic.all(context) }, q)
             }
+            "India FM" -> {
+                if (!online) { musicItems.addView(note("Live radio is in the standard build.")); return }
+                if (q.isNotEmpty()) { load("rq:$q", { Radio.search(q) }, ""); return }
+                val cached = IndiaFM.cached(context)
+                if (cached != null) showIndia(cached) else musicItems.addView(note("Finding stations…"))
+                val tab = musicTab
+                Net.async({ IndiaFM.all(context) }) { r -> if (musicTab == tab && r != null) showIndia(r) else if (musicTab == tab && cached == null) { musicItems.removeAllViews(); musicItems.addView(note("Couldn't load. Check your connection.")) } }
+            }
             "Favourites" -> showTracks(History.favourites(context).filter(q), "Tap the star on a song or station to keep it here")
             "History" -> showTracks(History.recent(context).filter(q), "Nothing played yet")
             "Free songs" -> {
@@ -370,6 +378,21 @@ class MediaScreen(ctx: Context, private val start: (Intent) -> Unit, private val
                 else if (musicTab == "Hindi radio") load("hindi", { Radio.hindi() }, "") else load("english", { Radio.english() }, "")
             }
         }
+    }
+
+    /** One row per brand: plays its best stream (next/previous step through the brands), or offers the official app. */
+    private fun showIndia(r: List<IndiaFM.Result>) {
+        musicItems.removeAllViews()
+        val list = IndiaFM.playlist(r); shown = list
+        musicItems.addView(note("Live streams listed by listeners on Radio Browser; your city's comes first when it's listed. If a station isn't listed, its row opens the official app."))
+        r.forEach { res ->
+            val best = res.streams.firstOrNull()
+            if (best != null) {
+                val shownTrack = Track(best.id, res.brand.name, "${res.brand.tagline} · ${best.title}", best.art, best.uri, "radio")
+                musicItems.addView(TrackRow(shownTrack) { Player.play(context, list, list.indexOfFirst { it.id == best.id }.coerceAtLeast(0)); askNotifications() })
+            } else musicItems.addView(TrackRow(Track("off-${res.brand.id}", res.brand.name, "Not listed right now · open the official app", null, "", "radio")) { IndiaFM.officialApp(context, res.brand) })
+        }
+        highlight()
     }
 
     private fun List<Track>.filter(q: String) = if (q.isEmpty()) this else filter { it.title.contains(q, true) || it.artist.contains(q, true) }

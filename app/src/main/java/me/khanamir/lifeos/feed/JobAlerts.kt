@@ -25,7 +25,7 @@ import java.time.LocalTime
  */
 object JobAlerts {
     const val CH = "job_alerts"
-    const val ID = 4711
+    const val ID = 4712   // the music player uses 4711
     const val ACTION_OPEN = "me.khanamir.lifeos.OPEN_JOBS"
 
     private fun seenFile(ctx: Context) = File(ctx.filesDir, "jobs_alert_seen.json")

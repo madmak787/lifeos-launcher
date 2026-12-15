@@ -36,6 +36,69 @@ object Radio {
     fun hindi() = (query("stations/search?tag=bollywood&order=votes&reverse=true&limit=40&hidebroken=true") + query("stations/search?language=hindi&order=votes&reverse=true&limit=40&hidebroken=true")).distinctBy { it.title.lowercase() }.take(40)
     fun english() = query("stations/search?tagList=pop,hits&order=votes&reverse=true&limit=40&hidebroken=true")
     fun search(q: String) = query("stations/search?name=${MediaNet.enc(q)}&order=votes&reverse=true&limit=30&hidebroken=true")
+    /** Stations in one country whose name contains [name], most voted first. */
+    fun named(name: String, country: String) = query("stations/search?name=${MediaNet.enc(name)}&countrycode=$country&order=votes&reverse=true&limit=20&hidebroken=true")
+}
+
+/**
+ * India's big FM brands, found in the Radio Browser directory. Listings are added by listeners, not by the
+ * stations, so for each brand LIFE.OS keeps the streams that are online now, puts your city's first, and
+ * when none works offers the brand's official app instead. Cached for 12 hours.
+ */
+object IndiaFM {
+    class Brand(val id: String, val name: String, val terms: List<String>, val tagline: String)
+    val brands = listOf(
+        Brand("mirchi", "Radio Mirchi", listOf("mirchi"), "98.3 FM"),
+        Brand("red", "Red FM", listOf("red fm", "redfm"), "93.5 FM"),
+        Brand("big", "Big FM", listOf("big fm", "big 92.7", "big92.7"), "92.7 FM"),
+        Brand("city", "Radio City", listOf("radio city"), "91.1 FM"),
+        Brand("fever", "Fever FM", listOf("fever"), "104 FM"),
+        Brand("ishq", "Ishq FM", listOf("ishq"), "104.8 FM"),
+        Brand("vividh", "AIR Vividh Bharati", listOf("vividh bharati"), "All India Radio"),
+        Brand("gold", "AIR FM Gold", listOf("fm gold"), "All India Radio"),
+    )
+    class Result(val brand: Brand, val streams: List<Track>)
+    @Volatile private var cache: Pair<Long, List<Result>>? = null
+
+    private fun file(ctx: Context) = File(ctx.filesDir, "india_fm.json")
+
+    /** Blocking: every brand with its working streams (empty if none listed right now). */
+    fun all(ctx: Context, force: Boolean = false): List<Result> {
+        val now = System.currentTimeMillis()
+        if (!force) {
+            cache?.takeIf { now - it.first < 12 * 3_600_000L }?.let { return it.second }
+            readFile(ctx)?.takeIf { now - it.first < 12 * 3_600_000L }?.let { cache = it; return it.second }
+        }
+        val city = try { me.khanamir.lifeos.widgets.Utility.city(ctx)?.name?.lowercase() } catch (e: Exception) { null }
+        val out = brands.map { b ->
+            val found = b.terms.flatMap { t -> try { Radio.named(t, "IN") } catch (e: Exception) { emptyList() } }
+                .filter { s -> b.terms.any { s.title.lowercase().contains(it) } }
+                .distinctBy { it.uri }
+                .sortedByDescending { if (city != null && it.title.lowercase().contains(city)) 1 else 0 }
+                .map { Track(it.id, it.title, "${b.name} · ${it.artist}".trimEnd(' ', '·'), it.art, it.uri, "radio") }
+            Result(b, found.take(8))
+        }
+        if (out.any { it.streams.isNotEmpty() }) { cache = now to out; writeFile(ctx, now, out) }
+        return out
+    }
+    fun cached(ctx: Context): List<Result>? = cache?.second ?: readFile(ctx)?.also { cache = it }?.second
+
+    private fun writeFile(ctx: Context, at: Long, l: List<Result>) = try {
+        file(ctx).writeText(org.json.JSONObject().put("at", at).put("r", JSONArray(l.map { r -> org.json.JSONObject().put("id", r.brand.id).put("s", JSONArray(r.streams.map { it.json() })) })).toString())
+    } catch (_: Exception) {}
+    private fun readFile(ctx: Context): Pair<Long, List<Result>>? = try {
+        val o = org.json.JSONObject(file(ctx).readText()); val a = o.getJSONArray("r")
+        o.getLong("at") to (0 until a.length()).mapNotNull { i -> val r = a.getJSONObject(i); brands.firstOrNull { it.id == r.getString("id") }?.let { b -> val s = r.getJSONArray("s"); Result(b, List(s.length()) { Track.from(s.getJSONObject(it)) }) } }
+    } catch (e: Exception) { null }
+
+    /** The best stream of each brand that has one, in brand order: what "next" steps through. */
+    fun playlist(l: List<Result>) = l.mapNotNull { it.streams.firstOrNull() }
+    fun findBrand(q: String) = brands.firstOrNull { b -> b.name.contains(q.trim(), true) || b.terms.any { it.contains(q.trim().lowercase()) || q.trim().lowercase().contains(it) } || b.id == q.trim().lowercase() }
+    /** No working stream: send people to the brand's official app in the Play Store. */
+    fun officialApp(ctx: Context, b: Brand) {
+        val i = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("market://search?q=${MediaNet.enc(b.name + " official")}&c=apps")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        try { ctx.startActivity(i) } catch (e: Exception) { try { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/search?q=${MediaNet.enc(b.name)}&c=apps")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {} }
+    }
 }
 
 /** Free, full-length Creative Commons songs from Jamendo. Needs your free client ID (developer.jamendo.com). */

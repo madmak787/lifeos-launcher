@@ -793,3 +793,59 @@ class CountdownWidget(ctx: Context, cb: HomeCallbacks, item: Item) : TileWidget(
     }
     override fun configActions(): List<Pair<String, () -> Unit>> = listOf("Change date" to { edit() })
 }
+
+// ======================================================================================================
+// Radio: your favourite live station (or the last one), play/pause and next station.
+// ======================================================================================================
+class RadioWidget(ctx: Context, cb: HomeCallbacks, item: Item) : TileWidget(ctx, cb, item) {
+    private val l: () -> Unit = { post { invalidate() } }
+    private val playR = RectF(); private val nextR = RectF()
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); me.khanamir.lifeos.media.Player.listen(l) }
+    override fun onDetachedFromWindow() { me.khanamir.lifeos.media.Player.unlisten(l); super.onDetachedFromWindow() }
+
+    private fun station(): me.khanamir.lifeos.media.Track? {
+        val cur = me.khanamir.lifeos.media.Player.current
+        if (cur != null && cur.kind == "radio") return cur
+        val h = me.khanamir.lifeos.media.History
+        return h.favourites(context).firstOrNull { it.kind == "radio" } ?: h.recent(context).firstOrNull { it.kind == "radio" }
+            ?: me.khanamir.lifeos.media.IndiaFM.cached(context)?.let { me.khanamir.lifeos.media.IndiaFM.playlist(it).firstOrNull() }
+    }
+    private fun radioPlaying() = me.khanamir.lifeos.media.Player.let { it.playing && it.current?.kind == "radio" }
+
+    override fun drawContent(c: Canvas, r: RectF) {
+        if (!Utility.online(context)) { needsStandard(c, r, "Radio"); return }
+        val st = station(); val on = radioPlaying()
+        val btn = min(r.height() * 0.62f, Theme.dp(44))
+        nextR.set(r.right - btn, r.centerY() - btn / 2, r.right, r.centerY() + btn / 2)
+        playR.set(nextR.left - Theme.dp(8) - btn, nextR.top, nextR.left - Theme.dp(8), nextR.bottom)
+        val tw = playR.left - r.left - Theme.dp(8)
+        title(c, RectF(r.left, r.top, r.left + tw, r.bottom), if (on) "On air" else "Radio")
+        val name = st?.title ?: "India FM"
+        c.drawText(fit(name, text(p.text1, 17f, Type.semibold), tw), r.left, r.centerY() + Theme.dp(6), text(p.text1, 17f, Type.semibold))
+        val sub = when { me.khanamir.lifeos.media.Player.preparing && st?.id == me.khanamir.lifeos.media.Player.current?.id -> "Tuning in…"; on -> "Live"; st == null -> "Tap to find stations"; else -> "Tap to listen" }
+        c.drawText(fit(sub, text(p.text3, 12f), tw), r.left, r.bottom - Theme.dp(2), text(p.text3, 12f))
+        // Buttons.
+        c.drawCircle(playR.centerX(), playR.centerY(), btn / 2, Theme.fill(p.accent))
+        Glyphs.draw(c, if (on) Glyphs.PAUSE else Glyphs.PLAY, playR.centerX(), playR.centerY(), btn * 0.5f, p.onAccent)
+        c.drawCircle(nextR.centerX(), nextR.centerY(), btn / 2, Theme.fill(p.surface2))
+        Glyphs.draw(c, Glyphs.NEXT, nextR.centerX(), nextR.centerY(), btn * 0.45f, p.text1)
+    }
+
+    override fun onTap(x: Float, y: Float) {
+        if (preview || !Utility.online(context)) return
+        cb.haptic()
+        val P = me.khanamir.lifeos.media.Player
+        if (nextR.contains(x, y)) { if (P.current?.kind == "radio") P.next(context) else start(1); return }
+        if (P.current?.kind == "radio") { P.toggle(context); return }
+        start(0)
+    }
+    /** Builds the queue: your station first, then each India FM brand. */
+    private fun start(skip: Int) {
+        snack("Tuning in…")
+        val app = context.applicationContext
+        Net.async({
+            val fm = me.khanamir.lifeos.media.IndiaFM.playlist(me.khanamir.lifeos.media.IndiaFM.all(app))
+            (listOfNotNull(station()) + fm).distinctBy { it.uri }
+        }) { q -> if (q.isNullOrEmpty()) snack("No stations reachable right now") else me.khanamir.lifeos.media.Player.play(context, q, skip.coerceAtMost(q.size - 1)) }
+    }
+}

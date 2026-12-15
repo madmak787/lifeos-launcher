@@ -142,6 +142,7 @@ object WidgetCatalog {
         Kind("storage", "Storage", "Free space at a glance", listOf(2 to 1, 2 to 2)) { c, h, i -> StorageWidget(c, h, i) },
         Kind("worldclock", "World clock", "Dubai and other cities, with the time difference", listOf(2 to 1, 4 to 1, 2 to 2)) { c, h, i -> WorldClockWidget(c, h, i) },
         Kind("countdown", "Countdown", "Days left to a date you pick", listOf(2 to 1, 2 to 2)) { c, h, i -> CountdownWidget(c, h, i) },
+        Kind("radio", "Radio", "Live Indian FM: your station, play and next", listOf(2 to 1, 4 to 1)) { c, h, i -> RadioWidget(c, h, i) },
     )
     fun find(id: String?) = kinds.firstOrNull { it.id == id }
 }
