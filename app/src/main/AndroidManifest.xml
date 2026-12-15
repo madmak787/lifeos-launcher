@@ -37,6 +37,12 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <!-- Command bar: "timer 25", "alarm 6:30" hand the alarm or timer to your clock app. -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- Caller screen (Settings → Caller screen; off until you turn it on, each asked for at that point) -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />        <!-- see that a call is ringing -->
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />           <!-- the ringing call's number -->
+    <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />      <!-- answer / decline buttons -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />           <!-- optional: caller's name -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />     <!-- open the caller screen when a call arrives -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />                                     <!-- scroll meter, most-used sort -->
 
@@ -130,6 +136,23 @@
             android:excludeFromRecents="true"
             android:taskAffinity="me.khanamir.lifeos.standby"
             android:theme="@style/Theme.LifeOS.Standby" />
+
+        <!-- Caller screen -->
+        <activity
+            android:name=".call.CallScreenActivity"
+            android:exported="false"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:taskAffinity="me.khanamir.lifeos.call"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.LifeOS.Standby" />
+        <receiver android:name=".call.CallReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.PHONE_STATE" />
+            </intent-filter>
+        </receiver>
 
         <!-- The same face as Android's screen saver (Settings > Display > Screen saver). Only the system can bind it. -->
         <service

@@ -99,6 +99,14 @@ class Prefs private constructor(ctx: Context) {
     var ccCritters by b("ccCritters", true)
     var calmOnLowBattery by b("calmOnLowBattery", true)
     var moments by b("moments", true)
+    // Caller screen (off until turned on; see call/CallScreen.kt).
+    var callScreen by b("callScreen", false)
+    var callTorch by b("callTorch", false)
+    var callSpeak by b("callSpeak", false)
+    var callMix by s("callMix", me.khanamir.lifeos.call.CallLooks.DEFAULT_MIX)
+    var callVideos by s("callVideos", "[]")
+    var callContacts by s("callContacts", "{}")
+    var callLast by s("callLast", "")
     var userName by s("userName", "")
     var livingBg by i("livingBg", 0)   // 0 off, 1 glow over wallpaper, 2 replace wallpaper
     var focusRestFolders: Set<String> get() = sp.getStringSet("focusRestFolders", setOf("social", "entertainment", "games"))!!.toSet(); set(v) = put { putStringSet("focusRestFolders", v) }

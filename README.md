@@ -32,6 +32,14 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Caller screen (v2.25)
+Off until you turn it on in Settings → Caller screen. When a call rings, a dancing clip plays full screen, muted (your ringtone plays as usual), behind the caller's name and number.
+- **Clips**: two built-in 3D clips (Robot buddy, Purple monster), plus any videos you add from your phone. Vertical 9:16 clips that loop look best. Rename or remove your own anytime.
+- **Random or per contact**: each call picks from the random mix, never the same clip twice in a row. Or give a contact their own clip.
+- **Answer** by swiping the green button up (no pocket answers). **Decline** with the red button, or decline with a quick text that opens your messages app with the reply typed in. **Phone screen** switches to your phone app's own screen.
+- Optional: the torch blinks while ringing, and the caller's name is spoken.
+- Needs phone access and Display over other apps; on vivo also allow "Display pop-up windows while running in the background". A second call while you're talking is left to your phone app.
+
 ### Player bar, lyrics everywhere, search elsewhere (v2.24)
 - **Music screen player bar**: elapsed and total time, a seek line you drag, and previous, play/pause and next. It works for any app's music (YouTube, Spotify, LIFE.OS) through its media session. It dims after a few seconds; a tap brings it back. The snake and DJ lights stay as they were.
 - **Lyrics in your language**: Hindi songs show Hindi (Devanagari, or romanised Hindi when that's all that exists) and English songs show English. Urdu or Arabic copies are skipped unless you pick *Any* under Settings → Lyrics language. Right-to-left lines are laid out right to left.
@@ -289,7 +297,11 @@ At a Glance · Clock · Watch face · Now playing · Month · Battery · any And
 | Device admin (force-lock only) | Off until you allow it | Gesture to lock the screen. Can't wipe or read anything; disable before uninstalling |
 | Bind widget | Asked per app | Placing other apps' widgets |
 
-Never requested: location, contacts, SMS, calls, camera, microphone, files/photos, calendar data, accounts, accessibility, overlay, `QUERY_ALL_PACKAGES`. To list your apps, the manifest declares only a `<queries>` entry for apps with a launcher icon, the standard way launchers do it.
+| `READ_PHONE_STATE`, `READ_CALL_LOG`, `ANSWER_PHONE_CALLS` | Off until you turn on the Caller screen | See that a call is ringing and its number, and answer or decline it from the caller screen. Call history isn't read; nothing is stored or sent |
+| `READ_CONTACTS` | Optional, asked with the Caller screen | Shows the caller's name. Only the ringing number is looked up |
+| `SYSTEM_ALERT_WINDOW` (Display over other apps) | Off until you allow it for the Caller screen | Android's only way for an app that isn't your phone app to open a screen when a call arrives. Used for that alone |
+
+Never requested: location, SMS, camera, files/photos, calendar data, accounts, accessibility, `QUERY_ALL_PACKAGES`. To list your apps, the manifest declares only a `<queries>` entry for apps with a launcher icon, the standard way launchers do it.
 
 CI checks every release: the offline build fails if `INTERNET` appears; the standard build fails if it adds anything except `INTERNET`. Releases list checksums, the signing certificate and exact permissions. See [SECURITY.md](SECURITY.md). Settings stay on the phone, excluded from Google backup and device transfer.
 

@@ -15,6 +15,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import me.khanamir.lifeos.call.CallLooks
+import me.khanamir.lifeos.call.CallScreenActivity
 import me.khanamir.lifeos.data.Actions
 import me.khanamir.lifeos.data.AppRepository
 import me.khanamir.lifeos.data.Backup
@@ -354,6 +356,8 @@ class SettingsActivity : Activity() {
             if (!me.khanamir.lifeos.lock.Locker.isActive(this)) me.khanamir.lifeos.lock.Locker.lock(this)?.let { startSafely(it) } }
         row("Preview", null, "Tap the snake to leave") { startActivity(Intent(this, me.khanamir.lifeos.standby.StandbyActivity::class.java).putExtra("demo", true)) }
 
+        callScreen()
+
         section("Standby and always-on", note = "Android doesn't let apps replace the lock screen or the built-in always-on display. LIFE.OS standby is a full always-on style screen you open with a gesture, as the screen saver while charging, or automatically on charge.")
         val clocks = listOf("Digital", "Analog", "Stacked", "Words")
         row("Clock", clocks[prefs.standbyStyle.coerceIn(0, 3)]) { choose("Standby clock", clocks, prefs.standbyStyle) { prefs.standbyStyle = it } }
@@ -389,8 +393,8 @@ class SettingsActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33) row("Restricted settings", null, "If notification access is greyed out: App info → ⋮ → Allow restricted settings") {
             startSafely(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
         row("Granted at install", null, "Network state (status bar icons), expand status bar, request uninstall, biometrics, vibrate" + if (News.available(this)) ", internet (Discover, music, weather and speed widgets)" else "", onTap = null)
-        row("Asked only when you use a feature", null, "Microphone (music sync, room music, voice notes), music files (offline MP3s), notifications (music player, job alerts, visualizer on lock), usage access (screen time, suggestions, data used today)", onTap = null)
-        row("Never requested", null, "Location, contacts, SMS, calls, camera, photos and videos, accessibility, draw over apps, all-apps query", onTap = null)
+        row("Asked only when you use a feature", null, "Microphone (music sync, room music, voice notes), music files (offline MP3s), notifications (music player, job alerts, visualizer on lock), usage access (screen time, suggestions, data used today). Caller screen only, when you turn it on: phone and call log (see a call ringing and its number, answer, decline), contacts (caller names), display over other apps (show the screen when a call arrives)", onTap = null)
+        row("Never requested", null, "Location, SMS, camera, photos and videos, accessibility, all-apps query", onTap = null)
 
         section("Backup", note = "A backup holds settings, layout, notes, habits, job tracker and player history. Voice-memo audio and widgets from other apps aren't included.")
         val auto = prefs.autoBackupUri.isNotBlank(); val last = Backup.lastAuto(this)
@@ -444,6 +448,116 @@ class SettingsActivity : Activity() {
         LayoutStore.save(this, l)
     }
 
+    // Caller screen ---------------------------------------------------------------------------
+    private var pendingContact: Pair<String, String>? = null   // name, number waiting for a new video
+
+    private fun callScreen() {
+        section("Caller screen", key = "call", note = "When a call rings, a dancing clip plays full screen behind the caller's name. Swipe up to answer, tap red to decline, or decline with a quick text. A random clip on each call, or a fixed one for a contact. Needs phone access and Display over other apps; nothing is recorded or sent.")
+        toggle("Caller screen", prefs.callScreen) { on -> prefs.callScreen = on; if (on) callPerms() }
+        if (prefs.callScreen) {
+            row("Phone access", if (CallLooks.phoneOk(this)) "Allowed" else "Tap to allow", "See that a call is ringing and who it's from, answer and decline") {
+                @Suppress("DEPRECATION") requestPermissions(CallLooks.PHONE_PERMS, REQ_CALL_PERMS) }
+            row("Display over other apps", if (CallLooks.overlayOk(this)) "Allowed" else "Tap to allow", "Lets the caller screen open when a call arrives") {
+                startSafely(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
+            row("Contact names", if (CallLooks.contactsOk(this)) "Allowed" else "Optional", "Shows callers by their name in your contacts. Names you set under Per contact show either way") {
+                @Suppress("DEPRECATION") requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS), REQ_CALL_PERMS) }
+            if (Build.MANUFACTURER.equals("vivo", true)) row("On vivo phones", null, "If it doesn't appear on a call: App info → Permissions → allow \"Display pop-up windows while running in the background\" and \"Display on lock screen\"") {
+                startSafely(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+        }
+        row("Clips", "${CallLooks.allVideos(this).size}", "Built-in clips and your own videos. Add more anytime") { clipsSheet() }
+        val mix = CallLooks.mix(this)
+        val inMix = CallLooks.BUILTIN.count { it.uri in mix } + (if (CallLooks.VIDEOS in mix) CallLooks.videos(this).size else 0) + CallLooks.NAMES.keys.count { it in mix }
+        row("Random mix", "$inMix in the mix", "What a call can play when the caller has no clip of their own") { mixSheet() }
+        row("Per contact", CallLooks.contacts(this).size.let { if (it == 0) "None" else "$it" }, "Give someone their own clip") { contactsSheet() }
+        row("Preview", null, "See a random pick, as on a call") { preview(CallLooks.pick(this, null)) }
+        toggle("Torch blinks while ringing", prefs.callTorch) { prefs.callTorch = it }
+        toggle("Say the caller's name", prefs.callSpeak) { prefs.callSpeak = it }
+    }
+
+    private fun callPerms() {
+        if (!CallLooks.phoneOk(this)) @Suppress("DEPRECATION") requestPermissions(CallLooks.PHONE_PERMS + android.Manifest.permission.READ_CONTACTS, REQ_CALL_PERMS)
+        else if (!CallLooks.overlayOk(this)) { Snack.show(root, "Allow LIFE.OS to display over other apps"); startSafely(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        @Suppress("DEPRECATION") super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_CALL_PERMS) { if (CallLooks.phoneOk(this) && !CallLooks.overlayOk(this)) callPerms(); build() }
+    }
+
+    private fun preview(style: String) = startSafely(Intent(this, CallScreenActivity::class.java).putExtra("preview", true).putExtra("style", style))
+
+    private fun addVideo() = try {
+        @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("video/*")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION), REQ_CALL_VIDEO)
+    } catch (e: Exception) { Snack.show(root, "No file picker on this phone") }
+
+    private fun clipsSheet() {
+        val s = Sheet(root).title("Clips", "Muted and looping; your ringtone plays as usual")
+        CallLooks.allVideos(this).forEach { v ->
+            val mine = !v.uri.startsWith("res:")
+            s.item(v.name, if (mine) "Your video" else "Built in", glyph = Glyphs.PLAY) {
+                val t = Sheet(root).title(v.name)
+                t.item("Preview") { preview("v:" + v.uri) }
+                if (mine) t.item("Rename") { renameVideo(v) }
+                if (mine) t.item("Remove", "Takes it off LIFE.OS; the file stays on your phone", danger = true) {
+                    CallLooks.setVideos(this, CallLooks.videos(this).filter { it.uri != v.uri })
+                    try { contentResolver.releasePersistableUriPermission(Uri.parse(v.uri), Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (e: Exception) {}
+                    changed() }
+                t.show()
+            }
+        }
+        s.item("Add a video", "Vertical (9:16) clips look best. A few seconds that loop well", glyph = Glyphs.PLUS) { pendingContact = null; addVideo() }
+        s.show()
+    }
+
+    private fun renameVideo(v: CallLooks.Video) {
+        val e = android.widget.EditText(this).apply { Theme.style(this, p.text1, 16f); setText(v.name); setSingleLine(); setPadding(Theme.dpi(20), Theme.dpi(12), Theme.dpi(20), Theme.dpi(12)) }
+        android.app.AlertDialog.Builder(this).setTitle("Rename clip").setView(e).setPositiveButton("Save") { _, _ ->
+            val n = e.text.toString().trim().ifEmpty { v.name }
+            CallLooks.setVideos(this, CallLooks.videos(this).map { if (it.uri == v.uri) CallLooks.Video(it.uri, n) else it }); changed()
+        }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun mixSheet() {
+        val m = CallLooks.mix(this).toMutableSet()
+        fun flip(k: String) { if (!m.remove(k)) m.add(k); prefs.callMix = m.joinToString(","); changed(); mixSheet() }
+        val s = Sheet(root).title("Random mix", "Each call picks one of these, never the same twice in a row")
+        CallLooks.BUILTIN.forEach { v -> s.item(v.name, "Built-in clip", checked = v.uri in m) { flip(v.uri) } }
+        s.item("Your videos", CallLooks.videos(this).size.let { if (it == 0) "None added yet" else "$it added" }, checked = CallLooks.VIDEOS in m) { flip(CallLooks.VIDEOS) }
+        CallLooks.NAMES.forEach { (k, n) -> s.item(n, "Basic, drawn in the app", checked = k in m) { flip(k) } }
+        s.show()
+    }
+
+    private fun contactsSheet() {
+        val s = Sheet(root).title("Per contact", "These callers always get their own clip")
+        CallLooks.contacts(this).forEach { a ->
+            s.item(a.name.ifBlank { a.number }, CallLooks.label(this, a.style)) {
+                val t = Sheet(root).title(a.name.ifBlank { a.number }, a.number)
+                t.item("Change clip") { styleSheet(a.name, a.number) }
+                t.item("Preview") { preview(if (a.style == CallLooks.RANDOM) CallLooks.pick(this, null) else a.style) }
+                t.item("Remove", danger = true) { CallLooks.assign(this, a.name, a.number, null); changed() }
+                t.show()
+            }
+        }
+        s.item("Add a contact", glyph = Glyphs.PLUS) {
+            try { @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_PICK, android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI), REQ_CALL_CONTACT) }
+            catch (e: Exception) { Snack.show(root, "No contacts app on this phone") }
+        }
+        s.show()
+    }
+
+    private fun styleSheet(name: String, number: String) {
+        val cur = CallLooks.forNumber(this, number)?.style
+        val s = Sheet(root).title("Clip for ${name.ifBlank { number }}")
+        fun set(st: String) { CallLooks.assign(this, name, number, st); changed() }
+        s.item("Random", "Something from the random mix", checked = cur == CallLooks.RANDOM) { set(CallLooks.RANDOM) }
+        CallLooks.allVideos(this).forEach { v -> s.item(v.name, if (v.uri.startsWith("res:")) "Built in" else "Your video", checked = cur == "v:" + v.uri) { set("v:" + v.uri) } }
+        CallLooks.NAMES.forEach { (k, n) -> s.item(n, checked = cur == k) { set(k) } }
+        s.item("Add a new video for them", glyph = Glyphs.PLUS) { pendingContact = name to number; addVideo() }
+        s.show()
+    }
+
     private fun startSafely(i: Intent) { try { startActivity(i) } catch (e: Exception) { Snack.show(root, "Not available on this phone") } }
 
     @Deprecated("Deprecated in Java")
@@ -452,11 +566,25 @@ class SettingsActivity : Activity() {
         val uri = data?.data ?: return
         if (resultCode != RESULT_OK) return
         when (requestCode) {
+            REQ_CALL_VIDEO -> {
+                try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (e: Exception) {}
+                var name = "My video"
+                try { contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) name = it.getString(0).substringBeforeLast('.').take(40) } } catch (e: Exception) {}
+                val l = CallLooks.videos(this).filter { it.uri != uri.toString() } + CallLooks.Video(uri.toString(), name)
+                CallLooks.setVideos(this, l)
+                pendingContact?.let { (n, num) -> CallLooks.assign(this, n, num, "v:$uri") }; pendingContact = null
+                Snack.show(root, "Added $name"); changed()
+            }
+            REQ_CALL_CONTACT -> {
+                var name = ""; var num = ""
+                try { contentResolver.query(uri, arrayOf(android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER), null, null, null)?.use { if (it.moveToFirst()) { name = it.getString(0) ?: ""; num = it.getString(1) ?: "" } } } catch (e: Exception) {}
+                if (CallLooks.key(num).isEmpty()) Snack.show(root, "That contact has no phone number") else styleSheet(name, num)
+            }
             REQ_EXPORT -> Snack.show(root, if (Backup.export(this, uri)) "Exported" else "Export failed")
             REQ_AUTO -> { Backup.setAuto(this, uri); Snack.show(root, if (Backup.lastAuto(this)?.second == true) "Weekly backup on. First copy saved" else "Weekly backup on, but the first save failed"); changed() }
             REQ_IMPORT -> { val ok = Backup.import(this, uri); Snack.show(root, if (ok) "Imported" else "That isn't a LIFE.OS config"); if (ok) changed() }
         }
     }
 
-    companion object { const val REQ_EXPORT = 21; const val REQ_IMPORT = 22; const val REQ_AUTO = 23 }
+    companion object { const val REQ_EXPORT = 21; const val REQ_IMPORT = 22; const val REQ_AUTO = 23; const val REQ_CALL_VIDEO = 24; const val REQ_CALL_CONTACT = 25; const val REQ_CALL_PERMS = 26 }
 }
