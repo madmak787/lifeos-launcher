@@ -301,7 +301,10 @@ class Pager(ctx: Context) : ViewGroup(ctx) {
     var effect = 0
     private val scroller = OverScroller(ctx, Theme.EASE)
     private val slop = ViewConfiguration.get(ctx).scaledTouchSlop
-    private val minFling = ViewConfiguration.get(ctx).scaledMinimumFlingVelocity * 4
+    private val minFling = ViewConfiguration.get(ctx).scaledMinimumFlingVelocity * 2
+    private val maxFling = ViewConfiguration.get(ctx).scaledMaximumFlingVelocity
+    private var fx = 0f        // scroll position while dragging, kept as a float so slow drags don't stutter
+    private var childScrolls = false
     private var downX = 0f; private var downY = 0f; private var lastX = 0f
     private var dragging = false
     private var vt: VelocityTracker? = null
@@ -329,6 +332,9 @@ class Pager(ctx: Context) : ViewGroup(ctx) {
         if (width == 0) return
         for (i in 0 until childCount) {
             val v = getChildAt(i)
+            // Pages that are fully off screen are hidden, so their animations (games, buddy) pause while you swipe.
+            val vis = abs(i * width - l) < width
+            if (vis != (v.visibility == View.VISIBLE)) v.visibility = if (vis) View.VISIBLE else View.INVISIBLE
             val f = ((i * width - l).toFloat() / width).coerceIn(-1f, 1f)   // -1 left .. 0 centre .. 1 right
             when (effect) {
                 1 -> { val s = 1f - abs(f) * 0.12f; v.scaleX = s; v.scaleY = s; v.alpha = 1f - abs(f) * 0.6f }
@@ -342,14 +348,21 @@ class Pager(ctx: Context) : ViewGroup(ctx) {
         if (locked) return false
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                downX = e.x; downY = e.y; lastX = e.x; dragging = false
-                if (!scroller.isFinished) { scroller.abortAnimation(); dragging = true }
+                downX = e.x; downY = e.y; lastX = e.x; dragging = false; childScrolls = false; fx = scrollX.toFloat()
+                if (!scroller.isFinished) { scroller.abortAnimation(); dragging = true; fx = scrollX.toFloat() }
                 vt?.recycle(); vt = VelocityTracker.obtain(); vt?.addMovement(e)
             }
             MotionEvent.ACTION_MOVE -> {
                 vt?.addMovement(e)
                 val dx = abs(e.x - downX); val dy = abs(e.y - downY)
-                if ((childCount > 1 || (onPullRight != null && e.x > downX) || (onPullLeft != null && e.x < downX)) && e.pointerCount == 1 && dx > slop && dx > dy * 1.2f) { dragging = true; lastX = e.x; parent.requestDisallowInterceptTouchEvent(true) }
+                if (!childScrolls && dx > slop && dx > dy * 1.2f) {
+                    // A sideways list under the finger (like the game list) scrolls itself; the page moves once it reaches its end.
+                    val dir = if (e.x < downX) 1 else -1
+                    if (canScrollAt(this, downX + scrollX, downY, dir)) childScrolls = true
+                }
+                if (!childScrolls && (childCount > 1 || (onPullRight != null && e.x > downX) || (onPullLeft != null && e.x < downX)) && e.pointerCount == 1 && dx > slop && dx > dy * 1.2f) {
+                    dragging = true; lastX = e.x; fx = scrollX.toFloat(); parent.requestDisallowInterceptTouchEvent(true)
+                }
             }
         }
         return dragging
@@ -363,10 +376,10 @@ class Pager(ctx: Context) : ViewGroup(ctx) {
             MotionEvent.ACTION_MOVE -> {
                 if (!dragging && abs(e.x - downX) > slop) dragging = true
                 if (dragging) {
-                    val max = (childCount - 1) * width
-                    var nx = scrollX + (lastX - e.x).toInt()
-                    if (nx < 0 || nx > max) nx = scrollX + ((lastX - e.x) / 3).toInt()
-                    scrollTo(nx, 0)
+                    val max = ((childCount - 1) * width).toFloat()
+                    val d = lastX - e.x
+                    fx += if (fx + d < 0 || fx + d > max) d / 3 else d     // rubber band past the ends
+                    scrollTo(Math.round(fx), 0)
                 }
                 lastX = e.x
             }
@@ -377,7 +390,10 @@ class Pager(ctx: Context) : ViewGroup(ctx) {
                 if (!infinite || childCount <= 1) if (current == childCount - 1 && onPullLeft != null && (scrollX > last + Theme.dp(24) || (scrollX > last && v < -minFling))) { snapTo(current); vt?.recycle(); vt = null; dragging = false; onPullLeft?.invoke(); return true }
                 if (current == 0 && onPullRight != null && (scrollX < -Theme.dp(24) || (scrollX < 0 && v > minFling))) { snapTo(0); vt?.recycle(); vt = null; dragging = false; onPullRight?.invoke(); return true }
                 var target = Math.round(scrollX.toFloat() / width.coerceAtLeast(1))
-                if (abs(v) > minFling) target = if (v < 0) current + 1 else current - 1
+                // A flick goes to the next page in the direction it was thrown, from wherever the page is.
+                if (abs(v) > minFling) { val pos = scrollX.toFloat() / width.coerceAtLeast(1); target = if (v < 0) kotlin.math.ceil(pos).toInt() else kotlin.math.floor(pos).toInt()
+                    if (target == current && abs(pos - current) < 0.02f) target = if (v < 0) current + 1 else current - 1 }
+                flingV = abs(v).coerceAtMost(maxFling.toFloat())
                 if (infinite && childCount > 1) {
                     if (target >= childCount) { jump(0); return true }
                     if (target < 0) { jump(childCount - 1); return true }
@@ -399,11 +415,32 @@ class Pager(ctx: Context) : ViewGroup(ctx) {
         val changed = p != current
         current = p
         val dx = p * width - scrollX
-        if (animate && width > 0) { scroller.startScroll(scrollX, 0, dx, 0, 340); postInvalidateOnAnimation() } else scrollTo(p * width, 0)
+        if (animate && width > 0 && dx != 0) {
+            // Duration follows the distance left and how fast it was thrown, so a flick finishes quickly and smoothly.
+            val dist = abs(dx).toFloat()
+            val ms = if (flingV > minFling) (dist / flingV * 1000f * 1.6f) else 180f + 200f * dist / width
+            scroller.startScroll(scrollX, 0, dx, 0, ms.toInt().coerceIn(140, 380)); postInvalidateOnAnimation()
+        } else scrollTo(p * width, 0)
+        flingV = 0f
         if (changed) onPageChanged?.invoke(p)
     }
 
+    private var flingV = 0f
+
     override fun computeScroll() { if (scroller.computeScrollOffset()) { scrollTo(scroller.currX, 0); postInvalidateOnAnimation() } }
+
+    /** Is there a view under (x, y) — in this view's content coordinates — that can still scroll sideways in [dir]? */
+    private fun canScrollAt(g: ViewGroup, x: Float, y: Float, dir: Int): Boolean {
+        for (i in g.childCount - 1 downTo 0) {
+            val c = g.getChildAt(i)
+            if (c.visibility != View.VISIBLE) continue
+            if (x < c.left || x >= c.right || y < c.top || y >= c.bottom) continue
+            val cx = x - c.left + c.scrollX; val cy = y - c.top + c.scrollY
+            if (c !== this && c.canScrollHorizontally(dir) && c !is Pager) return true
+            if (c is ViewGroup && canScrollAt(c, cx, cy, dir)) return true
+        }
+        return false
+    }
 
     fun page(i: Int) = getChildAt(i) as? CellLayout
 }
