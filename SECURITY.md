@@ -50,7 +50,7 @@ microphone only while its screen is showing and the phone itself plays nothing. 
 its green microphone dot while this runs. Turn it off in Settings, Music visualizer.
 
 ## Lyrics on the visualizer
-The title and artist of the playing song are sent to lrclib.net to fetch synced lyrics (standard build only),
+The title and artist of the playing song are sent to lrclib.net (and, if it has nothing, api.lrcmux.dev) to fetch synced lyrics (standard build only),
 the same lookup the player's lyrics already use. Off switch: Settings, Music visualizer, Lyrics.
 
 ## Utility widgets (v2.17, standard build)
