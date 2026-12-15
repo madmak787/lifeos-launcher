@@ -77,6 +77,9 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Pompom in 3D (v2.28)
+Pompom is now the real 3D plush character from the reference sheet, from rendered clips cut out of a green screen (transparent animated WebP, ~6 MB in all): sitting and standing idles, walk and run, sleep, dance, jump, giggle, wave, curious and roll. Everything he does still comes from LIFE.OS: tap the grass to send him walking (running if it's far), double-tap to jump, tap a few times to make him giggle, press and hold to pet, pick him up and throw him (he tumbles when he lands from high), music makes him dance, and at night he sleeps. More clips (lying down, expressions) slot in as they're made.
+
 ### Setup guide (v2.27)
 A short guide on first launch: make LIFE.OS your home app, pick a home style and colour, add your birth date for the life line, the two optional permissions explained, your gestures, and features worth a look. Every step can be skipped. Run it again from Settings → About → Setup guide. After each update, a one-time "What's new" lists the highlights.
 

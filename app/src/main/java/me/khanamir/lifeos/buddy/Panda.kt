@@ -81,6 +81,11 @@ class PandaView(ctx: Context) : View(ctx), SensorEventListener {
     private var active = false
     private val sm = ctx.getSystemService(SensorManager::class.java)
     private val garden = Garden()
+    /** Pompom's rendered 3D clips. When they're there, they replace the drawn panda entirely. */
+    private val clips = PompomClips(ctx)
+    private var oneShot: String? = null; private var oneShotUntil = 0L; private var tumbleUntil = 0L
+    private var clipNow = ""; private var clipAt = 0L; private var restartClip = false
+    private fun play(name: String) { if (!clips.ok) return; val now = SystemClock.uptimeMillis(); oneShot = name; oneShotUntil = now + (PompomClips.LENGTH[name] ?: 3000L); restartClip = true }
 
     // ---- Placement and physics ----
     private var U = 0f
@@ -138,13 +143,14 @@ class PandaView(ctx: Context) : View(ctx), SensorEventListener {
             val o = prefs.json("pompom"); val away = System.currentTimeMillis() - o.optLong("seen"); val first = !o.has("seen")
             o.put("seen", System.currentTimeMillis()).put("visits", o.optInt("visits") + 1); prefs.setJson("pompom", o)
             readWeather()
+            clips.preload("sit", "stand", "held")
             if (!asleep && !first) when {
                 away > 2 * 86_400_000L -> { setMood(PMood.SAD, 1800); postDelayed({ greet() }, 1900) }
                 away > 3 * 3_600_000L && LocalTime.now().hour in 8..20 -> photo()
                 away > 60_000 -> greet()
             } else if (first) greet()
             last = 0L; postInvalidateOnAnimation()
-        } else sm?.unregisterListener(this)
+        } else { sm?.unregisterListener(this); clips.stop() }
     }
     override fun onDetachedFromWindow() { sm?.unregisterListener(this); super.onDetachedFromWindow() }
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { super.onSizeChanged(w, h, ow, oh); U = min(w, h) * 0.56f; if (x == 0f) x = w / 2f }
@@ -172,9 +178,9 @@ class PandaView(ctx: Context) : View(ctx), SensorEventListener {
     private fun setMood(m: PMood, ms: Long) { mood = m; moodUntil = SystemClock.uptimeMillis() + ms }
     private fun say(t: String, ms: Long = 1600) { bubble = t; bubbleUntil = SystemClock.uptimeMillis() + ms }
     private fun hold(p: Prop, ms: Long) { prop = p; propUntil = SystemClock.uptimeMillis() + ms }
-    private fun greet() { setMood(PMood.HAPPY, 2600); waveUntil = SystemClock.uptimeMillis() + 2000; say(if (LocalTime.now().hour < 12) "good morning" else "hi"); earL.kick(6f); earR.kick(-6f) }
+    private fun greet() { play("wave"); setMood(PMood.HAPPY, 2600); waveUntil = SystemClock.uptimeMillis() + 2000; say(if (LocalTime.now().hour < 12) "good morning" else "hi"); earL.kick(6f); earR.kick(-6f) }
     private fun photo() { pose = Pose.SIT; hold(Prop.CAMERA, 2600); setMood(PMood.EXCITED, 2600); say("say cheese", 1400); postDelayed({ flashAt = SystemClock.uptimeMillis(); haptic(false) }, 1500) }
-    private fun hop(p: Float) { if (!airborne && !held) { vLift = U * 3.6f * p; airborne = true; fallFrom = 0f; squash.kick(-3f * p) } }
+    private fun hop(p: Float) { if (clips.ok && !airborne && !held) { play("jump"); squash.kick(-2f * p); return }; if (!airborne && !held) { vLift = U * 3.6f * p; airborne = true; fallFrom = 0f; squash.kick(-3f * p) } }
     private fun haptic(strong: Boolean) = performHapticFeedback(if (strong) HapticFeedbackConstants.LONG_PRESS else HapticFeedbackConstants.CLOCK_TICK)
     private fun spawn(kind: Int, n: Int) {
         val now = SystemClock.uptimeMillis(); val s = U * scaleAt(depth)
@@ -225,7 +231,7 @@ class PandaView(ctx: Context) : View(ctx), SensorEventListener {
 
     private fun tap(px: Float, py: Float, now: Long) {
         val ear = onEar(px, py)
-        if (ear != 0) { (if (ear < 0) earL else earR).kick(18f); setMood(PMood.SURPRISED, 900); haptic(false); postDelayed({ if (mood == PMood.SURPRISED) setMood(PMood.HAPPY, 1200) }, 900); return }
+        if (ear != 0) { play("curious"); (if (ear < 0) earL else earR).kick(18f); setMood(PMood.SURPRISED, 900); haptic(false); postDelayed({ if (mood == PMood.SURPRISED) setMood(PMood.HAPPY, 1200) }, 900); return }
         if (hit(px, py)) {
             if (now - lastTap < 320) { lastTap = 0L; pose = Pose.STAND; hop(1f); setMood(PMood.EXCITED, 1500); spawn(3, 4); haptic(true); return }
             lastTap = now
@@ -233,8 +239,8 @@ class PandaView(ctx: Context) : View(ctx), SensorEventListener {
             squash.kick(4f + taps.size); lean.kick(if (px < x) -60f else 60f); haptic(false)
             when {
                 taps.size >= 8 -> { setMood(PMood.MISCHIEVOUS, 2600); say("my turn", 1500); taps.clear() }
-                taps.size >= 5 -> { pose = Pose.BACK; backUntil = now + 2200; setMood(PMood.EXCITED, 2200); spawn(3, 5); say("hahaha", 1500) }
-                taps.size >= 3 -> { setMood(PMood.EXCITED, 1500); spawn(3, 2) }
+                taps.size >= 5 -> { if (clips.ok) play("giggle") else { pose = Pose.BACK; backUntil = now + 2200 }; setMood(PMood.EXCITED, 2200); spawn(3, 5); say("hahaha", 1500) }
+                taps.size >= 3 -> { play("giggle"); setMood(PMood.EXCITED, 1500); spawn(3, 2) }
                 else -> { setMood(PMood.HAPPY, 1300) }
             }
             return
@@ -288,10 +294,10 @@ class PandaView(ctx: Context) : View(ctx), SensorEventListener {
         if (!held && !airborne && walkTo == null && rolling == 0f && !asleep && !petting && now > nextIdleAct && pose == Pose.SIT && !music) {
             nextIdleAct = now + 9000 + (Math.random() * 9000).toLong()
             when ((Math.random() * (if (scarf) 6 else 5)).toInt()) {
-                0 -> { lookX = if (Math.random() < 0.5) 0f else width.toFloat(); lookY = groundTop() * 0.5f; lookUntil = now + 2500; setMood(PMood.CURIOUS, 2500) }
-                1 -> { setMood(PMood.THINKING, 3200); say("hmm", 1200) }
+                0 -> { play("curious"); lookX = if (Math.random() < 0.5) 0f else width.toFloat(); lookY = groundTop() * 0.5f; lookUntil = now + 2500; setMood(PMood.CURIOUS, 2500) }
+                1 -> { play("curious"); setMood(PMood.THINKING, 3200); say("hmm", 1200) }
                 2 -> { hold(Prop.BOOK, 7000); setMood(PMood.FOCUSED, 7000) }
-                3 -> if (now - idleSince > 40_000) { pose = Pose.LIE; setMood(PMood.CALM, 8000) } else { waveUntil = now + 1600; setMood(PMood.HAPPY, 1600) }
+                3 -> if (now - idleSince > 40_000) { pose = Pose.LIE; setMood(PMood.CALM, 8000) } else { play("wave"); waveUntil = now + 1600; setMood(PMood.HAPPY, 1600) }
                 4 -> { walkTo = U * 0.4f + Math.random().toFloat() * (width - U * 0.8f); walkDepthTo = Math.random().toFloat(); running = false; pose = Pose.STAND }
                 else -> { hold(Prop.TEA, 6000); setMood(PMood.CALM, 6000) }
             }
@@ -315,7 +321,7 @@ class PandaView(ctx: Context) : View(ctx), SensorEventListener {
                     if (impact > Theme.dp(700)) { vLift = impact * 0.3f; vx *= 0.6f; haptic(true) }
                     else {
                         airborne = false; vLift = 0f; vx = 0f
-                        if (fallFrom > U * 0.9f) { pose = Pose.BACK; backUntil = now + 1600; dizzyUntil = now + 2400; setMood(PMood.DIZZY, 2400); spawn(5, 5) }
+                        if (fallFrom > U * 0.9f) { pose = Pose.BACK; backUntil = now + 1600; dizzyUntil = now + 2400; setMood(PMood.DIZZY, 2400); spawn(5, 5); if (clips.ok) { tumbleUntil = now + 4000; restartClip = true } }
                         else { pose = Pose.SIT; if (mood == PMood.SCARED) setMood(PMood.HAPPY, 1400) }
                     }
                     earL.kick(-8f); earR.kick(8f)
@@ -373,6 +379,37 @@ class PandaView(ctx: Context) : View(ctx), SensorEventListener {
     // ======================================================================================================
     // Drawing
     // ======================================================================================================
+    /** Which clip fits what Pompom is doing right now. */
+    private fun clipFor(now: Long): String = when {
+        held || airborne -> "held"
+        rolling != 0f || now < tumbleUntil -> "roll"
+        oneShot != null && now < oneShotUntil -> oneShot!!
+        walkTo != null -> if (running) "run" else "walk"
+        asleep || pose == Pose.LIE -> "sleep"
+        petting -> "giggle"
+        music -> "dance"
+        pose == Pose.STAND -> "stand"
+        else -> "sit"
+    }
+
+    /** Draws the rendered clip with its feet on the ground (or in the hand), squash and lean on top. */
+    private fun clip(c: Canvas, now: Long, s: Float, gy: Float, sx: Float, sy: Float) {
+        val name = clipFor(now)
+        if (oneShot != null && now >= oneShotUntil) oneShot = null
+        // Clips that play once but are wanted for longer (dancing to music, giggling while petted) start over.
+        var restart = restartClip || name != clipNow
+        if (!restart && name !in PompomClips.LOOPS && name != "held" && now - clipAt > (PompomClips.LENGTH[name] ?: 4000L)) restart = true
+        if (restart) { clipAt = now; restartClip = false }
+        clipNow = name
+        val px = 0.95f * s / PompomClips.STAND_H
+        val feet = gy - lift
+        val mirror = (name == "walk" || name == "run") && walkTo != null && walkTo!! < x
+        c.save()
+        c.scale(sx, sy, x, feet)
+        if (name == "held") c.rotate((lean.v + sin(now / 140f) * 4f).coerceIn(-30f, 30f), x, feet - PompomClips.STAND_H * px * 0.6f)
+        clips.draw(c, name, x, feet, px, mirror, restart)
+        c.restore()
+    }
     /** A plush ball of fur: shaded fill (light from top-left) plus a ring of soft tufts so the edge looks fluffy. */
     private fun fuzzy(c: Canvas, cx: Float, cy: Float, rx: Float, ry: Float, base: Int, part: Int, light: Boolean) {
         val hi = if (light) 0xFFFFFFFF.toInt() else 0xFF4A4A4A.toInt()
@@ -401,6 +438,7 @@ class PandaView(ctx: Context) : View(ctx), SensorEventListener {
         c.save(); c.scale(1f, 0.26f, x, gy); c.drawCircle(x, gy, shR, pF); c.restore(); pF.shader = null
 
         val sq = squash.v.coerceIn(-0.35f, 0.35f); val sx = 1f + sq * 0.5f; val sy = 1f - sq * 0.5f
+        if (clips.ok) { clip(c, now, s, gy, sx, sy); if (clips.ok) return }
         val st = sit.v.coerceIn(0f, 1f); val ly = lie.v.coerceIn(0f, 1f); val bk = back.v.coerceIn(0f, 1f); val cu = curl.v.coerceIn(0f, 1f)
         c.save()
         c.translate(x, gy - lift)
