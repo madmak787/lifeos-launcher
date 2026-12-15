@@ -366,7 +366,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         extras.forEach { v -> (v.parent as? android.view.ViewGroup)?.removeView(v); pager.addView(v) }
         pager.onPageChanged = { p ->
             indicator?.page = p
-            if (p == pager.homeCount && gamesPage != null) gamesPage?.arrived() else gamesPage?.left()
+            if (gamesPage != null && p == pager.homeCount + extras.indexOf(gamesPage as View)) gamesPage?.arrived() else gamesPage?.left()
             buddyPage?.visibleNow = (buddyPage != null && p == pager.homeCount + extras.indexOf(buddyPage as View))
         }
         homeBox.addView(pager, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -389,8 +389,12 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
     private var buddyPage: me.khanamir.lifeos.buddy.BuddyPage? = null
     private fun extraPages(): List<View> {
         val out = ArrayList<View>()
-        if (prefs.gamesPage && !me.khanamir.lifeos.Rescue.safe(this)) { if (gamesPage == null) gamesPage = me.khanamir.lifeos.games.GamesPage(this); out.add(gamesPage!!) } else gamesPage = null
-        if (prefs.buddyPage && !me.khanamir.lifeos.Rescue.safe(this)) { if (buddyPage == null) buddyPage = me.khanamir.lifeos.buddy.BuddyPage(this); out.add(buddyPage!!) } else buddyPage = null
+        val safe = me.khanamir.lifeos.Rescue.safe(this)
+        if (prefs.gamesPage && !safe) { if (gamesPage == null) gamesPage = me.khanamir.lifeos.games.GamesPage(this) } else gamesPage = null
+        if (prefs.buddyPage && !safe) { if (buddyPage == null) buddyPage = me.khanamir.lifeos.buddy.BuddyPage(this) } else buddyPage = null
+        // Order from Settings → Extra pages.
+        val order = prefs.extraOrder.split(",").map { it.trim() }.let { if ("games" in it && "buddy" in it) it else listOf("games", "buddy") }
+        order.forEach { id -> when (id) { "games" -> gamesPage?.let { out.add(it) }; "buddy" -> buddyPage?.let { out.add(it) } } }
         return out
     }
 

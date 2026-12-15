@@ -270,9 +270,13 @@ class SettingsActivity : Activity() {
         toggle("Pull down again for Android's shade", prefs.ccPullShade) { prefs.ccPullShade = it }
         row("Tiles", "${prefs.ccTiles.split(",").count { it.isNotBlank() }}", "Pick tiles with the pencil at the top of Control Center. Long-press a tile for its full settings", onTap = null)
 
-        section("Play", note = "A page after your home pages with quick puzzles. Each game generates its levels and remembers yours; coming back after a while opens a different game.")
-        toggle("Games page", prefs.gamesPage) { prefs.gamesPage = it; prefs.bump() }
-        toggle("Radi page", prefs.buddyPage, "Your radish buddy on the very last page") { prefs.buddyPage = it; prefs.bump() }
+        section("Extra pages", note = "Pages after your home pages: Play (quick puzzles; each game remembers your level) and your character (Pompom the panda or Radi the radish). Turn each on or off and choose their order.")
+        toggle("Play page", prefs.gamesPage) { prefs.gamesPage = it; prefs.bump() }
+        toggle("Character page", prefs.buddyPage) { prefs.buddyPage = it; prefs.bump() }
+        row("Character", if (prefs.buddyWho == "radi") "Radi the radish" else "Pompom the panda", "Also switchable from the chip on the page") {
+            choose("Character", listOf("Pompom the panda", "Radi the radish"), if (prefs.buddyWho == "radi") 1 else 0) { prefs.buddyWho = if (it == 1) "radi" else "panda"; prefs.bump() } }
+        row("Order", if (prefs.extraOrder.startsWith("buddy")) "Character, then Play" else "Play, then character", "Which comes first after your home pages") {
+            choose("Order", listOf("Play, then character", "Character, then Play"), if (prefs.extraOrder.startsWith("buddy")) 1 else 0) { prefs.extraOrder = if (it == 1) "buddy,games" else "games,buddy"; prefs.bump() } }
         row("Reset game levels", null, "Every game starts again from level 1") {
             Sheet(root).title("Reset game levels?", "Every game goes back to level 1.").button("Cancel") {}.button("Reset", primary = true) { prefs.setJson("games", org.json.JSONObject()); Snack.show(root, "Levels reset") }.show() }
 

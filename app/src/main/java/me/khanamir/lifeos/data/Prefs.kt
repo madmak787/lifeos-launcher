@@ -78,7 +78,9 @@ class Prefs private constructor(ctx: Context) {
     var speedWifiOnly by b("speedWifiOnly", true)
     var useFahrenheit by b("useF", false)
     var gamesPage by b("gamesPage", true)     // Play page after the home pages
-    var buddyPage by b("buddyPage22", true)  // Radi, the radish buddy, on the very last page
+    var buddyPage by b("buddyPage22", true)  // the character page, after Play
+    var buddyWho by s("buddyWho", "panda")    // "panda" (Pompom) or "radi"
+    var extraOrder by s("extraOrder", "games,buddy")  // order of the pages after home
     var autoBackupUri by s("autoBackupUri", "")   // file picked for the weekly backup (content:// URI)
     var snakeDj by b("snakeDj", true)         // club lights behind the visualizer
     var snakeLyrics by b("snakeLyrics", true) // synced lyrics on the visualizer
