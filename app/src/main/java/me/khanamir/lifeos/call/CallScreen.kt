@@ -421,7 +421,6 @@ class CallScreenActivity : Activity() {
         setShowWhenLocked(true); setTurnScreenOn(true)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.statusBarColor = 0; window.navigationBarColor = 0
-        if (Build.VERSION.SDK_INT >= 30) { window.setDecorFitsSystemWindows(false); window.insetsController?.hide(android.view.WindowInsets.Type.navigationBars()); window.insetsController?.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE }
         CallFlow.screen = WeakReference(this)
         number = if (preview) null else CallFlow.number
         root = object : FrameLayout(this) {
@@ -456,6 +455,11 @@ class CallScreenActivity : Activity() {
         root.addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = Theme.dpi(40) })
         root.addView(hintV, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = Theme.dpi(18) })
         setContentView(root)
+        // Only after the content is set: before that, some phones (vivo) have no window decor yet and crash.
+        if (Build.VERSION.SDK_INT >= 30) try {
+            window.setDecorFitsSystemWindows(false)
+            window.insetsController?.let { it.hide(android.view.WindowInsets.Type.navigationBars()); it.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE }
+        } catch (e: Exception) { me.khanamir.lifeos.data.Diag.caught("caller screen bars", e) }
         showCaller()
         extras()
     }
