@@ -138,19 +138,52 @@ object Lyrics {
     class Line(val ms: Long, val text: String)
     private val cache = HashMap<String, List<Line>?>()
     fun clear() = synchronized(cache) { cache.clear() }
-    fun find(title: String, artist: String, durationMs: Long): List<Line>? {
+    /** Which script a text is mostly written in. */
+    enum class Script { LATIN, DEVANAGARI, ARABIC, OTHER }
+    fun scriptOf(text: String): Script {
+        var lat = 0; var dev = 0; var ara = 0; var oth = 0
+        for (ch in text) {
+            if (!Character.isLetter(ch)) continue
+            val c = ch.code
+            when {
+                c < 0x250 -> lat++
+                c in 0x900..0x97F || c in 0xA8E0..0xA8FF -> dev++
+                c in 0x600..0x6FF || c in 0x750..0x77F || c in 0x8A0..0x8FF || c in 0xFB50..0xFDFF || c in 0xFE70..0xFEFF -> ara++
+                else -> oth++
+            }
+        }
+        val m = maxOf(lat, dev, ara, oth)
+        return when { m == 0 -> Script.OTHER; m == lat -> Script.LATIN; m == dev -> Script.DEVANAGARI; m == ara -> Script.ARABIC; else -> Script.OTHER }
+    }
+
+    /**
+     * Lyrics for a song. Several people may have uploaded the same song in different scripts, so this keeps the
+     * versions written in a script you read (Hindi in Devanagari, or English and romanised Hindi in Latin letters,
+     * unless Settings allows any language), prefers time-synced ones, then the closest length. If no such version
+     * exists it returns no lyrics rather than show a script you didn't ask for.
+     */
+    fun find(title: String, artist: String, durationMs: Long, anyScript: Boolean = false): List<Line>? {
         val clean = title.replace(Regex("(?i)\\(official.*?\\)|\\[official.*?\\]|\\(lyric.*?\\)|\\(full video.*?\\)|official (music )?video|lyrical|full song|\\| .*$"), "").replace(Regex("\\s+"), " ").trim()
-        val key = "$clean|$artist"
-        if (cache.containsKey(key)) return cache[key]
+        val key = "$clean|$artist|$anyScript"
+        synchronized(cache) { if (cache.containsKey(key)) return cache[key] }
         val res = try {
-            val q = "https://lrclib.net/api/search?track_name=${MediaNet.enc(clean)}" + if (artist.isNotBlank() && !artist.contains("Topic") && !artist.contains("VEVO")) "&artist_name=${MediaNet.enc(artist.removeSuffix(" - Topic"))}" else ""
-            var a = JSONArray(MediaNet.get(q))
-            if (a.length() == 0) a = JSONArray(MediaNet.get("https://lrclib.net/api/search?q=${MediaNet.enc(clean)}"))
-            val best = (0 until a.length()).map { a.getJSONObject(it) }.filter { it.optString("syncedLyrics").isNotBlank() || it.optString("plainLyrics").isNotBlank() }
-                .minByOrNull { o -> if (durationMs > 0) kotlin.math.abs(o.optDouble("duration", 0.0) * 1000 - durationMs) else 0.0 }
-            best?.let { parse(it.optString("syncedLyrics").ifBlank { null }, it.optString("plainLyrics")) }
+            fun fetch(url: String) = JSONArray(MediaNet.get(url)).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+            val byArtist = if (artist.isNotBlank() && !artist.contains("Topic") && !artist.contains("VEVO"))
+                fetch("https://lrclib.net/api/search?track_name=${MediaNet.enc(clean)}&artist_name=${MediaNet.enc(artist.removeSuffix(" - Topic"))}") else emptyList()
+            fun ok(o: org.json.JSONObject): Boolean {
+                val txt = o.optString("syncedLyrics").ifBlank { o.optString("plainLyrics") }
+                if (txt.isBlank()) return false
+                if (durationMs > 0 && o.has("duration") && kotlin.math.abs(o.optDouble("duration", 0.0) * 1000 - durationMs) > 20_000) return false   // a different song or edit
+                return anyScript || scriptOf(txt).let { it == Script.LATIN || it == Script.DEVANAGARI }
+            }
+            var cands = byArtist.filter { ok(it) }
+            if (cands.isEmpty()) cands = fetch("https://lrclib.net/api/search?q=${MediaNet.enc(clean)}").filter { ok(it) }   // other uploads of the same song
+            val best = cands.sortedWith(compareBy<org.json.JSONObject>({ if (it.optString("syncedLyrics").isNotBlank()) 0 else 1 },
+                { if (durationMs > 0) kotlin.math.abs(it.optDouble("duration", 0.0) * 1000 - durationMs) else 0.0 })).firstOrNull()
+            best?.let { parse(it.optString("syncedLyrics").ifBlank { null }, it.optString("plainLyrics")) } ?: emptyList()
         } catch (e: Exception) { null }
-        cache[key] = res; return res
+        if (res != null) synchronized(cache) { cache[key] = res }
+        return res
     }
     private fun parse(synced: String?, plain: String): List<Line> {
         if (synced != null) return synced.lines().mapNotNull { l ->

@@ -137,7 +137,7 @@ object NowTrack {
         if (k == key) return
         key = k; lines = emptyList()
         if (t.isBlank() || !Prefs.get(ctx).snakeLyrics || !News.available(ctx)) return
-        Net.async({ Lyrics.find(t, a, d) }) { r -> if (key == k) lines = r?.takeIf { it.isNotEmpty() && it.first().ms >= 0 } ?: emptyList() }
+        Net.async({ Lyrics.find(t, a, d, Prefs.get(ctx).lyricsAnyScript) }) { r -> if (key == k) lines = r?.takeIf { it.isNotEmpty() && it.first().ms >= 0 } ?: emptyList() }
     }
 
     fun position(): Long {
@@ -324,7 +324,10 @@ class Stage(private val ctx: Context) {
         rows.forEachIndexed { r, row ->
             val words = row.split(' ').filter { it.isNotEmpty() }
             val widths = words.map { lyr.measureText(it) }
-            var x = (w - (widths.sum() + space * (words.size - 1).coerceAtLeast(0))) / 2f + dx
+            val total = widths.sum() + space * (words.size - 1).coerceAtLeast(0)
+            // Right-to-left scripts (Urdu, Arabic) start at the right, so the first word is read first.
+            val rtl = row.firstOrNull { Character.isLetter(it) }?.let { Character.getDirectionality(it).let { d -> d == Character.DIRECTIONALITY_RIGHT_TO_LEFT || d == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC } } == true
+            var x = (w - total) / 2f + dx
             val y = baseY + r * lineH
             words.forEachIndexed { k, word ->
                 val idx = k0 + k
@@ -334,8 +337,9 @@ class Stage(private val ctx: Context) {
                     val bob = sin(t * 3.0f - idx * 0.8f) * Theme.dp(3f + bass * 6f)
                     val a = (255 * alpha * local).toInt()
                     edge.alpha = (a * 0.7f).toInt(); lyr.alpha = a
-                    c.drawText(word, x + slide, y + bob, edge)
-                    c.drawText(word, x + slide, y + bob, lyr)
+                    val wx = if (rtl) (w - total) / 2f + dx + total - (x - ((w - total) / 2f + dx)) - widths[k] else x
+                    c.drawText(word, wx + slide, y + bob, edge)
+                    c.drawText(word, wx + slide, y + bob, lyr)
                 }
                 x += widths[k] + space
             }

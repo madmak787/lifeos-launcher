@@ -159,7 +159,7 @@ class NowPlaying(ctx: Context, private val filter: ((String) -> Boolean)? = null
         val a = md.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: ""
         val key = "$t|$a"; if (key == lyricsKey) return
         lyricsKey = key; lyrics = null
-        Net.async({ Lyrics.find(t, a, duration()) ?: emptyList() }) { r -> if (lyricsKey == key) { lyrics = r ?: emptyList(); updateProgress() } }
+        Net.async({ Lyrics.find(t, a, duration(), me.khanamir.lifeos.data.Prefs.get(context).lyricsAnyScript) ?: emptyList() }) { r -> if (lyricsKey == key) { lyrics = r ?: emptyList(); updateProgress() } }
     }
 
     private fun btn(g: String, act: () -> Unit): View = object : View(context) {

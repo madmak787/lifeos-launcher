@@ -138,4 +138,12 @@ class ParsersTest {
         val (cs, ps) = L.carLot(java.util.Random(3), 8)
         L.carSolve(cs, ps, 60_000)?.let { sol -> val s = ps.copyOf(); sol.forEach { (car, np) -> val (a, b) = L.carRange(cs, s, car); org.junit.Assert.assertTrue(np in a..b); s[car] = np }; org.junit.Assert.assertEquals(4, s[0]) }
     }
+
+    @Test fun lyricsScripts() {
+        val L = me.khanamir.lifeos.media.Lyrics
+        org.junit.Assert.assertEquals(L.Script.DEVANAGARI, L.scriptOf("दिल में मेरे आज क्या है"))
+        org.junit.Assert.assertEquals(L.Script.ARABIC, L.scriptOf("یعنی زندگی کو لے رہا مذاق ہی میں"))
+        org.junit.Assert.assertEquals(L.Script.LATIN, L.scriptOf("Tu hai kahan, dil mera"))
+        org.junit.Assert.assertEquals(L.Script.LATIN, L.scriptOf("Never gonna give you up"))
+    }
 }
