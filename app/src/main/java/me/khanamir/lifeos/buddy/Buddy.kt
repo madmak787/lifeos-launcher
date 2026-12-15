@@ -46,12 +46,17 @@ class BuddyPage(ctx: Context) : FrameLayout(ctx) {
     }
     private fun build() {
         view?.let { setActiveView(false); removeView(it) }
-        val v: View = if (prefs.buddyWho == "radi") BuddyView(context) else PandaView(context)
+        val v: View = if (prefs.buddyWho == "radi") BuddyView(context) else PompomView(context)
         view = v; addView(v, 0, LayoutParams(-1, -1))
         if (chip.parent == null) addView(chip, LayoutParams(-2, Theme.dpi(32), android.view.Gravity.TOP or android.view.Gravity.END).apply { topMargin = Theme.dpi(44); rightMargin = Theme.dpi(14) })
         chip.text = if (prefs.buddyWho == "radi") "Switch to Pompom" else "Switch to Radi"
     }
-    private fun setActiveView(on: Boolean) { (view as? BuddyView)?.setActive(on); (view as? PandaView)?.setActive(on) }
+    private fun setActiveView(on: Boolean) { (view as? BuddyView)?.setActive(on); (view as? PompomView)?.setActive(on); if (on) peekChip() }
+    /** The switch chip shows briefly when you arrive, then fades so only the buddy is left on your wallpaper. */
+    private fun peekChip() {
+        chip.animate().cancel(); chip.visibility = View.VISIBLE; chip.alpha = 1f
+        chip.animate().alpha(0f).setStartDelay(2600).setDuration(500).withEndAction { chip.visibility = View.GONE }.start()
+    }
     /** True while this page is the one on screen; the animation and the tilt sensor run only then. */
     var visibleNow = false
         set(v) { if (field != v) { field = v; setActiveView(v) } }

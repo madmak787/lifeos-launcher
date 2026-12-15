@@ -1,0 +1,138 @@
+package me.khanamir.lifeos.buddy
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.ImageDecoder
+import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.Shader
+import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.Drawable
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.os.SystemClock
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.View
+import me.khanamir.lifeos.data.Prefs
+import java.time.LocalTime
+import kotlin.math.abs
+import kotlin.math.sqrt
+
+/**
+ * Pompom on a transparent page: just him and a soft shadow, over your wallpaper.
+ * All behaviour lives in [PompomBrain] (the same code the offline audit runs); this view only plays the
+ * clips it picks, draws the shadow, and passes on touches, shakes, music and the time of day.
+ */
+class PompomView(ctx: Context) : View(ctx), SensorEventListener {
+    private val prefs = Prefs.get(ctx)
+    private val brain = PompomBrain()
+    private val sm = ctx.getSystemService(SensorManager::class.java)
+    private var active = false
+    private val t0 = SystemClock.uptimeMillis()
+    private fun now() = (SystemClock.uptimeMillis() - t0) / 1000f
+    private var last = -1f
+    private var touching = false
+    private var nextCheck = 0f
+    private val drawables = HashMap<String, Drawable?>()
+    private val started = HashMap<String, Float>()
+    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    init { isClickable = true }
+
+    private fun drawable(name: String): Drawable? = drawables.getOrPut(name) {
+        val id = resources.getIdentifier("pompom_$name", "raw", context.packageName)
+        if (id == 0) null else try {
+            ImageDecoder.decodeDrawable(ImageDecoder.createSource(resources, id)).also {
+                if (it is AnimatedImageDrawable) it.repeatCount = if (PompomBrain.CLIPS[name]?.loop == true) AnimatedImageDrawable.REPEAT_INFINITE else 0
+            }
+        } catch (e: Exception) { me.khanamir.lifeos.data.Diag.caught("pompom $name", e); null }
+    }
+
+    fun setActive(on: Boolean) {
+        if (active == on) return
+        active = on
+        if (on) {
+            sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
+            val o = prefs.json("pompom"); val away = (System.currentTimeMillis() - o.optLong("seen", System.currentTimeMillis())) / 1000f
+            o.put("seen", System.currentTimeMillis()); prefs.setJson("pompom", o)
+            drawable("sit"); drawable("stand")
+            brain.enter(now(), away)
+            last = -1f; postInvalidateOnAnimation()
+        } else {
+            sm?.unregisterListener(this)
+            drawables.values.forEach { (it as? AnimatedImageDrawable)?.stop() }; started.clear()
+        }
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { super.onSizeChanged(w, h, ow, oh); brain.size(w.toFloat(), h.toFloat()) }
+    override fun onDetachedFromWindow() { sm?.unregisterListener(this); drawables.values.forEach { (it as? AnimatedImageDrawable)?.stop() }; super.onDetachedFromWindow() }
+
+    override fun onDraw(c: Canvas) {
+        if (width == 0) return
+        val t = now(); val dt = if (last < 0) 0.016f else t - last; last = t
+        try {
+            if (t > nextCheck) {
+                nextCheck = t + 2f
+                brain.music = try { me.khanamir.lifeos.standby.PlayingNow.any(context) } catch (e: Exception) { false }
+                val hr = LocalTime.now().hour; brain.night = hr >= 23 || hr < 6
+            }
+            if (touching) brain.press(t)
+            brain.step(t, dt)
+            for (e in brain.events) when (e) {
+                "pick", "roll", "land" -> performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                else -> performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            }
+            brain.events.clear()
+            // Soft contact shadow.
+            val sh = brain.shadow(t)
+            val rx = sh[2]
+            if (rx > 1f && sh[3] > 0.01f) {
+                shadowPaint.shader = RadialGradient(sh[0], sh[1], rx, intArrayOf((sh[3] * 255).toInt() shl 24, ((sh[3] * 0.45f) * 255).toInt() shl 24, 0), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+                c.save(); c.scale(1f, 0.24f, sh[0], sh[1]); c.drawCircle(sh[0], sh[1], rx, shadowPaint); c.restore()
+            }
+            // Clips, back to front.
+            val shown = HashSet<String>()
+            for (l in brain.layers(t)) {
+                val d = drawable(l.name) ?: continue
+                shown.add(l.name)
+                if (started[l.name] != l.startedAt) { started[l.name] = l.startedAt; (d as? AnimatedImageDrawable)?.let { it.stop(); it.start() } }
+                val w = PompomBrain.FW * l.px; val h = PompomBrain.FH * l.px
+                val left = l.x - (PompomBrain.FW / 2) * l.px; val top = l.feet - l.base * l.px
+                d.setBounds(left.toInt(), top.toInt(), (left + w).toInt(), (top + h).toInt())
+                d.alpha = (255 * l.alpha).toInt().coerceIn(0, 255)
+                c.save()
+                if (l.rot != 0f) c.rotate(l.rot, l.pivotX, l.pivotY)
+                c.scale(l.sx * (if (l.mirror) -1f else 1f), l.sy, l.x, l.feet)
+                d.draw(c)
+                c.restore()
+            }
+            // Clips no longer on screen stop decoding.
+            for ((n, d) in drawables) if (n !in shown) { (d as? AnimatedImageDrawable)?.let { if (it.isRunning) it.stop() }; started.remove(n) }
+            // Keep at most six decoded (each holds a couple of frames); sitting and standing stay ready.
+            if (drawables.size > 6) drawables.keys.filter { it !in shown && it != "sit" && it != "stand" }.take(drawables.size - 6).forEach { drawables.remove(it) }
+        } catch (e: Exception) { me.khanamir.lifeos.data.Diag.caught("pompom", e) }
+        if (active && isShown) postInvalidateOnAnimation()
+    }
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        val t = now()
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { touching = true; val mine = brain.down(e.x, e.y, t); parent?.requestDisallowInterceptTouchEvent(mine) }
+            MotionEvent.ACTION_MOVE -> brain.move(e.x, e.y, t)
+            MotionEvent.ACTION_UP -> { touching = false; brain.up(e.x, e.y, t) }
+            MotionEvent.ACTION_CANCEL -> { touching = false; brain.cancel(t) }
+        }
+        return true
+    }
+
+    private var lastAccel = 9.8f; private var shakeAt = 0f
+    override fun onSensorChanged(e: SensorEvent) {
+        val m = sqrt(e.values[0] * e.values[0] + e.values[1] * e.values[1] + e.values[2] * e.values[2]); val t = now()
+        if (abs(m - lastAccel) > 14f && t - shakeAt > 1.5f) { shakeAt = t; brain.shake(t) }
+        lastAccel = m
+    }
+    override fun onAccuracyChanged(s: Sensor?, a: Int) {}
+}

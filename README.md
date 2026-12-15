@@ -77,8 +77,15 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
-### Pompom in 3D (v2.28)
-Pompom is now the real 3D plush character from the reference sheet, from rendered clips cut out of a green screen (transparent animated WebP, ~6 MB in all): sitting and standing idles, walk and run, sleep, dance, jump, giggle, wave, curious and roll. Everything he does still comes from LIFE.OS: tap the grass to send him walking (running if it's far), double-tap to jump, tap a few times to make him giggle, press and hold to pet, pick him up and throw him (he tumbles when he lands from high), music makes him dance, and at night he sleeps. More clips (lying down, expressions) slot in as they're made.
+### Pompom in 3D (v2.29)
+Pompom is the real 3D plush character from the reference sheet, on a transparent page: just him and a soft shadow over your own wallpaper. His look comes from rendered clips cut out of a green screen (transparent animated WebP, ~7 MB in all): sitting and standing idles, walk and run, sleep, dance, jump, giggle, wave, curious and roll.
+
+All his behaviour is in one plain-Kotlin brain (`buddy/PompomBrain.kt`) that also runs off the phone, where a scripted minute of touches is rendered to video and checked frame by frame before release.
+- **Tap the floor**: he walks there, or runs if it's far, at the speed his feet actually move in the clip (no sliding), facing the way he goes.
+- **Double-tap** him to jump (the clip's own jump; the shadow shrinks as he rises). **Three taps**: giggles. **Press and hold**: petting, he giggles until you let go.
+- **Pick him up**: lifted by the paws, swinging like a pendulum as you move. **Throw him**: real gravity and spin, bouncing off the walls and the top of the page; a soft landing squashes into sitting, a hard one tumbles into a roll along the floor. **Flick** him sideways to roll.
+- On his own: curious looks, a wave, standing for a while, a stroll; dances while music plays; sleeps at night until you tap him.
+- Similar poses blend; different ones (side views, held, rolling) switch inside a quick squash, so two pandas are never on screen at once.
 
 ### Setup guide (v2.27)
 A short guide on first launch: make LIFE.OS your home app, pick a home style and colour, add your birth date for the life line, the two optional permissions explained, your gestures, and features worth a look. Every step can be skipped. Run it again from Settings → About → Setup guide. After each update, a one-time "What's new" lists the highlights.
