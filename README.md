@@ -32,6 +32,9 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Full-screen DJ lights (v2.23)
+On the music visualizer the screen itself becomes the light: each beat floods the whole screen with a new vivid colour that fades in and out, a soft glow follows the bass between beats, and the snake or Groove animation shows faintly on top (lyrics stay crisp). Brightness goes to full while it's on (the sun dial still overrides). A **DJ lights** button on the screen cycles Flood → Beams → Off; Settings → Music visualizer has the same choice. Flashes are limited to about three a second and ramp in rather than strobe, since fast flashing can trigger seizures in some people.
+
 ### India FM (v2.22.2)
 The music player opens on **India FM**: Radio Mirchi, Red FM, Big FM, Radio City, Fever FM, Ishq FM, AIR Vividh Bharati and AIR FM Gold. Streams come from the listener-run Radio Browser directory: LIFE.OS keeps those online now, puts your city's first (the Weather tile's city), and if a station has no working stream its row opens the official app in the Play Store. Next/previous step through the stations. Also a **Radio** home widget (your favourite or last station, play/pause, next) and the `fm` command (`fm red`, `fm mirchi`, `radio vividh`). Only secure (https) streams play.
 

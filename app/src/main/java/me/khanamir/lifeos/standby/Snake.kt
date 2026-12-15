@@ -202,7 +202,7 @@ class MusicSnakeView(ctx: Context, private val demo: Boolean = false) : View(ctx
 
     private fun color(h: Float, s: Float, v: Float, a: Int): Int { hsv[0] = ((h % 360) + 360) % 360; hsv[1] = s; hsv[2] = v; return Color.HSVToColor(a, hsv) }
 
-    override fun onDraw(c: Canvas) { try { val tt = SystemClock.uptimeMillis() / 1000f; val d = (tt - stT).coerceIn(0f, 0.05f); stT = tt; stage.back(c, width, height, tt, d); frame(c); stage.front(c, width, height, tt) } catch (e: Exception) { me.khanamir.lifeos.data.Diag.caught("snake", e) }
+    override fun onDraw(c: Canvas) { try { val tt = SystemClock.uptimeMillis() / 1000f; val d = (tt - stT).coerceIn(0f, 0.05f); stT = tt; stage.back(c, width, height, tt, d); if (stage.flood) { c.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(), 100); frame(c); c.restore() } else frame(c); stage.front(c, width, height, tt) } catch (e: Exception) { me.khanamir.lifeos.data.Diag.caught("snake", e) }
         if (me.khanamir.lifeos.data.Power.calm(context)) postInvalidateDelayed(50) else postInvalidateOnAnimation() }
 
     private fun frame(c: Canvas) {
@@ -328,7 +328,7 @@ class GrooveView(ctx: Context, private val demo: Boolean = false) : View(ctx) {
         return Color.rgb(r, g, b)
     }
 
-    override fun onDraw(c: Canvas) { try { val tt = SystemClock.uptimeMillis() / 1000f; val d = (tt - stT).coerceIn(0f, 0.05f); stT = tt; stage.back(c, width, height, tt, d); frame(c); stage.front(c, width, height, tt) } catch (e: Exception) { me.khanamir.lifeos.data.Diag.caught("groove", e) }
+    override fun onDraw(c: Canvas) { try { val tt = SystemClock.uptimeMillis() / 1000f; val d = (tt - stT).coerceIn(0f, 0.05f); stT = tt; stage.back(c, width, height, tt, d); if (stage.flood) { c.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(), 100); frame(c); c.restore() } else frame(c); stage.front(c, width, height, tt) } catch (e: Exception) { me.khanamir.lifeos.data.Diag.caught("groove", e) }
         if (me.khanamir.lifeos.data.Power.calm(context)) postInvalidateDelayed(50) else postInvalidateOnAnimation() }
 
     private fun frame(c: Canvas) {

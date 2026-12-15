@@ -342,7 +342,8 @@ class SettingsActivity : Activity() {
             prefs.snakeMic = it
             if (it && !me.khanamir.lifeos.standby.Spectrum.granted(this)) requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 42)
         }
-        toggle("DJ lights", prefs.snakeDj, "Sweeping beams, a floor wash and mirror-ball spots behind the visualizer, on the beat") { prefs.snakeDj = it }
+        row("DJ lights", listOf("Off", "Full-screen flood", "Beams")[prefs.djMode.coerceIn(0, 2)], "Flood: the whole screen glows a new colour on each beat and fades out, with the visualizer faintly on top (at most three flashes a second). Beams: sweeping lights behind it") {
+            choose("DJ lights", listOf("Off", "Full-screen flood", "Beams"), prefs.djMode.coerceIn(0, 2)) { prefs.djMode = it } }
         if (me.khanamir.lifeos.feed.News.available(this)) toggle("Lyrics on the visualizer", prefs.snakeLyrics, "Time-synced lyrics in bold rainbow letters. The song title and artist are looked up on lrclib.net") { prefs.snakeLyrics = it }
         toggle("Snake in standby when music plays", prefs.snakeAuto, "Opening standby shows the snake instead of the clock while something plays") { prefs.snakeAuto = it }
         toggle("Snake as screen saver when music plays", prefs.snakeDream, "While charging, if you use LIFE.OS standby as Android's screen saver") { prefs.snakeDream = it }

@@ -82,7 +82,7 @@ class Prefs private constructor(ctx: Context) {
     var buddyWho by s("buddyWho", "panda")    // "panda" (Pompom) or "radi"
     var extraOrder by s("extraOrder", "games,buddy")  // order of the pages after home
     var autoBackupUri by s("autoBackupUri", "")   // file picked for the weekly backup (content:// URI)
-    var snakeDj by b("snakeDj", true)         // club lights behind the visualizer
+    var djMode by i("djMode", 1)              // 0 off, 1 full-screen flood (the screen is the light), 2 beams
     var snakeLyrics by b("snakeLyrics", true) // synced lyrics on the visualizer
     var snakeDream by b("snakeDream", true)
     var snakeAuto by b("snakeAuto", true)

@@ -159,7 +159,7 @@ class Stage(private val ctx: Context) {
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { blendMode = BlendMode.PLUS }
     private val path = Path()
     private val hsv = FloatArray(3)
-    private fun hue(h: Float, a: Int, v: Float = 1f): Int { hsv[0] = ((h % 360) + 360) % 360; hsv[1] = 0.85f; hsv[2] = v; return Color.HSVToColor(a.coerceIn(0, 255), hsv) }
+    private fun hue(h: Float, a: Int, v: Float = 1f): Int { hsv[0] = ((h % 360) + 360) % 360; hsv[1] = 0.85f; hsv[2] = v.coerceIn(0f, 1f); return Color.HSVToColor(a.coerceIn(0, 255), hsv) }
     private val prefs = Prefs.get(ctx)
     private var hueBase = (Math.random() * 360).toFloat()
     private var seenBeat = 0
@@ -168,8 +168,35 @@ class Stage(private val ctx: Context) {
     // Mirror-ball spots: fixed points on a sphere, rotating.
     private val spots = Array(36) { floatArrayOf((Math.random() * 2 * PI).toFloat(), (Math.random() * 2 - 1).toFloat(), (Math.random() * 360).toFloat()) }
 
+    /** Full-screen flood: the visualizer draws over it faintly. */
+    val flood get() = prefs.djMode == 1
+
+    // ---- Flood: the whole screen is the light, one vivid colour per beat, fading in and out ----
+    private var floodHue = (Math.random() * 360).toFloat()
+    private var floodBeat = 0
+    private var flashAt = 0L
+    private val floodP = Paint()
+    private fun floodDraw(c: Canvas, w: Int, h: Int) {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (Spectrum.beats != floodBeat) {
+            floodBeat = Spectrum.beats
+            // At most about three flashes a second: faster flashing can trigger seizures in some people.
+            if (now - flashAt >= 333) { flashAt = now; floodHue = (floodHue + 70f + (Math.random() * 80).toFloat()) % 360f }
+        }
+        val since = (now - flashAt).toFloat()
+        val env = if (since < 70f) since / 70f else kotlin.math.exp(-(since - 70f) / 380f)     // fade in, then fade out
+        val glow = 0.1f + Spectrum.bass() * 0.35f + Spectrum.pulse * 0.1f
+        var level = maxOf(env * 0.95f, glow).coerceIn(0f, 1f)
+        if (Power.calm(ctx)) level *= 0.6f
+        val mid = hue(floodHue, 255, level)
+        val edge = hue(floodHue + 35f, 255, level * 0.7f)
+        floodP.shader = RadialGradient(w / 2f, h * 0.45f, maxOf(w, h) * 0.8f, intArrayOf(mid, edge), null, Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), floodP)
+    }
+
     fun back(c: Canvas, w: Int, h: Int, t: Float, dt: Float) {
-        if (!prefs.snakeDj || w == 0) return
+        if (w == 0 || prefs.djMode == 0) return
+        if (prefs.djMode == 1) { floodDraw(c, w, h); return }
         val calm = Power.calm(ctx)
         val pulse = Spectrum.pulse; val bass = Spectrum.bass()
         if (Spectrum.beats != seenBeat) {

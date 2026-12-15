@@ -208,6 +208,19 @@ class StandbyActivity : Activity() {
             // and wakes the brightness sun, long-press switches Groove/Snake.
             val dial = BrightnessDial(this)
             frame.addView(dial, android.widget.FrameLayout.LayoutParams(Theme.dpi(52), Theme.dpi(230), android.view.Gravity.BOTTOM or android.view.Gravity.END).apply { setMargins(0, 0, Theme.dpi(10), Theme.dpi(24)) })
+            // DJ lights switch on the screen itself: Flood → Beams → Off.
+            val djNames = listOf("DJ lights off", "DJ lights: flood", "DJ lights: beams")
+            val dj = android.widget.TextView(this).apply {
+                Theme.style(this, 0xEEFFFFFF.toInt(), 13f, me.khanamir.lifeos.theme.Type.medium); text = djNames[prefs.djMode.coerceIn(0, 2)]; gravity = android.view.Gravity.CENTER
+                setPadding(Theme.dpi(14), 0, Theme.dpi(14), 0); background = me.khanamir.lifeos.ui.roundBg(0x66000000, 18f); alpha = 0.55f
+                setOnClickListener {
+                    prefs.djMode = when (prefs.djMode) { 1 -> 2; 2 -> 0; else -> 1 }
+                    text = djNames[prefs.djMode]; performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                    window.attributes = window.attributes.apply { screenBrightness = if (prefs.djMode == 1) 1f else prefs.standbyBrightness / 100f }
+                    alpha = 1f; animate().alpha(0.55f).setStartDelay(2500).setDuration(600).start()
+                }
+            }
+            frame.addView(dj, android.widget.FrameLayout.LayoutParams(-2, Theme.dpi(36), android.view.Gravity.BOTTOM or android.view.Gravity.START).apply { setMargins(Theme.dpi(14), 0, 0, Theme.dpi(30)) })
             val hint = android.widget.TextView(this).apply {
                 Theme.style(this, 0xCCFFFFFF.toInt(), 14f, me.khanamir.lifeos.theme.Type.medium); text = "Double-tap to close"; alpha = 0f
                 setPadding(Theme.dpi(16), Theme.dpi(8), Theme.dpi(16), Theme.dpi(8)); background = me.khanamir.lifeos.ui.roundBg(0x55000000, 18f) }
@@ -234,8 +247,9 @@ class StandbyActivity : Activity() {
             window.setDecorFitsSystemWindows(false)
             window.insetsController?.let { it.hide(WindowInsets.Type.systemBars()); it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE }
         }
-        // Low brightness for an always-on feel (your setting).
-        window.attributes = window.attributes.apply { screenBrightness = Prefs.get(this@StandbyActivity).standbyBrightness / 100f }
+        // Low brightness for an always-on feel (your setting); full brightness when the screen itself is the DJ light.
+        val p = Prefs.get(this@StandbyActivity)
+        window.attributes = window.attributes.apply { screenBrightness = if (snake && p.djMode == 1) 1f else p.standbyBrightness / 100f }
     }
 }
 
