@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w_clock_desc">Big clock, date and next alarm</string>
+    <string name="w_glance_desc">Battery, weather, next alarm and your life line</string>
+</resources>

@@ -324,7 +324,7 @@ class UtilityJob : JobService() {
         Thread({
             try {
                 when (params.jobId) {
-                    Utility.JOB_WEATHER -> Utility.city(this)?.let { Utility.fetchWeatherNow(this, it) }
+                    Utility.JOB_WEATHER -> { Utility.city(this)?.let { Utility.fetchWeatherNow(this, it) }; SystemWidgets.refresh(this) }
                     Utility.JOB_SPEED -> Utility.measure(this, manual = false)
                     Utility.JOB_ALERTS -> me.khanamir.lifeos.feed.JobAlerts.run(this)
                     me.khanamir.lifeos.data.Backup.JOB_BACKUP -> me.khanamir.lifeos.data.Backup.runAuto(this)

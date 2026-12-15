@@ -84,8 +84,15 @@ object Spectrum {
         if (loud) micAt = SystemClock.uptimeMillis()
     }
 
+    /** The phone's own sound only (no microphone): for the Pulse wallpaper. */
+    fun startOutput(ctx: Context) = startVis(ctx)
     fun start(ctx: Context) {
         Mic.start(ctx)
+        startVis(ctx)
+    }
+    private var users = 0
+    private fun startVis(ctx: Context) {
+        users++
         if (vis != null || !Prefs.get(ctx).snakeRealBars || !granted(ctx)) return
         try {
             val v = Visualizer(0)
@@ -101,7 +108,10 @@ object Spectrum {
             vis = v; real = true
         } catch (e: Exception) { real = false; vis = null }
     }
-    fun stop() { Mic.stop(); try { vis?.enabled = false; vis?.release() } catch (_: Exception) {}; vis = null; real = false }
+    fun stop() { Mic.stop(); release() }
+    fun stopOutput() = release()
+    /** The visualizer is shared (music screen and Pulse wallpaper); it's released when the last one stops. */
+    private fun release() { users = (users - 1).coerceAtLeast(0); if (users > 0) return; try { vis?.enabled = false; vis?.release() } catch (_: Exception) {}; vis = null; real = false }
 
     /** FFT bytes into 48 log-spaced bands, 0..1. */
     private fun take(fft: ByteArray) {

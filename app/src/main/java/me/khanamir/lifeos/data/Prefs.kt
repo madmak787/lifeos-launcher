@@ -59,6 +59,10 @@ class Prefs private constructor(ctx: Context) {
     // Icons
     var iconShape by i("shape", 2)        // see IconEngine.SHAPES
     var themedIcons by b("themedIcons", false)
+    var iconLook by i("iconLook", 0)            // IconEngine.LOOKS: 0 original, 1 glass, 2 duotone, 3 line, 4 ink, 5 pastel
+    var iconFollowCorners by b("iconCorners", false)
+    var cornersFine by i("cornersFine", -1)     // 0..100 from the roundness slider; -1 = use the Corners preset
+    var accentCustom by i("accentCustom", 0xFF7AA7FF.toInt())
     var iconPack by s("iconPack", "")
     var iconSize by i("iconSize2", 100)   // percent of default
     var labels by b("labels2", true)
@@ -99,6 +103,11 @@ class Prefs private constructor(ctx: Context) {
     var ccCritters by b("ccCritters", true)
     var calmOnLowBattery by b("calmOnLowBattery", true)
     var moments by b("moments", true)
+    // Live wallpaper: 0..3 scenes, 4 flip cards, 5 video.
+    var wpMode by i("wpMode", 0)
+    var wpCards by s("wpCards", "[]")
+    var wpVideo by s("wpVideo", "res:call_robot")
+    var wpMotion by b("wpMotion", true)
     // Caller screen (off until turned on; see call/CallScreen.kt).
     var callScreen by b("callScreen", false)
     var callTorch by b("callTorch", false)

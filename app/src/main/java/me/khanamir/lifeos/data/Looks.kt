@@ -31,7 +31,7 @@ object Looks {
 
     private fun set(p: Prefs, o: JSONObject) {
         p.theme = o.optInt("theme", p.theme); p.accent = o.optInt("accent", p.accent); p.wallpaperColors = o.optBoolean("wpColors", p.wallpaperColors)
-        p.font = o.optInt("font", p.font); p.corners = o.optInt("corners", p.corners); p.themedIcons = o.optBoolean("themedIcons", p.themedIcons)
+        p.font = o.optInt("font", p.font); p.corners = o.optInt("corners", p.corners); p.cornersFine = -1; p.themedIcons = o.optBoolean("themedIcons", p.themedIcons)
         p.labels = o.optBoolean("labels", p.labels); p.badge = o.optInt("badge", p.badge); p.scrim = o.optInt("scrim", p.scrim); p.livingBg = o.optInt("livingBg", p.livingBg)
     }
 

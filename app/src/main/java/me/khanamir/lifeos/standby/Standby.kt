@@ -70,9 +70,24 @@ class StandbyView(ctx: Context) : View(ctx) {
     }
     override fun onDetachedFromWindow() { try { context.unregisterReceiver(tick) } catch (_: Exception) {}; SignalService.removeListener(sig); super.onDetachedFromWindow() }
 
+    private val faces = Faces(); private val pen = me.khanamir.lifeos.call.AndroidPen()
+    private val born = android.os.SystemClock.uptimeMillis()
+
     override fun onDraw(c: Canvas) {
         val cx = width / 2f + shiftX; var y = height * 0.36f + shiftY
         val now = LocalDateTime.now()
+        val st = prefs.standbyStyle
+        if (st >= Faces.FIRST) {
+            // New faces: drawn through the shared pen; the moving ones redraw at 30 fps, Orbit every second.
+            pen.c = c
+            val acc = Theme.p.accent
+            y = faces.draw(pen, st, width.toFloat(), height.toFloat(), cx, y, now.hour, now.minute, now.second + now.nano / 1e9f,
+                DateFormat.is24HourFormat(context), now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault())), acc,
+                (android.os.SystemClock.uptimeMillis() - born) / 1000f) + Theme.dp(8)
+            if (isShown) { if (Faces.animated(st)) postInvalidateDelayed(33) else if (st == 6) postInvalidateDelayed(1000) }
+            info(c, cx, y, dateDone = true)
+            return
+        }
         val clockCol = if (prefs.standbyAccentClock) Theme.p.accent else 0xFFE6E7EA.toInt()
         big.color = clockCol
         val h24 = DateFormat.is24HourFormat(context)
@@ -96,7 +111,13 @@ class StandbyView(ctx: Context) : View(ctx) {
                 y += Theme.dp(44)
             }
         }
-        if (prefs.standbyDate) { c.drawText(now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault())), cx, y, mid); y += Theme.dp(30) }
+        info(c, cx, y, dateDone = false)
+    }
+
+    /** Date, alarm, battery, music, life line and notification icons under the clock. */
+    private fun info(c: Canvas, cx: Float, y0: Float, dateDone: Boolean) {
+        var y = y0; val now = LocalDateTime.now()
+        if (prefs.standbyDate && !dateDone) { c.drawText(now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault())), cx, y, mid); y += Theme.dp(30) }
         val parts = ArrayList<String>()
         if (prefs.standbyAlarm) nextAlarm(context)?.let { parts.add("Alarm $it") }
         if (prefs.standbyBattery && battery >= 0) parts.add(if (charging) "Charging $battery%" else "$battery%")

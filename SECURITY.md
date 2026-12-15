@@ -16,7 +16,9 @@ Please open a private report through **Security → Report a vulnerability** on 
 | Caller screen, **only** after you turn it on and allow it: know a call is ringing and its number, answer or decline it, look up the caller's name in your contacts, and open its screen over other apps when a call arrives | Record calls, read your call history, read or keep your contact list, or send anything about calls anywhere: the number is used only to pick the name and clip, in memory |
 | Read app usage time, **only** after you enable usage access | See your screen or other apps' content: no accessibility service |
 | Ask Android to show the uninstall dialog | Uninstall anything without your confirmation |
-| Host widgets you choose | Run in the background on its own: no foreground service, no alarms, no jobs |
+| Host widgets you choose, and offer its own Clock and Glance widgets to any home or lock screen | Read what other widgets show |
+| Draw a live wallpaper while it's on screen, reading the motion sensor only then (Pulse also uses the sound visualizer if you allowed "Real music bars") | Run the wallpaper, sensor or visualizer while the wallpaper isn't visible |
+| Run in the background only for what you turned on: the music player (while playing), hourly weather and speed updates (while those widgets are placed), job alerts and the weekly backup | Anything else in the background |
 | Lock the screen, if you allow the optional device admin (force-lock policy only) | Wipe the phone, change passwords, disable cameras or read data |
 
 ## Verifying a download

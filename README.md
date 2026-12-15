@@ -32,6 +32,14 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Live wallpapers, system widgets, new faces and styles (v2.26)
+Android only lets a phone maker's own theme store add entries to its always-on display, system style and icon style menus. So these live in LIFE.OS and reach the real home and lock screens in the ways Android allows:
+- **Live wallpaper** (Settings → Live wallpaper → Set as wallpaper; choose home, lock screen or both): *Prism* (glass ribbons that catch the light as you tilt), *Galaxy* (a turning 3D spiral you look around by tilting), *Aurora* (northern lights over mountains), *Pulse* (moves with your music; real sound with "Real music bars" allowed, otherwise a steady beat), *Flip cards* (two to four of your photos; flick the phone left or right to turn to the next) and *Video* (any caller clip). It runs only while on screen, at 30 frames a second, and uses the motion sensor only then.
+- **Widgets for any home screen**: *LIFE.OS Clock* (big clock, date, next alarm, battery) and *LIFE.OS Glance* (battery ring, weather and air quality, next alarm, life line). They're marked for lock screens too, so phones that accept other apps' lock screen widgets list them there.
+- **New standby faces**: Glass, Prism, Orbit (hours and minutes as planets on tilted orbits), Dot matrix and Horizon (the sun or moon crosses the sky with the time of day).
+- **Icon styles**: Glass, Duotone (your accent), Line, Ink and Pastel (each app's own colour), plus "Follow corner roundness" so icon shapes match the rest of LIFE.OS.
+- **Your colour and roundness**: pick any accent colour, and set corners anywhere from square to round with a slider.
+
 ### Caller screen (v2.25)
 Off until you turn it on in Settings → Caller screen. When a call rings, a dancing clip plays full screen, muted (your ringtone plays as usual), behind the caller's name and number.
 - **Clips**: two built-in 3D clips (Robot buddy, Purple monster), plus any videos you add from your phone. Vertical 9:16 clips look best. Every clip loops without a jump: just before the end a fresh copy fades in from the start (v2.25.1), so your videos need no editing. Rename or remove your own anytime.
@@ -297,6 +305,7 @@ At a Glance · Clock · Watch face · Now playing · Month · Battery · any And
 | Device admin (force-lock only) | Off until you allow it | Gesture to lock the screen. Can't wipe or read anything; disable before uninstalling |
 | Bind widget | Asked per app | Placing other apps' widgets |
 
+| Motion sensor (no permission needed) | Only while a LIFE.OS live wallpaper is on screen | Tilt effects in the wallpaper. Nothing is stored |
 | `READ_PHONE_STATE`, `READ_CALL_LOG`, `ANSWER_PHONE_CALLS` | Off until you turn on the Caller screen | See that a call is ringing and its number, and answer or decline it from the caller screen. Call history isn't read; nothing is stored or sent |
 | `READ_CONTACTS` | Optional, asked with the Caller screen | Shows the caller's name. Only the ringing number is looked up |
 | `SYSTEM_ALERT_WINDOW` (Display over other apps) | Off until you allow it for the Caller screen | Android's only way for an app that isn't your phone app to open a screen when a call arrives. Used for that alone |

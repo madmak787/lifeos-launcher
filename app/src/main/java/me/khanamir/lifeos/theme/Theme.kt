@@ -38,7 +38,11 @@ object Theme {
     val PRESETS = arrayOf("Follow system", "Graphite", "Paper", "AMOLED", "Signal")
     val ACCENTS = intArrayOf(0, 0xFF3DDCB4.toInt(), 0xFF7AA7FF.toInt(), 0xFFF2B24C.toInt(), 0xFFF07B6B.toInt(),
         0xFFAE96F7.toInt(), 0xFFB7D96B.toInt(), 0xFFE9E7E2.toInt())
-    val ACCENT_NAMES = arrayOf("From wallpaper", "Mint", "Blue", "Amber", "Coral", "Violet", "Lime", "Chalk")
+    val ACCENT_NAMES = arrayOf("From wallpaper", "Mint", "Blue", "Amber", "Coral", "Violet", "Lime", "Chalk", "Your colour")
+    /** Accent index for a colour you pick yourself (Prefs.accentCustom). */
+    val CUSTOM get() = ACCENTS.size
+    /** 0..1 roundness, for things that follow the corner setting (like icon shapes). */
+    val roundness get() = ((radiusScale - 0.1f) / 1.8f).coerceIn(0f, 1f)
 
     val EASE = PathInterpolator(0.22f, 1f, 0.36f, 1f)
     const val FAST = 160L
@@ -54,12 +58,13 @@ object Theme {
         density = dm.density
         scaled = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 1f, dm)
         val pr = Prefs.get(ctx)
-        radiusScale = floatArrayOf(0.15f, 0.6f, 1f, 1.35f, 1.8f)[pr.corners.coerceIn(0, 4)]
+        radiusScale = if (pr.cornersFine in 0..100) 0.1f + pr.cornersFine / 100f * 1.8f else floatArrayOf(0.15f, 0.6f, 1f, 1.35f, 1.8f)[pr.corners.coerceIn(0, 4)]
         Type.init(ctx, pr.font)
         val systemDark = (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val preset = when (pr.theme) { 0 -> if (systemDark) 1 else 2; else -> pr.theme }
         val seed = if (pr.wallpaperColors) seedColor(ctx) else null
         val accent = when {
+            pr.accent == CUSTOM -> pr.accentCustom or 0xFF000000.toInt()
             pr.accent in 1 until ACCENTS.size -> ACCENTS[pr.accent]
             preset == 4 -> ACCENTS[1]
             seed != null -> accentFrom(seed, preset != 2)

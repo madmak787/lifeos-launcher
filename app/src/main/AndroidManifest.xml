@@ -137,6 +137,28 @@
             android:taskAffinity="me.khanamir.lifeos.standby"
             android:theme="@style/Theme.LifeOS.Standby" />
 
+        <!-- Live wallpaper (home and lock screen): Settings → Live wallpaper -->
+        <service
+            android:name=".wallpaper.LifeWallpaper"
+            android:exported="true"
+            android:label="LIFE.OS"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/wallpaper" />
+        </service>
+
+        <!-- Widgets for any home screen (and the lock screen, where the phone allows it) -->
+        <receiver android:name=".widgets.SysClockWidget" android:exported="false" android:label="LIFE.OS Clock">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/sys_clock_info" />
+        </receiver>
+        <receiver android:name=".widgets.SysGlanceWidget" android:exported="false" android:label="LIFE.OS Glance">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/sys_glance_info" />
+        </receiver>
+
         <!-- Caller screen -->
         <activity
             android:name=".call.CallScreenActivity"

@@ -27,17 +27,26 @@ import kotlin.math.sqrt
 
 class Fill {
     var kind = 0; var c0 = 0; var c1 = 0; var x0 = 0f; var y0 = 0f; var x1 = 0f; var y1 = 0f; var r = 0f; var add = false
-    fun solid(c: Int, add: Boolean = false) = apply { kind = 0; c0 = c; this.add = add }
+    /** Optional multi-stop gradient (linear or radial): colours and their positions 0..1, increasing. */
+    var cols: IntArray? = null; var pos: FloatArray? = null
+    fun solid(c: Int, add: Boolean = false) = apply { kind = 0; c0 = c; this.add = add; cols = null }
     fun linear(x0: Float, y0: Float, x1: Float, y1: Float, c0: Int, c1: Int, add: Boolean = false) = apply {
-        kind = 1; this.x0 = x0; this.y0 = y0; this.x1 = x1; this.y1 = y1; this.c0 = c0; this.c1 = c1; this.add = add }
+        kind = 1; this.x0 = x0; this.y0 = y0; this.x1 = x1; this.y1 = y1; this.c0 = c0; this.c1 = c1; this.add = add; cols = null }
     fun radial(cx: Float, cy: Float, r: Float, c0: Int, c1: Int, add: Boolean = false) = apply {
-        kind = 2; x0 = cx; y0 = cy; this.r = r; this.c0 = c0; this.c1 = c1; this.add = add }
+        kind = 2; x0 = cx; y0 = cy; this.r = r; this.c0 = c0; this.c1 = c1; this.add = add; cols = null }
+    fun linearN(x0: Float, y0: Float, x1: Float, y1: Float, c: IntArray, p: FloatArray, add: Boolean = false) = apply {
+        kind = 1; this.x0 = x0; this.y0 = y0; this.x1 = x1; this.y1 = y1; cols = c; pos = p; c0 = c.first(); c1 = c.last(); this.add = add }
+    fun radialN(cx: Float, cy: Float, r: Float, c: IntArray, p: FloatArray, add: Boolean = false) = apply {
+        kind = 2; x0 = cx; y0 = cy; this.r = r; cols = c; pos = p; c0 = c.first(); c1 = c.last(); this.add = add }
 }
 
+/** Pen.oval with a radial fill: the gradient is stretched vertically by ry/rx about the oval's centre. */
 interface Pen {
     fun poly(x: FloatArray, y: FloatArray, n: Int, f: Fill)
     fun oval(cx: Float, cy: Float, rx: Float, ry: Float, f: Fill)
     fun rect(l: Float, t: Float, r: Float, b: Float, f: Fill)
+    /** Text: font 0 light, 1 medium, 2 bold; align -1 left, 0 centre, 1 right. y is the baseline. */
+    fun text(s: String, x: Float, y: Float, size: Float, font: Int, align: Int, f: Fill) {}
 }
 
 object Col {

@@ -202,8 +202,8 @@ class AndroidPen : Pen {
     private fun prep(f: Fill) {
         when (f.kind) {
             0 -> { p.shader = null; p.color = f.c0 }
-            1 -> { p.shader = LinearGradient(f.x0, f.y0, f.x1, f.y1, f.c0, f.c1, Shader.TileMode.CLAMP); p.color = Color.WHITE }
-            else -> { p.shader = RadialGradient(f.x0, f.y0, max(f.r, 0.5f), f.c0, f.c1, Shader.TileMode.CLAMP); p.color = Color.WHITE }
+            1 -> { p.shader = f.cols?.let { LinearGradient(f.x0, f.y0, f.x1, f.y1, it, f.pos, Shader.TileMode.CLAMP) } ?: LinearGradient(f.x0, f.y0, f.x1, f.y1, f.c0, f.c1, Shader.TileMode.CLAMP); p.color = Color.WHITE }
+            else -> { p.shader = f.cols?.let { RadialGradient(f.x0, f.y0, max(f.r, 0.5f), it, f.pos, Shader.TileMode.CLAMP) } ?: RadialGradient(f.x0, f.y0, max(f.r, 0.5f), f.c0, f.c1, Shader.TileMode.CLAMP); p.color = Color.WHITE }
         }
         p.blendMode = if (f.add) BlendMode.PLUS else null
     }
@@ -212,8 +212,23 @@ class AndroidPen : Pen {
         path.rewind(); path.moveTo(x[0], y[0]); for (i in 1 until n) path.lineTo(x[i], y[i]); path.close()
         prep(f); c.drawPath(path, p)
     }
-    override fun oval(cx: Float, cy: Float, rx: Float, ry: Float, f: Fill) { if (rx <= 0f || ry <= 0f) return; prep(f); c.drawOval(cx - rx, cy - ry, cx + rx, cy + ry, p) }
+    /** A radial fill on an oval is stretched to the oval's shape (so glows never show a hard edge). */
+    override fun oval(cx: Float, cy: Float, rx: Float, ry: Float, f: Fill) {
+        if (rx <= 0f || ry <= 0f) return
+        prep(f)
+        if (f.kind == 2 && rx != ry) { c.save(); c.scale(1f, ry / rx, cx, cy); c.drawOval(cx - rx, cy - rx, cx + rx, cy + rx, p); c.restore() }
+        else c.drawOval(cx - rx, cy - ry, cx + rx, cy + ry, p)
+    }
     override fun rect(l: Float, t: Float, r: Float, b: Float, f: Fill) { prep(f); c.drawRect(l, t, r, b, p) }
+    private val tp = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
+    override fun text(s: String, x: Float, y: Float, size: Float, font: Int, align: Int, f: Fill) {
+        prep(f); tp.shader = p.shader; tp.color = p.color; tp.blendMode = p.blendMode
+        tp.textSize = size; tp.isFakeBoldText = false
+        tp.typeface = when (font) { 0 -> me.khanamir.lifeos.theme.Type.display; 1 -> me.khanamir.lifeos.theme.Type.medium; else -> me.khanamir.lifeos.theme.Type.semibold }
+        tp.textAlign = when (align) { -1 -> Paint.Align.LEFT; 1 -> Paint.Align.RIGHT; else -> Paint.Align.CENTER }
+        tp.fontFeatureSettings = "tnum"
+        c.drawText(s, x, y, tp)
+    }
 }
 
 /** The dancing stage. Each dancer is recorded once per frame, then drawn as reflection, two rim lights and itself. */

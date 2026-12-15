@@ -5,7 +5,7 @@ import me.khanamir.lifeos.data.Diag
 
 /** Starts before anything else so every crash, in any screen or service, is written to the on-phone error log. */
 class LifeApp : Application() {
-    override fun onCreate() { super.onCreate(); Diag.install(this); me.khanamir.lifeos.data.AppCtx.ctx = this }
+    override fun onCreate() { super.onCreate(); Diag.install(this); me.khanamir.lifeos.data.AppCtx.ctx = this; me.khanamir.lifeos.widgets.SystemWidgets.watchBattery(this) }
 
     /** Android asks every app to give memory back when it runs low; LIFE.OS lets go of everything it can rebuild. */
     override fun onTrimMemory(level: Int) {

@@ -164,14 +164,22 @@ class SettingsActivity : Activity() {
         row("Living background", lbs[prefs.livingBg.coerceIn(0, 2)], "Slow-drifting colour that follows the time of day (dawn, day, golden hour, night) and breathes with your music") { choose("Living background", lbs, prefs.livingBg) { prefs.livingBg = it } }
         row("Theme", Theme.PRESETS[prefs.theme]) { choose("Theme", Theme.PRESETS.toList(), prefs.theme) { prefs.theme = it } }
         toggle("Colours from wallpaper", prefs.wallpaperColors, "Material You on Android 12 and later; otherwise the wallpaper's main colour") { prefs.wallpaperColors = it }
-        row("Accent", Theme.ACCENT_NAMES[prefs.accent.coerceIn(0, Theme.ACCENT_NAMES.size - 1)]) { choose("Accent", Theme.ACCENT_NAMES.toList(), prefs.accent) { prefs.accent = it } }
+        row("Accent", Theme.ACCENT_NAMES[prefs.accent.coerceIn(0, Theme.ACCENT_NAMES.size - 1)], "Used across LIFE.OS: buttons, highlights, rings, wallpapers and widgets") {
+            choose("Accent", Theme.ACCENT_NAMES.toList(), prefs.accent) { prefs.accent = it; if (it == Theme.CUSTOM) pickColour() } }
+        if (prefs.accent == Theme.CUSTOM) row("Your colour", null, "Tap to change") { pickColour() }
         toggle("Show wallpaper", prefs.wallpaper, "Off: a solid background in the theme colour") { prefs.wallpaper = it }
         if (prefs.wallpaper) row("Wallpaper dimming", "${prefs.scrim}%") { val o = listOf(0, 10, 20, 30, 40, 50, 60, 70, 80); choose("Wallpaper dimming", o.map { "$it%" }, o.indexOf(prefs.scrim)) { prefs.scrim = o[it] } }
         row("Font", Type.NAMES[prefs.font]) { choose("Font", Type.NAMES.toList(), prefs.font) { prefs.font = it } }
-        row("Corners", listOf("Square", "Slight", "Rounded", "Round", "Very round")[prefs.corners]) { choose("Corners", listOf("Square", "Slight", "Rounded", "Round", "Very round"), prefs.corners) { prefs.corners = it } }
+        row("Corners", if (prefs.cornersFine >= 0) "${prefs.cornersFine}%" else listOf("Square", "Slight", "Rounded", "Round", "Very round")[prefs.corners], "Square to round, for cards, sheets, buttons and widgets") { roundness() }
 
         section("Icons")
-        row("Shape", IconEngine.SHAPES[prefs.iconShape]) { choose("Icon shape", IconEngine.SHAPES.toList(), prefs.iconShape) { prefs.iconShape = it } }
+        row("Style", IconEngine.LOOKS[prefs.iconLook.coerceIn(0, IconEngine.LOOKS.size - 1)], if (prefs.themedIcons) "Themed icons are on; they take priority" else IconEngine.LOOK_BLURBS[prefs.iconLook.coerceIn(0, IconEngine.LOOKS.size - 1)]) {
+            val sh = Sheet(root).title("Icon style", "Apps with a monochrome icon get a crisp glyph; others keep their own picture")
+            IconEngine.LOOKS.forEachIndexed { i, n -> sh.item(n, IconEngine.LOOK_BLURBS[i], checked = i == prefs.iconLook) { prefs.iconLook = i; if (i > 0) prefs.themedIcons = false; changed() } }
+            sh.show()
+        }
+        toggle("Follow corner roundness", prefs.iconFollowCorners, "Icon shape uses the same roundness as the rest of LIFE.OS") { prefs.iconFollowCorners = it }
+        if (!prefs.iconFollowCorners) row("Shape", IconEngine.SHAPES[prefs.iconShape]) { choose("Icon shape", IconEngine.SHAPES.toList(), prefs.iconShape) { prefs.iconShape = it } }
         toggle("Themed icons", prefs.themedIcons, "Uses each app's monochrome icon, tinted to match the theme") { prefs.themedIcons = it }
         val packs = IconPacks.get(this).installed()
         row("Icon pack", packs.firstOrNull { it.pkg == prefs.iconPack }?.label ?: "None", "Any ADW or Nova icon pack") {
@@ -356,11 +364,12 @@ class SettingsActivity : Activity() {
             if (!me.khanamir.lifeos.lock.Locker.isActive(this)) me.khanamir.lifeos.lock.Locker.lock(this)?.let { startSafely(it) } }
         row("Preview", null, "Tap the snake to leave") { startActivity(Intent(this, me.khanamir.lifeos.standby.StandbyActivity::class.java).putExtra("demo", true)) }
 
+        liveWallpaper()
         callScreen()
 
         section("Standby and always-on", note = "Android doesn't let apps replace the lock screen or the built-in always-on display. LIFE.OS standby is a full always-on style screen you open with a gesture, as the screen saver while charging, or automatically on charge.")
-        val clocks = listOf("Digital", "Analog", "Stacked", "Words")
-        row("Clock", clocks[prefs.standbyStyle.coerceIn(0, 3)]) { choose("Standby clock", clocks, prefs.standbyStyle) { prefs.standbyStyle = it } }
+        val clocks = listOf("Digital", "Analog", "Stacked", "Words") + me.khanamir.lifeos.standby.Faces.NAMES
+        row("Clock", clocks.getOrElse(prefs.standbyStyle) { clocks[0] }) { choose("Standby clock", clocks, prefs.standbyStyle) { prefs.standbyStyle = it } }
         toggle("Accent-coloured clock", prefs.standbyAccentClock) { prefs.standbyAccentClock = it }
         toggle("Date", prefs.standbyDate) { prefs.standbyDate = it }
         toggle("Next alarm", prefs.standbyAlarm) { prefs.standbyAlarm = it }
@@ -446,6 +455,78 @@ class SettingsActivity : Activity() {
         }
         l.dock.removeAll { it.x >= 7 }
         LayoutStore.save(this, l)
+    }
+
+    private fun pickColour() {
+        val pk = me.khanamir.lifeos.ui.ColorPicker(this, if (prefs.accent == Theme.CUSTOM) prefs.accentCustom else Theme.p.accent) {}
+        android.app.AlertDialog.Builder(this).setTitle("Your colour").setView(pk)
+            .setPositiveButton("Use") { _, _ -> prefs.accentCustom = pk.color; prefs.accent = Theme.CUSTOM; changed() }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    /** Square to round, like a slider on a phone's system style page. */
+    private fun roundness() {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(Theme.dpi(24), Theme.dpi(12), Theme.dpi(24), 0) }
+        val labels = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        labels.addView(TextView(this).apply { Theme.style(this, p.text2, 13f); text = "Square" }, LinearLayout.LayoutParams(0, -2, 1f))
+        labels.addView(TextView(this).apply { Theme.style(this, p.text2, 13f); text = "Round"; gravity = Gravity.END }, LinearLayout.LayoutParams(0, -2, 1f))
+        val start = if (prefs.cornersFine >= 0) prefs.cornersFine else (((floatArrayOf(0.15f, 0.6f, 1f, 1.35f, 1.8f)[prefs.corners.coerceIn(0, 4)] - 0.1f) / 1.8f) * 100).toInt()
+        val sample = View(this).apply { background = roundBg(p.accent, 0f) }
+        fun show(v: Int) { sample.background = roundBg(p.accent, 28f * (0.1f + v / 100f * 1.8f) / Theme.radiusScale.coerceAtLeast(0.01f)) }
+        val bar = android.widget.SeekBar(this).apply { max = 100; progress = start; setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: android.widget.SeekBar?, v: Int, u: Boolean) = show(v)
+            override fun onStartTrackingTouch(s: android.widget.SeekBar?) {}
+            override fun onStopTrackingTouch(s: android.widget.SeekBar?) {} }) }
+        box.addView(sample, LinearLayout.LayoutParams(-1, Theme.dpi(72)).apply { bottomMargin = Theme.dpi(16) })
+        box.addView(labels); box.addView(bar)
+        show(start)
+        android.app.AlertDialog.Builder(this).setTitle("Corners").setView(box)
+            .setPositiveButton("Use") { _, _ -> prefs.cornersFine = bar.progress; changed() }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    // Live wallpaper --------------------------------------------------------------------------
+    private fun liveWallpaper() {
+        val WP = me.khanamir.lifeos.wallpaper.LifeWallpaper
+        val active = try { android.app.WallpaperManager.getInstance(this).wallpaperInfo?.packageName == packageName } catch (e: Exception) { false }
+        section("Live wallpaper", key = "wallpaper", note = "Moving wallpapers for your home and lock screen, made by LIFE.OS. Tilt the phone and they respond. They run only while on screen, at 30 frames a second. Your phone's own always-on display isn't changed.")
+        val m = prefs.wpMode.coerceIn(0, WP.VIDEO)
+        row("Style", WP.MODES[m], if (m < 4) me.khanamir.lifeos.wallpaper.Scene.BLURBS[m] else if (m == WP.CARDS) "Your photos. Flick the phone left or right to turn to the next" else "A muted, looping clip") {
+            val sh = Sheet(root).title("Wallpaper style")
+            WP.MODES.forEachIndexed { i, n ->
+                val d = if (i < 4) me.khanamir.lifeos.wallpaper.Scene.BLURBS[i] else if (i == WP.CARDS) "Your photos, flick to turn" else "One of your caller clips or videos"
+                sh.item(n, d, checked = i == m) { prefs.wpMode = i; changed(); if (!active || i == WP.VIDEO || m == WP.VIDEO) setWallpaper() }
+            }
+            sh.show()
+        }
+        if (m == WP.CARDS) row("Photos", "${WP.cards(this).size} of 4") { cardsSheet() }
+        if (m == WP.VIDEO) row("Clip", CallLooks.allVideos(this).firstOrNull { it.uri == prefs.wpVideo }?.name ?: "Robot buddy") {
+            val sh = Sheet(root).title("Wallpaper clip", "From your caller-screen clips. Add more under Caller screen → Clips")
+            CallLooks.allVideos(this).forEach { v -> sh.item(v.name, checked = v.uri == prefs.wpVideo) { prefs.wpVideo = v.uri; changed(); setWallpaper() } }
+            sh.show()
+        }
+        if (m != WP.VIDEO) toggle("Responds to tilt", prefs.wpMotion, "Uses the motion sensor only while the wallpaper is showing") { prefs.wpMotion = it }
+        row(if (active) "LIFE.OS wallpaper is on" else "Set as wallpaper", null, if (active) "Tap to preview or apply again. Changes apply live" else "Opens Android's preview; choose home, lock screen or both") { setWallpaper() }
+    }
+
+    private fun setWallpaper() = startSafely(Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
+        .putExtra(android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, android.content.ComponentName(this, me.khanamir.lifeos.wallpaper.LifeWallpaper::class.java)))
+
+    private fun cardsSheet() {
+        val WP = me.khanamir.lifeos.wallpaper.LifeWallpaper
+        val l = WP.cards(this)
+        val sh = Sheet(root).title("Flip cards", "Two to four photos. Flick the phone to turn between them")
+        l.forEachIndexed { i, u ->
+            sh.item("Photo ${i + 1}", "Tap to remove", danger = true) {
+                WP.setCards(this, l.filterIndexed { k, _ -> k != i })
+                try { contentResolver.releasePersistableUriPermission(Uri.parse(u), Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (e: Exception) {}
+                changed() }
+        }
+        if (l.size < 4) sh.item("Add a photo", glyph = Glyphs.PLUS) {
+            try { @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION), REQ_WP_CARD) } catch (e: Exception) { Snack.show(root, "No file picker on this phone") }
+        }
+        sh.show()
     }
 
     // Caller screen ---------------------------------------------------------------------------
@@ -566,6 +647,11 @@ class SettingsActivity : Activity() {
         val uri = data?.data ?: return
         if (resultCode != RESULT_OK) return
         when (requestCode) {
+            REQ_WP_CARD -> {
+                try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (e: Exception) {}
+                val WP = me.khanamir.lifeos.wallpaper.LifeWallpaper
+                WP.setCards(this, (WP.cards(this) + uri.toString()).distinct().take(4)); changed()
+            }
             REQ_CALL_VIDEO -> {
                 try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (e: Exception) {}
                 var name = "My video"
@@ -586,5 +672,5 @@ class SettingsActivity : Activity() {
         }
     }
 
-    companion object { const val REQ_EXPORT = 21; const val REQ_IMPORT = 22; const val REQ_AUTO = 23; const val REQ_CALL_VIDEO = 24; const val REQ_CALL_CONTACT = 25; const val REQ_CALL_PERMS = 26 }
+    companion object { const val REQ_EXPORT = 21; const val REQ_IMPORT = 22; const val REQ_AUTO = 23; const val REQ_CALL_VIDEO = 24; const val REQ_CALL_CONTACT = 25; const val REQ_CALL_PERMS = 26; const val REQ_WP_CARD = 27 }
 }
