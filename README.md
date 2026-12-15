@@ -43,7 +43,7 @@ Android only lets a phone maker's own theme store add entries to its always-on d
 ### Caller screen (v2.25)
 Off until you turn it on in Settings → Caller screen. When a call rings, a dancing clip plays full screen, muted (your ringtone plays as usual), behind the caller's name and number.
 - **Clips**: two built-in 3D clips (Robot buddy, Purple monster), plus any videos you add from your phone. Vertical 9:16 clips look best. Every clip loops without a jump: just before the end a fresh copy fades in from the start (v2.25.1), so your videos need no editing. Rename or remove your own anytime.
-- **Random or per contact**: each call picks from the random mix, never the same clip twice in a row. Or give a contact their own clip.
+- **Random or per contact**: add several videos at once; each joins the random list (switch any off). Each call picks from that list, never the same clip twice in a row. Give a contact their own clip; a clip that's off the random list but given to contacts plays only for them. Or set one clip for every call under *Plays*.
 - **Answer** by swiping the green button up (no pocket answers). **Decline** with the red button, or decline with a quick text that opens your messages app with the reply typed in. **Phone screen** switches to your phone app's own screen.
 - Optional: the torch blinks while ringing, and the caller's name is spoken.
 - Needs phone access and Display over other apps; on vivo also allow "Display pop-up windows while running in the background". A second call while you're talking is left to your phone app.

@@ -63,7 +63,8 @@ object CallLooks {
     /** Basic drawn dancers: a fallback only, off in the random mix by default. */
     val NAMES = linkedMapOf(MAN to "Drawn dancer (man)", WOMAN to "Drawn dancer (woman)", COUPLE to "Drawn couple", GROUP to "Drawn group")
 
-    class Video(val uri: String, val name: String)
+    /** A clip. [random]: part of the random list (off = plays only for contacts it's given to). */
+    class Video(val uri: String, val name: String, val random: Boolean = true)
 
     /** Clips that come with LIFE.OS ("res:" + raw resource name). */
     val BUILTIN = listOf(Video("res:call_robot", "Robot buddy"), Video("res:call_monster", "Purple monster"))
@@ -73,11 +74,19 @@ object CallLooks {
         Uri.parse("android.resource://${ctx.packageName}/$id")
     } else Uri.parse(u)
     fun allVideos(ctx: Context) = BUILTIN + videos(ctx)
+    /** Is this clip in the random list? Built-ins by the mix setting, your videos by their own switch. */
+    fun inRandom(ctx: Context, v: Video) = if (v.uri.startsWith("res:")) v.uri in mix(ctx) else v.random
+    fun setRandom(ctx: Context, v: Video, on: Boolean) {
+        if (v.uri.startsWith("res:")) { val m = mix(ctx).toMutableSet(); if (on) m.add(v.uri) else m.remove(v.uri); Prefs.get(ctx).callMix = m.joinToString(",") }
+        else setVideos(ctx, videos(ctx).map { if (it.uri == v.uri) Video(it.uri, it.name, on) else it })
+    }
+    /** Contacts this clip is given to. */
+    fun contactsFor(ctx: Context, v: Video) = contacts(ctx).filter { it.style == "v:" + v.uri }
 
     fun videos(ctx: Context): List<Video> = try {
-        val a = JSONArray(Prefs.get(ctx).callVideos); (0 until a.length()).map { a.getJSONObject(it).let { o -> Video(o.getString("u"), o.optString("n", "Video")) } }
+        val a = JSONArray(Prefs.get(ctx).callVideos); (0 until a.length()).map { a.getJSONObject(it).let { o -> Video(o.getString("u"), o.optString("n", "Video"), o.optBoolean("r", true)) } }
     } catch (e: Exception) { emptyList() }
-    fun setVideos(ctx: Context, l: List<Video>) { Prefs.get(ctx).callVideos = JSONArray().apply { l.forEach { put(JSONObject().put("u", it.uri).put("n", it.name)) } }.toString() }
+    fun setVideos(ctx: Context, l: List<Video>) { Prefs.get(ctx).callVideos = JSONArray().apply { l.forEach { put(JSONObject().put("u", it.uri).put("n", it.name).put("r", it.random)) } }.toString() }
 
     class Assign(val key: String, val name: String, val number: String, val style: String)
     fun contacts(ctx: Context): List<Assign> = try {
@@ -107,7 +116,7 @@ object CallLooks {
         val pool = ArrayList<String>()
         val m = mix(ctx)
         BUILTIN.filter { it.uri in m }.forEach { pool.add("v:" + it.uri) }
-        if (VIDEOS in m) videos(ctx).forEach { pool.add("v:" + it.uri) }
+        videos(ctx).filter { it.random }.forEach { pool.add("v:" + it.uri) }   // each of your videos has its own on/off
         NAMES.keys.filter { it in m }.forEach { pool.add(it) }
         if (pool.isEmpty()) BUILTIN.forEach { pool.add("v:" + it.uri) }
         // Avoid the same clip twice in a row when there's a choice.

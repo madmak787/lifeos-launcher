@@ -549,7 +549,7 @@ class SettingsActivity : Activity() {
         row("Clips", "${CallLooks.allVideos(this).size}", "Built-in clips and your own videos: preview, add, rename, remove") { clipsSheet() }
         if (prefs.callDefault.isBlank()) {
             val mix = CallLooks.mix(this)
-            val inMix = CallLooks.BUILTIN.count { it.uri in mix } + (if (CallLooks.VIDEOS in mix) CallLooks.videos(this).size else 0) + CallLooks.NAMES.keys.count { it in mix }
+            val inMix = CallLooks.allVideos(this).count { CallLooks.inRandom(this, it) } + CallLooks.NAMES.keys.count { it in mix }
             row("Random mix", "$inMix in the mix", "Which clips a random pick chooses from") { mixSheet() }
         }
         row("Per contact", CallLooks.contacts(this).size.let { if (it == 0) "None" else "$it" }, "Give someone their own clip") { contactsSheet() }
@@ -578,6 +578,7 @@ class SettingsActivity : Activity() {
 
     private fun addVideo() = try {
         @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("video/*")
+            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION), REQ_CALL_VIDEO)
     } catch (e: Exception) { Snack.show(root, "No file picker on this phone") }
 
@@ -585,9 +586,14 @@ class SettingsActivity : Activity() {
         val s = Sheet(root).title("Clips", "Muted and looping; your ringtone plays as usual")
         CallLooks.allVideos(this).forEach { v ->
             val mine = !v.uri.startsWith("res:")
-            s.item(v.name, if (mine) "Your video" else "Built in", glyph = Glyphs.PLAY) {
-                val t = Sheet(root).title(v.name)
+            val who = CallLooks.contactsFor(this, v)
+            val on = CallLooks.inRandom(this, v)
+            val detail = listOfNotNull(if (mine) "Your video" else "Built in", if (on) "in random list" else "not in random list", who.takeIf { it.isNotEmpty() }?.let { "for ${it.joinToString { c -> c.name.ifBlank { c.number } }}" }).joinToString(" · ")
+            s.item(v.name, detail, glyph = Glyphs.PLAY) {
+                val t = Sheet(root).title(v.name, if (who.isEmpty()) null else "Given to " + who.joinToString { c -> c.name.ifBlank { c.number } })
                 t.item("Preview") { preview("v:" + v.uri) }
+                t.item("In random list", if (on) "On: any call can play it" else "Off: plays only for contacts you give it to", checked = on) { CallLooks.setRandom(this, v, !on); changed() }
+                t.item("Give to a contact", "That caller always gets this clip") { pendingVideo = v.uri; pickContact() }
                 if (mine) t.item("Rename") { renameVideo(v) }
                 if (mine) t.item("Remove", "Takes it off LIFE.OS; the file stays on your phone", danger = true) {
                     CallLooks.setVideos(this, CallLooks.videos(this).filter { it.uri != v.uri })
@@ -596,7 +602,7 @@ class SettingsActivity : Activity() {
                 t.show()
             }
         }
-        s.item("Add a video", "Vertical (9:16) clips look best. A few seconds that loop well", glyph = Glyphs.PLUS) { pendingContact = null; addVideo() }
+        s.item("Add videos", "Pick one or several. Each joins the random list; switch any off later", glyph = Glyphs.PLUS) { pendingContact = null; addVideo() }
         s.show()
     }
 
@@ -613,7 +619,7 @@ class SettingsActivity : Activity() {
         val e = android.widget.EditText(this).apply { Theme.style(this, p.text1, 16f); setText(v.name); setSingleLine(); setPadding(Theme.dpi(20), Theme.dpi(12), Theme.dpi(20), Theme.dpi(12)) }
         android.app.AlertDialog.Builder(this).setTitle("Rename clip").setView(e).setPositiveButton("Save") { _, _ ->
             val n = e.text.toString().trim().ifEmpty { v.name }
-            CallLooks.setVideos(this, CallLooks.videos(this).map { if (it.uri == v.uri) CallLooks.Video(it.uri, n) else it }); changed()
+            CallLooks.setVideos(this, CallLooks.videos(this).map { if (it.uri == v.uri) CallLooks.Video(it.uri, n, it.random) else it }); changed()
         }.setNegativeButton("Cancel", null).show()
     }
 
@@ -622,7 +628,7 @@ class SettingsActivity : Activity() {
         fun flip(k: String) { if (!m.remove(k)) m.add(k); prefs.callMix = m.joinToString(","); changed(); mixSheet() }
         val s = Sheet(root).title("Random mix", "Each call picks one of these, never the same twice in a row")
         CallLooks.BUILTIN.forEach { v -> s.item(v.name, "Built-in clip", checked = v.uri in m) { flip(v.uri) } }
-        s.item("Your videos", CallLooks.videos(this).size.let { if (it == 0) "None added yet" else "$it added" }, checked = CallLooks.VIDEOS in m) { flip(CallLooks.VIDEOS) }
+        CallLooks.videos(this).forEach { v -> s.item(v.name, "Your video" + CallLooks.contactsFor(this, v).let { if (it.isEmpty()) "" else " · also for ${it.joinToString { c -> c.name.ifBlank { c.number } }}" }, checked = v.random) { CallLooks.setRandom(this, v, !v.random); changed(); mixSheet() } }
         CallLooks.NAMES.forEach { (k, n) -> s.item(n, "Basic, drawn in the app", checked = k in m) { flip(k) } }
         s.show()
     }
@@ -638,11 +644,14 @@ class SettingsActivity : Activity() {
                 t.show()
             }
         }
-        s.item("Add a contact", glyph = Glyphs.PLUS) {
-            try { @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_PICK, android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI), REQ_CALL_CONTACT) }
-            catch (e: Exception) { Snack.show(root, "No contacts app on this phone") }
-        }
+        s.item("Add a contact", glyph = Glyphs.PLUS) { pendingVideo = null; pickContact() }
         s.show()
+    }
+
+    private var pendingVideo: String? = null   // a clip waiting for the contact you're about to pick
+    private fun pickContact() {
+        try { @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_PICK, android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI), REQ_CALL_CONTACT) }
+        catch (e: Exception) { Snack.show(root, "No contacts app on this phone") }
     }
 
     private fun styleSheet(name: String, number: String) {
@@ -656,13 +665,31 @@ class SettingsActivity : Activity() {
         s.show()
     }
 
+    /** Keeps access to a picked video and adds it (in the random list). Returns its name. */
+    private fun addVideoUri(uri: Uri): String {
+        try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (e: Exception) {}
+        var name = "My video"
+        try { contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) name = it.getString(0).substringBeforeLast('.').take(40) } } catch (e: Exception) {}
+        val old = CallLooks.videos(this).firstOrNull { it.uri == uri.toString() }
+        CallLooks.setVideos(this, CallLooks.videos(this).filter { it.uri != uri.toString() } + CallLooks.Video(uri.toString(), old?.name ?: name, old?.random ?: true))
+        return name
+    }
+
     private fun startSafely(i: Intent) { try { startActivity(i) } catch (e: Exception) { Snack.show(root, "Not available on this phone") } }
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
-        val uri = data?.data ?: return
         if (resultCode != RESULT_OK) return
+        // Several videos picked at once.
+        if (requestCode == REQ_CALL_VIDEO && data?.clipData != null) {
+            val cd = data.clipData!!
+            val uris = (0 until cd.itemCount).mapNotNull { cd.getItemAt(it).uri }
+            uris.forEach { addVideoUri(it) }
+            pendingContact?.let { (n, num) -> uris.firstOrNull()?.let { u -> CallLooks.assign(this, n, num, "v:$u") } }; pendingContact = null
+            Snack.show(root, "Added ${uris.size} video${if (uris.size == 1) "" else "s"}"); changed(); return
+        }
+        val uri = data?.data ?: return
         when (requestCode) {
             REQ_WP_CARD -> {
                 try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (e: Exception) {}
@@ -670,18 +697,17 @@ class SettingsActivity : Activity() {
                 WP.setCards(this, (WP.cards(this) + uri.toString()).distinct().take(4)); changed()
             }
             REQ_CALL_VIDEO -> {
-                try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (e: Exception) {}
-                var name = "My video"
-                try { contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) name = it.getString(0).substringBeforeLast('.').take(40) } } catch (e: Exception) {}
-                val l = CallLooks.videos(this).filter { it.uri != uri.toString() } + CallLooks.Video(uri.toString(), name)
-                CallLooks.setVideos(this, l)
+                val name = addVideoUri(uri)
                 pendingContact?.let { (n, num) -> CallLooks.assign(this, n, num, "v:$uri") }; pendingContact = null
                 Snack.show(root, "Added $name"); changed()
             }
             REQ_CALL_CONTACT -> {
                 var name = ""; var num = ""
                 try { contentResolver.query(uri, arrayOf(android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER), null, null, null)?.use { if (it.moveToFirst()) { name = it.getString(0) ?: ""; num = it.getString(1) ?: "" } } } catch (e: Exception) {}
-                if (CallLooks.key(num).isEmpty()) Snack.show(root, "That contact has no phone number") else styleSheet(name, num)
+                val pv = pendingVideo; pendingVideo = null
+                if (CallLooks.key(num).isEmpty()) Snack.show(root, "That contact has no phone number")
+                else if (pv != null) { CallLooks.assign(this, name, num, "v:$pv"); Snack.show(root, "${name.ifBlank { num }} gets this clip"); changed() }
+                else styleSheet(name, num)
             }
             REQ_EXPORT -> Snack.show(root, if (Backup.export(this, uri)) "Exported" else "Export failed")
             REQ_AUTO -> { Backup.setAuto(this, uri); Snack.show(root, if (Backup.lastAuto(this)?.second == true) "Weekly backup on. First copy saved" else "Weekly backup on, but the first save failed"); changed() }
