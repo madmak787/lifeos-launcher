@@ -293,49 +293,53 @@ class Stage(private val ctx: Context) {
         val baseY = h * (if (land) 0.83f else 0.8f)
         val since = (now - changedAt) / 1000f
         val bass = Spectrum.bass(); val pulse = Spectrum.pulse
-        // Outgoing line slides left and fades.
-        if (prev >= 0 && since < 0.5f && prevRows.isNotEmpty()) {
-            val p = ease(since / 0.5f)
-            drawRows(c, prevRows, prevSize, w, baseY - p * Theme.dp(26), t, bass, 0f, -p * w * 0.55f, (1 - p), 9f)
+        // Outgoing line: slides left and is gone in a third of a second, so two lines never sit together.
+        if (prev >= 0 && since < 0.32f && prevRows.isNotEmpty()) {
+            val p = ease(since / 0.32f)
+            drawRows(c, prevRows, prevSize, w, baseY - p * Theme.dp(20), t, bass, 0f, -p * w * 0.6f, (1 - p) * (1 - p), 9f)
         }
-        // Incoming line glides in from the right, letter by letter.
+        // Current line glides in from the right, word by word.
         drawRows(c, rows, size * (1 + pulse * 0.05f), w, baseY, t, bass, since, 0f, 1f, 0f)
-        // Next line, small and quiet.
+        // Next line, small and quiet, so you can sing along.
         lines.getOrNull(cur + 1)?.text?.takeIf { it.isNotBlank() }?.let { n ->
             next.textSize = Theme.dp(if (land) 13 else 15)
-            var s = n; while (next.measureText(s) > w * 0.85f && s.length > 4) s = s.dropLast(2)
+            val shownNext = if (next.measureText(n) <= w * 0.88f) n else n.take(next.breakText(n, true, w * 0.85f - next.measureText("…"), null)).trimEnd() + "…"
             next.alpha = (110 * min(1f, since / 0.6f)).toInt()
-            c.drawText(if (s != n) "$s…" else s, w / 2f, baseY + rows.size * size * 1.15f + Theme.dp(10), next)
+            c.drawText(shownNext, w / 2f, baseY + rows.size * size * 1.2f + Theme.dp(10), next)
         }
     }
 
     private fun ease(p: Float) = 1 - (1 - p.coerceIn(0f, 1f)).pow(3)
 
-    /** Each letter enters on its own delay and bobs on a travelling wave, so the line looks like it glides. */
+    /**
+     * Whole words enter one after another and bob on a travelling wave. Words, not letters: scripts such as
+     * Hindi join letters and vowel signs (क्या, रहूँ), which only render correctly when drawn together.
+     */
     private fun drawRows(c: Canvas, rows: List<String>, size: Float, w: Int, baseY: Float, t: Float, bass: Float, since: Float, dx: Float, alpha: Float, settled: Float) {
-        lyr.textSize = size; edge.textSize = size; edge.strokeWidth = size * 0.16f
+        lyr.textSize = size; edge.textSize = size; edge.strokeWidth = size * 0.14f
         lyr.shader = rainbow
-        val lineH = size * 1.15f
+        val lineH = size * 1.2f
+        val space = lyr.measureText(" ")
         var k0 = 0
         rows.forEachIndexed { r, row ->
-            val widths = FloatArray(row.length); lyr.getTextWidths(row, widths)
-            var x = (w - widths.sum()) / 2f + dx
+            val words = row.split(' ').filter { it.isNotEmpty() }
+            val widths = words.map { lyr.measureText(it) }
+            var x = (w - (widths.sum() + space * (words.size - 1).coerceAtLeast(0))) / 2f + dx
             val y = baseY + r * lineH
-            for (k in row.indices) {
-                val ch = row[k]; val idx = k0 + k
-                val local = if (settled > 0f) 1f else ease((since - idx * 0.022f) / 0.42f)
-                if (local <= 0f) { x += widths[k]; continue }
-                val slide = (1 - local) * w * 0.45f
-                val bob = sin(t * 3.2f - idx * 0.42f) * Theme.dp(4f + bass * 7f)
-                val a = (255 * alpha * local).toInt()
-                if (ch != ' ') {
-                    edge.alpha = (a * 0.66f).toInt(); lyr.alpha = a
-                    c.drawText(ch.toString(), x + slide, y + bob, edge)
-                    c.drawText(ch.toString(), x + slide, y + bob, lyr)
+            words.forEachIndexed { k, word ->
+                val idx = k0 + k
+                val local = if (settled > 0f) 1f else ease((since - idx * 0.07f) / 0.38f)
+                if (local > 0f) {
+                    val slide = (1 - local) * w * 0.4f
+                    val bob = sin(t * 3.0f - idx * 0.8f) * Theme.dp(3f + bass * 6f)
+                    val a = (255 * alpha * local).toInt()
+                    edge.alpha = (a * 0.7f).toInt(); lyr.alpha = a
+                    c.drawText(word, x + slide, y + bob, edge)
+                    c.drawText(word, x + slide, y + bob, lyr)
                 }
-                x += widths[k]
+                x += widths[k] + space
             }
-            k0 += row.length
+            k0 += words.size
         }
         lyr.shader = null
     }
