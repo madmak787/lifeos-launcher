@@ -126,7 +126,10 @@ object NowTrack {
 
     fun refresh(ctx: Context) {
         val now = SystemClock.uptimeMillis(); if (now - at < 1200) return; at = now
-        mc = try { ctx.getSystemService(MediaSessionManager::class.java)?.getActiveSessions(SignalService.component(ctx))?.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } } catch (e: Exception) { null }
+        val sessions = try { ctx.getSystemService(MediaSessionManager::class.java)?.getActiveSessions(SignalService.component(ctx)) } catch (e: Exception) { null }
+        mc = sessions?.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+        if (mc != null) lastMc = mc else if (lastMc != null && sessions?.none { it.sessionToken == lastMc?.sessionToken } == true) lastMc = null
+        if (mc == null && lastMc != null && !Player.playing) mc = lastMc   // paused: keep showing and controlling it
         val md = mc?.metadata
         val t: String; val a: String; val d: Long
         if (md != null) { t = md.getString(MediaMetadata.METADATA_KEY_TITLE) ?: ""; a = md.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: ""; d = md.getLong(MediaMetadata.METADATA_KEY_DURATION) }
@@ -137,8 +140,26 @@ object NowTrack {
         if (k == key) return
         key = k; lines = emptyList()
         if (t.isBlank() || !Prefs.get(ctx).snakeLyrics || !News.available(ctx)) return
-        Net.async({ Lyrics.find(t, a, d, Prefs.get(ctx).lyricsAnyScript) }) { r -> if (key == k) lines = r?.takeIf { it.isNotEmpty() && it.first().ms >= 0 } ?: emptyList() }
+        dur = d
+        Net.async({ Lyrics.find(t, a, d, Prefs.get(ctx).lyricsAnyScript) }) { r ->
+            if (key != k) return@async
+            val l = r?.filter { it.text.isNotBlank() || it.ms >= 0 } ?: emptyList()
+            approx = l.isNotEmpty() && l.all { it.ms < 0 }
+            // Plain lyrics (no timestamps): spread over the song so they still move along with it.
+            lines = if (approx && d > 30_000) l.mapIndexed { i, x -> Lyrics.Line((d * (0.07 + 0.86 * i / l.size)).toLong(), x.text) } else if (approx) emptyList() else l
+        }
     }
+    @Volatile var approx = false; private set
+    var dur = 0L; private set
+    fun duration(): Long = mc?.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.takeIf { it > 0 } ?: if (Player.current != null) Player.duration() else dur
+    fun isPlaying(): Boolean = mc?.playbackState?.state == PlaybackState.STATE_PLAYING || (mc == null && Player.playing)
+
+    /** Controls for whatever is playing: another app (through its media session) or the LIFE.OS player. */
+    fun toggle(ctx: Context) { val c = mc ?: lastMc; if (c != null) { if (c.playbackState?.state == PlaybackState.STATE_PLAYING) c.transportControls.pause() else c.transportControls.play() } else Player.toggle(ctx); at = 0L }
+    fun next(ctx: Context) { (mc ?: lastMc)?.transportControls?.skipToNext() ?: Player.next(ctx); at = 0L }
+    fun prev(ctx: Context) { (mc ?: lastMc)?.transportControls?.skipToPrevious() ?: Player.prev(ctx); at = 0L }
+    fun seek(ms: Long) { (mc ?: lastMc)?.transportControls?.seekTo(ms) ?: Player.seek(ms) }
+    private var lastMc: MediaController? = null
 
     fun position(): Long {
         val c = mc
@@ -290,7 +311,7 @@ class Stage(private val ctx: Context) {
             rainbow = LinearGradient(0f, 0f, w * 0.9f, 0f, cols, null, Shader.TileMode.REPEAT)
         }
         mat.setTranslate(t * Theme.dp(90), 0f); rainbow!!.setLocalMatrix(mat)
-        val baseY = h * (if (land) 0.83f else 0.8f)
+        val baseY = h * (if (land) 0.7f else 0.72f)          // above the player bar
         val since = (now - changedAt) / 1000f
         val bass = Spectrum.bass(); val pulse = Spectrum.pulse
         // Outgoing line: slides left and is gone in a third of a second, so two lines never sit together.
@@ -405,3 +426,67 @@ class BrightnessDial(private val act: Activity) : View(act) {
 }
 
 @Suppress("unused") private fun log10(x: Double) = ln(x) / ln(10.0)
+
+
+/**
+ * A slim player bar for the music screen: elapsed and total time, a seek line you can drag, and previous,
+ * play/pause and next. Works for any app's music (YouTube included) through its media session. Fades back
+ * after a few seconds; any tap on the screen brings it up.
+ */
+class MediaBar(ctx: Context) : View(ctx) {
+    private val pT = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCCFFFFFF.toInt(); textSize = Theme.dp(12); typeface = me.khanamir.lifeos.theme.Type.medium }
+    private val pL = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
+    private val pF = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var dragging = false; private var dragFrac = 0f
+    private val prevR = android.graphics.RectF(); private val playR = android.graphics.RectF(); private val nextR = android.graphics.RectF()
+    private var lastTouch = 0L
+
+    init { isClickable = true; alpha = 0.75f }
+    fun wake() { lastTouch = android.os.SystemClock.uptimeMillis(); animate().alpha(1f).setDuration(160).start() }
+    private fun fmt(ms: Long): String { if (ms <= 0) return "0:00"; val s = ms / 1000; return if (s >= 3600) String.format(java.util.Locale.US, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) else String.format(java.util.Locale.US, "%d:%02d", s / 60, s % 60) }
+
+    private fun lineY() = Theme.dp(14)
+    private fun lineL() = Theme.dp(44); private fun lineR() = width - Theme.dp(44)
+
+    override fun onDraw(c: Canvas) {
+        NowTrack.refresh(context)
+        val dur = NowTrack.duration(); val pos = NowTrack.position().coerceAtLeast(0)
+        val frac = if (dragging) dragFrac else if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
+        val y = lineY()
+        pT.textAlign = Paint.Align.RIGHT; c.drawText(fmt(if (dragging) (dragFrac * dur).toLong() else pos), lineL() - Theme.dp(8), y + Theme.dp(4), pT)
+        pT.textAlign = Paint.Align.LEFT; c.drawText(if (dur > 0) fmt(dur) else "Live", lineR() + Theme.dp(8), y + Theme.dp(4), pT)
+        pL.strokeWidth = Theme.dp(3); pL.color = 0x44FFFFFF; c.drawLine(lineL(), y, lineR(), y, pL)
+        if (dur > 0) { pL.color = 0xEEFFFFFF.toInt(); c.drawLine(lineL(), y, lineL() + (lineR() - lineL()) * frac, y, pL)
+            pF.color = Color.WHITE; c.drawCircle(lineL() + (lineR() - lineL()) * frac, y, Theme.dp(if (dragging) 8f else 5f), pF) }
+        // Buttons.
+        val by = Theme.dp(52); val gap = Theme.dp(64); val cx = width / 2f
+        prevR.set(cx - gap - Theme.dp(22), by - Theme.dp(22), cx - gap + Theme.dp(22), by + Theme.dp(22))
+        playR.set(cx - Theme.dp(26), by - Theme.dp(26), cx + Theme.dp(26), by + Theme.dp(26))
+        nextR.set(cx + gap - Theme.dp(22), by - Theme.dp(22), cx + gap + Theme.dp(22), by + Theme.dp(22))
+        pF.color = 0x33FFFFFF; c.drawCircle(playR.centerX(), playR.centerY(), Theme.dp(26), pF)
+        me.khanamir.lifeos.theme.Glyphs.draw(c, if (NowTrack.isPlaying()) me.khanamir.lifeos.theme.Glyphs.PAUSE else me.khanamir.lifeos.theme.Glyphs.PLAY, playR.centerX(), playR.centerY(), Theme.dp(24), Color.WHITE)
+        me.khanamir.lifeos.theme.Glyphs.draw(c, me.khanamir.lifeos.theme.Glyphs.PREV, prevR.centerX(), prevR.centerY(), Theme.dp(22), 0xDDFFFFFF.toInt())
+        me.khanamir.lifeos.theme.Glyphs.draw(c, me.khanamir.lifeos.theme.Glyphs.NEXT, nextR.centerX(), nextR.centerY(), Theme.dp(22), 0xDDFFFFFF.toInt())
+        if (!dragging && android.os.SystemClock.uptimeMillis() - lastTouch > 4000 && alpha > 0.76f) animate().alpha(0.55f).setDuration(600).start()
+        if (isShown) postInvalidateDelayed(if (dragging) 16 else 250)
+    }
+
+    override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+        wake()
+        val onLine = e.y < Theme.dp(30) && e.x in lineL() - Theme.dp(12)..lineR() + Theme.dp(12)
+        when (e.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> if (onLine && NowTrack.duration() > 0) { dragging = true; parent?.requestDisallowInterceptTouchEvent(true); dragFrac = ((e.x - lineL()) / (lineR() - lineL())).coerceIn(0f, 1f); invalidate() }
+            android.view.MotionEvent.ACTION_MOVE -> if (dragging) { dragFrac = ((e.x - lineL()) / (lineR() - lineL())).coerceIn(0f, 1f); invalidate() }
+            android.view.MotionEvent.ACTION_UP -> {
+                if (dragging) { NowTrack.seek((dragFrac * NowTrack.duration()).toLong()); dragging = false }
+                else {
+                    val tick = { performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) }
+                    when { playR.contains(e.x, e.y) -> { NowTrack.toggle(context); tick() }; prevR.contains(e.x, e.y) -> { NowTrack.prev(context); tick() }; nextR.contains(e.x, e.y) -> { NowTrack.next(context); tick() } }
+                }
+                invalidate()
+            }
+            android.view.MotionEvent.ACTION_CANCEL -> dragging = false
+        }
+        return true
+    }
+}

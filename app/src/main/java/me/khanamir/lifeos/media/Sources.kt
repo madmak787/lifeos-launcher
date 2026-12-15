@@ -12,7 +12,7 @@ import java.net.URLEncoder
 
 /** Hosts the Media screen talks to. Audio streams and thumbnails come from wherever the station or video lives. */
 object MediaNet {
-    val HOSTS = setOf("de1.api.radio-browser.info", "nl1.api.radio-browser.info", "at1.api.radio-browser.info", "api.jamendo.com", "lrclib.net")
+    val HOSTS = setOf("de1.api.radio-browser.info", "nl1.api.radio-browser.info", "at1.api.radio-browser.info", "api.jamendo.com", "lrclib.net", "api.lrcmux.dev")
     fun get(url: String): String { require(java.net.URL(url).host in HOSTS) { "host not allowed" }; return String(Net.get(url, maxBytes = 3_000_000)) }
     fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
 }
@@ -156,33 +156,70 @@ object Lyrics {
         return when { m == 0 -> Script.OTHER; m == lat -> Script.LATIN; m == dev -> Script.DEVANAGARI; m == ara -> Script.ARABIC; else -> Script.OTHER }
     }
 
+    // Channels that upload music but aren't the artist: their name is no use in a lyrics search.
+    private val labels = listOf("t-series", "tseries", "sony music", "zee music", "tips official", "tips music", "saregama", "yrf", "yash raj", "times music", "speed records", "desi music factory",
+        "eros now", "shemaroo", "venus", "white hill", "geet mp3", "unisys", "aditya music", "lahari", "think music", "universal music", "warner music", "vevo", "official", "records", "music company", "ishtar")
+
+    /** Song-name guesses from a YouTube-style title: "Kesariya - Brahmastra | Ranbir Kapoor | Pritam | Arijit Singh". */
+    fun titleVariants(title: String): List<String> {
+        val base = title.replace(Regex("(?i)\\((official|lyric|lyrical|full|video|audio|from|4k|hd|visualizer|remaster)[^)]*\\)|\\[[^]]*]|official (music )?video|lyrical video|lyrics?|full video song|full audio song|video song|audio song|full song|full video|full audio|\\b4k\\b|\\bhd\\b"), " ")
+            .replace(Regex("(?i)\\s(ft\\.?|feat\\.?|featuring)\\s.*$"), "").replace(Regex("\\s+"), " ").trim()
+        val segs = base.split(Regex("\\s*[|｜]\\s*|\\s[-–—]\\s|\\s*:\\s+")).map { it.trim().trim('"', '\'', '“', '”') }.filter { it.length >= 2 }
+        // With separators, the first part is almost always the song ("Kesariya - Brahmastra | ..."); "Artist - Song" puts it second.
+        val ordered = if (segs.size > 1) segs.take(2) + base else listOf(base)
+        return ordered.map { it.replace(Regex("(?i)^song\\s*|\\s*\\bsong$"), "").trim() }.filter { it.isNotBlank() && !generic(it) }.distinct()
+    }
+    private fun generic(s: String) = s.lowercase().split(' ').all { it in setOf("full", "audio", "video", "song", "lyrical", "official", "from", "the", "new", "hindi", "songs") }
+    /** Singer guesses: the reported artist unless it's a label channel, plus name-like parts of the title. */
+    fun artistVariants(artist: String, title: String): List<String> {
+        val a = artist.removeSuffix(" - Topic").replace(Regex("(?i)vevo|official"), "").trim()
+        val reported = (listOf(a.substringBefore(",").trim(), a)).filter { it.isNotBlank() && labels.none { l -> it.lowercase().contains(l) } }
+        val songNames = titleVariants(title).map { it.lowercase() }.toSet()
+        // Singers are usually credited near the end of the title, after the film and the actors.
+        val fromTitle = title.split(Regex("\\s*[|｜,]\\s*|\\s[-–—]\\s|(?i)\\s(ft\\.?|feat\\.?|x)\\s")).map { it.trim() }
+            .filter { s -> s.split(' ').size in 2..3 && s.all { it.isLetter() || it == ' ' || it == '.' } && labels.none { s.lowercase().contains(it) } && s.lowercase() !in songNames && !generic(s) }
+            .reversed()
+        return (reported + fromTitle).distinct().take(3)
+    }
+
     /**
-     * Lyrics for a song. Several people may have uploaded the same song in different scripts, so this keeps the
-     * versions written in a script you read (Hindi in Devanagari, or English and romanised Hindi in Latin letters,
-     * unless Settings allows any language), prefers time-synced ones, then the closest length. If no such version
-     * exists it returns no lyrics rather than show a script you didn't ask for.
+     * Lyrics for a song from two free databases: LRCLIB, then LRCMux (Deezer, KuGou and YouTube Music lyrics,
+     * same answer format). Tries several cleaned-up song names and singers, keeps versions in a script you read
+     * (Devanagari, or English and romanised Hindi in Latin letters, unless Settings allows any), and for a song
+     * that has a Devanagari version prefers it. Time-synced first; plain lyrics if that's all there is (the screen
+     * then spreads them over the song). Empty list when nothing is found.
      */
     fun find(title: String, artist: String, durationMs: Long, anyScript: Boolean = false): List<Line>? {
-        val clean = title.replace(Regex("(?i)\\(official.*?\\)|\\[official.*?\\]|\\(lyric.*?\\)|\\(full video.*?\\)|official (music )?video|lyrical|full song|\\| .*$"), "").replace(Regex("\\s+"), " ").trim()
-        val key = "$clean|$artist|$anyScript"
+        val titles = titleVariants(title); val artists = artistVariants(artist, title)
+        val key = "${titles.firstOrNull()}|${artists.firstOrNull()}|$anyScript"
         synchronized(cache) { if (cache.containsKey(key)) return cache[key] }
-        val res = try {
-            fun fetch(url: String) = JSONArray(MediaNet.get(url)).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
-            val byArtist = if (artist.isNotBlank() && !artist.contains("Topic") && !artist.contains("VEVO"))
-                fetch("https://lrclib.net/api/search?track_name=${MediaNet.enc(clean)}&artist_name=${MediaNet.enc(artist.removeSuffix(" - Topic"))}") else emptyList()
-            fun ok(o: org.json.JSONObject): Boolean {
-                val txt = o.optString("syncedLyrics").ifBlank { o.optString("plainLyrics") }
-                if (txt.isBlank()) return false
-                if (durationMs > 0 && o.has("duration") && kotlin.math.abs(o.optDouble("duration", 0.0) * 1000 - durationMs) > 20_000) return false   // a different song or edit
-                return anyScript || scriptOf(txt).let { it == Script.LATIN || it == Script.DEVANAGARI }
-            }
-            var cands = byArtist.filter { ok(it) }
-            if (cands.isEmpty()) cands = fetch("https://lrclib.net/api/search?q=${MediaNet.enc(clean)}").filter { ok(it) }   // other uploads of the same song
-            val best = cands.sortedWith(compareBy<org.json.JSONObject>({ if (it.optString("syncedLyrics").isNotBlank()) 0 else 1 },
+        var anyOk = false
+        val pool = ArrayList<org.json.JSONObject>()
+        fun fetch(url: String) = try { JSONArray(MediaNet.get(url)).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.also { anyOk = true } } catch (e: Exception) { emptyList() }
+        fun txt(o: org.json.JSONObject) = o.optString("syncedLyrics").ifBlank { o.optString("plainLyrics") }
+        fun durOk(o: org.json.JSONObject, tol: Long) = durationMs <= 0 || !o.has("duration") || kotlin.math.abs(o.optDouble("duration", 0.0) * 1000 - durationMs) <= tol
+        fun readable(o: org.json.JSONObject) = anyScript || scriptOf(txt(o)).let { it == Script.LATIN || it == Script.DEVANAGARI }
+        fun goodSynced() = pool.any { it.optString("syncedLyrics").isNotBlank() && durOk(it, 25_000) && readable(it) }
+        val t0 = titles.firstOrNull() ?: return emptyList()
+        val enc = { s: String -> MediaNet.enc(s) }
+        // 1. LRCLIB: song + singer, then the song name alone (each variant).
+        artists.take(2).forEach { a -> if (!goodSynced()) pool += fetch("https://lrclib.net/api/search?track_name=${enc(t0)}&artist_name=${enc(a)}") }
+        titles.take(3).forEach { t -> if (!goodSynced()) pool += fetch("https://lrclib.net/api/search?track_name=${enc(t)}") }
+        if (!goodSynced()) pool += fetch("https://lrclib.net/api/search?q=${enc((t0 + " " + (artists.firstOrNull() ?: "")).trim())}")
+        // 2. LRCMux: song + singer pairs.
+        if (!goodSynced()) run loop@{ titles.take(2).forEach { t -> (artists.take(2).ifEmpty { listOf("") }).forEach { a ->
+            if (goodSynced()) return@loop
+            pool += fetch("https://api.lrcmux.dev/compat/lrclib/api/search?track_name=${enc(t)}" + if (a.isNotBlank()) "&artist_name=${enc(a)}" else "")
+        } } }
+        if (!anyOk) return null                                       // offline: try again later
+        val ok = pool.filter { txt(it).isNotBlank() && readable(it) }
+        val hasDevanagari = ok.any { scriptOf(txt(it)) == Script.DEVANAGARI && durOk(it, 25_000) }
+        val synced = ok.filter { it.optString("syncedLyrics").isNotBlank() && durOk(it, 25_000) }
+        val best = synced.sortedWith(compareBy<org.json.JSONObject>({ if (hasDevanagari && scriptOf(txt(it)) != Script.DEVANAGARI) 1 else 0 },
                 { if (durationMs > 0) kotlin.math.abs(it.optDouble("duration", 0.0) * 1000 - durationMs) else 0.0 })).firstOrNull()
-            best?.let { parse(it.optString("syncedLyrics").ifBlank { null }, it.optString("plainLyrics")) } ?: emptyList()
-        } catch (e: Exception) { null }
-        if (res != null) synchronized(cache) { cache[key] = res }
+            ?: ok.firstOrNull { it.optString("plainLyrics").isNotBlank() }
+        val res = best?.let { if (it.optString("syncedLyrics").isNotBlank() && durOk(it, 25_000)) parse(it.optString("syncedLyrics"), "") else parse(null, it.optString("plainLyrics")) }?.filter { it.text.isNotBlank() || it.ms >= 0 } ?: emptyList()
+        synchronized(cache) { cache[key] = res }
         return res
     }
     private fun parse(synced: String?, plain: String): List<Line> {

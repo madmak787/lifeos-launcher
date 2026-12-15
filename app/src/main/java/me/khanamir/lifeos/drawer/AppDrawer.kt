@@ -49,7 +49,7 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
         class One(val e: AppEntry) : Row()
         class Card(val title: String, val value: String) : Row()
         class Cmd(val r: Search.Result.Command) : Row()
-        class Web(val q: String) : Row()
+        class Web(val q: String, val target: me.khanamir.lifeos.search.Elsewhere.Target = me.khanamir.lifeos.search.Elsewhere.WEB) : Row()
     }
 
     private val p = Theme.p
@@ -254,7 +254,9 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
             if (apps.isNotEmpty()) { out.add(Row.Header("Apps")); apps.take(cols()).let { out.add(Row.Grid(it)) }; apps.drop(cols()).take(10).forEach { out.add(Row.One(it)) } }
             val cmds = res.filterIsInstance<Search.Result.Command>()
             if (cmds.isNotEmpty()) { out.add(Row.Header("Settings and actions")); cmds.forEach { out.add(Row.Cmd(it)) } }
-            out.add(Row.Web(q))
+            // Search elsewhere: the web and the Play Store always, the rest only if the app is installed.
+            out.add(Row.Header(if (apps.isEmpty()) "Not on this phone. Search elsewhere" else "Search elsewhere"))
+            me.khanamir.lifeos.search.Elsewhere.targets(context, q, noAppMatch = apps.isEmpty()).forEach { out.add(Row.Web(q, it)) }
         } else {
             val apps = filtered()
             if (tab == "Private") repo.privateProfile()?.let { u ->
@@ -294,7 +296,7 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
             is Row.One -> { cb.launch(f.e, this); close() }
             is Row.Cmd -> runCmd(f.r)
             is Row.Card -> copy(f.value)
-            is Row.Web -> web(f.q)
+            is Row.Web -> { close(); me.khanamir.lifeos.search.Elsewhere.open(context, f.target, f.q) { cb.startSafely(it) } }
             else -> {}
         }
     }
@@ -333,8 +335,8 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
             is Row.Card -> ResultCard(context, r.title, r.value).apply { setOnClickListener { copy(r.value) } }
             is Row.Cmd -> ListRow(context, r.r.title, r.r.detail, Glyphs.GEAR, false).apply {
                 layoutParams = AbsListView.LayoutParams(-1, Theme.dpi(52)); setOnClickListener { runCmd(r.r) } }
-            is Row.Web -> ListRow(context, "Search the web for “${r.q}”", null, Glyphs.GLOBE, false).apply {
-                layoutParams = AbsListView.LayoutParams(-1, Theme.dpi(52)); setOnClickListener { web(r.q) } }
+            is Row.Web -> ListRow(context, r.target.label(r.q), r.target.detail, r.target.glyph, false).apply {
+                layoutParams = AbsListView.LayoutParams(-1, Theme.dpi(52)); setOnClickListener { close(); me.khanamir.lifeos.search.Elsewhere.open(context, r.target, r.q) { cb.startSafely(it) } } }
         }
     }
 

@@ -141,9 +141,9 @@ class ParsersTest {
 
     @Test fun lyricsScripts() {
         val L = me.khanamir.lifeos.media.Lyrics
-        org.junit.Assert.assertEquals(L.Script.DEVANAGARI, L.scriptOf("दिल में मेरे आज क्या है"))
-        org.junit.Assert.assertEquals(L.Script.ARABIC, L.scriptOf("یعنی زندگی کو لے رہا مذاق ہی میں"))
-        org.junit.Assert.assertEquals(L.Script.LATIN, L.scriptOf("Tu hai kahan, dil mera"))
-        org.junit.Assert.assertEquals(L.Script.LATIN, L.scriptOf("Never gonna give you up"))
+        org.junit.Assert.assertEquals(me.khanamir.lifeos.media.Lyrics.Script.DEVANAGARI, L.scriptOf("दिल में मेरे आज क्या है"))
+        org.junit.Assert.assertEquals(me.khanamir.lifeos.media.Lyrics.Script.ARABIC, L.scriptOf("یعنی زندگی کو لے رہا مذاق ہی میں"))
+        org.junit.Assert.assertEquals(me.khanamir.lifeos.media.Lyrics.Script.LATIN, L.scriptOf("Tu hai kahan, dil mera"))
+        org.junit.Assert.assertEquals(me.khanamir.lifeos.media.Lyrics.Script.LATIN, L.scriptOf("Never gonna give you up"))
     }
 }

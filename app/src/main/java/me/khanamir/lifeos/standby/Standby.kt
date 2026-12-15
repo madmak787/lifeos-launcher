@@ -221,6 +221,9 @@ class StandbyActivity : Activity() {
                 }
             }
             frame.addView(dj, android.widget.FrameLayout.LayoutParams(-2, Theme.dpi(36), android.view.Gravity.BOTTOM or android.view.Gravity.START).apply { setMargins(Theme.dpi(14), 0, 0, Theme.dpi(30)) })
+            // Player bar: time, seek, previous / play-pause / next, above the song title.
+            val bar = MediaBar(this)
+            frame.addView(bar, android.widget.FrameLayout.LayoutParams(-1, Theme.dpi(84), android.view.Gravity.BOTTOM).apply { setMargins(Theme.dpi(8), 0, Theme.dpi(8), Theme.dpi(78)) })
             val hint = android.widget.TextView(this).apply {
                 Theme.style(this, 0xCCFFFFFF.toInt(), 14f, me.khanamir.lifeos.theme.Type.medium); text = "Double-tap to close"; alpha = 0f
                 setPadding(Theme.dpi(16), Theme.dpi(8), Theme.dpi(16), Theme.dpi(8)); background = me.khanamir.lifeos.ui.roundBg(0x55000000, 18f) }
@@ -228,7 +231,7 @@ class StandbyActivity : Activity() {
             val gd = android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
                 override fun onDown(e: android.view.MotionEvent) = true
                 override fun onSingleTapConfirmed(e: android.view.MotionEvent): Boolean {
-                    dial.wake(); hint.animate().cancel(); hint.alpha = 1f; hint.animate().alpha(0f).setStartDelay(1400).setDuration(500).start(); return true }
+                    dial.wake(); bar.wake(); hint.animate().cancel(); hint.alpha = 1f; hint.animate().alpha(0f).setStartDelay(1400).setDuration(500).start(); return true }
                 override fun onDoubleTap(e: android.view.MotionEvent): Boolean { finish(); return true }
                 override fun onLongPress(e: android.view.MotionEvent) { v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); prefs.musicStyle = 1 - prefs.musicStyle; recreate() }
             })

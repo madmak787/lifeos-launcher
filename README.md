@@ -32,6 +32,12 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Player bar, lyrics everywhere, search elsewhere (v2.24)
+- **Music screen player bar**: elapsed and total time, a seek line you drag, and previous, play/pause and next. It works for any app's music (YouTube, Spotify, LIFE.OS) through its media session. It dims after a few seconds; a tap brings it back. The snake and DJ lights stay as they were.
+- **Lyrics in your language**: Hindi songs show Hindi (Devanagari, or romanised Hindi when that's all that exists) and English songs show English. Urdu or Arabic copies are skipped unless you pick *Any* under Settings → Lyrics language. Right-to-left lines are laid out right to left.
+- **More lyric sources**: messy YouTube titles ("Kesariya - Brahmāstra | Arijit Singh | Official Video") are cleaned into song and singer names first. Then LRCLIB is tried with several name variants, then LRCMux. When only unsynced lyrics exist, they are spread across the song so they still move, roughly in time.
+- **Search elsewhere**: under every search, rows for the web (Google in your default browser) and the Play Store, plus YouTube, Maps, Spotify, Amazon, Flipkart and LinkedIn if installed, and Call when you type a number. When no installed app matches, the Play Store comes first.
+
 ### Full-screen DJ lights (v2.23)
 On the music visualizer the screen itself becomes the light: each beat floods the whole screen with a new vivid colour that fades in and out, a soft glow follows the bass between beats, and the snake or Groove animation shows faintly on top (lyrics stay crisp). Brightness goes to full while it's on (the sun dial still overrides). A **DJ lights** button on the screen cycles Flood → Beams → Off; Settings → Music visualizer has the same choice. Flashes are limited to about three a second and ramp in rather than strobe, since fast flashing can trigger seizures in some people.
 
@@ -82,7 +88,7 @@ Weather needs a city, typed once (no location permission). Settings → Weather 
 
 ### Music stage (v2.16)
 - **DJ lights** behind Groove and Snake: sweeping ceiling beams, a floor wash and mirror-ball spots, all on the beat.
-- **Lyrics**: time-synced lines in bold rainbow letters that glide in one by one and ride a wave with the bass (standard build, from lrclib.net).
+- **Lyrics**: time-synced lines in bold rainbow letters that glide in one by one and ride a wave with the bass (standard build, from lrclib.net, then api.lrcmux.dev).
 - **Room music**: when the phone plays nothing, the visualizer listens through the microphone and dances to a speaker nearby. Levels only, nothing recorded.
 - **Brightness sun** in the corner: touch and slide. **Double-tap to close**; one tap only shows the hint.
 - **Tidy on lock**: LIFE.OS frees its own image and lyrics caches when the screen turns off and whenever Android asks for memory.
