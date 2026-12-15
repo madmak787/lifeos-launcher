@@ -102,6 +102,8 @@ object CallLooks {
         if (own != null && own != RANDOM) {
             if (!own.startsWith("v:") || allVideos(ctx).any { "v:" + it.uri == own }) return own
         }
+        val fixed = Prefs.get(ctx).callDefault
+        if (fixed.isNotBlank() && (!fixed.startsWith("v:") || allVideos(ctx).any { "v:" + it.uri == fixed })) return fixed
         val pool = ArrayList<String>()
         val m = mix(ctx)
         BUILTIN.filter { it.uri in m }.forEach { pool.add("v:" + it.uri) }
@@ -401,6 +403,18 @@ class CallScreenActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        try { build() } catch (e: Throwable) {
+            // Never crash out of a ringing call: log it, and show what went wrong so it can be fixed.
+            me.khanamir.lifeos.data.Diag.caught("caller screen", e)
+            setContentView(TextView(this).apply {
+                setBackgroundColor(Color.BLACK); setTextColor(Color.WHITE); textSize = 14f; setPadding(48, 160, 48, 48)
+                text = "Caller screen couldn't open.\n\n${e.javaClass.simpleName}: ${e.message}\n\n${e.stackTrace.take(6).joinToString("\n")}\n\nIt's saved in Settings → About → Error log. Tap to close."
+                setOnClickListener { finish() }
+            })
+        }
+    }
+
+    private fun build() {
         Theme.init(this)
         preview = intent.getBooleanExtra("preview", false)
         if (!preview && !CallFlow.ringing) { finish(); return }
@@ -410,7 +424,10 @@ class CallScreenActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 30) { window.setDecorFitsSystemWindows(false); window.insetsController?.hide(android.view.WindowInsets.Type.navigationBars()); window.insetsController?.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE }
         CallFlow.screen = WeakReference(this)
         number = if (preview) null else CallFlow.number
-        root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        root = object : FrameLayout(this) {
+            // A drawing problem in any part of the screen is logged, not allowed to close the screen.
+            override fun dispatchDraw(c: Canvas) { try { super.dispatchDraw(c) } catch (e: Throwable) { me.khanamir.lifeos.data.Diag.caught("caller screen draw", e) } }
+        }.apply { setBackgroundColor(Color.BLACK) }
         val style = intent.getStringExtra("style") ?: CallLooks.pick(this, number)
         setStage(style)
         // Scrims keep the text readable over any stage or video.

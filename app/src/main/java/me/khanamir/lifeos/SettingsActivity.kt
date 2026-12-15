@@ -545,12 +545,20 @@ class SettingsActivity : Activity() {
             if (Build.MANUFACTURER.equals("vivo", true)) row("On vivo phones", null, "If it doesn't appear on a call: App info → Permissions → allow \"Display pop-up windows while running in the background\" and \"Display on lock screen\"") {
                 startSafely(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
         }
-        row("Clips", "${CallLooks.allVideos(this).size}", "Built-in clips and your own videos. Add more anytime") { clipsSheet() }
-        val mix = CallLooks.mix(this)
-        val inMix = CallLooks.BUILTIN.count { it.uri in mix } + (if (CallLooks.VIDEOS in mix) CallLooks.videos(this).size else 0) + CallLooks.NAMES.keys.count { it in mix }
-        row("Random mix", "$inMix in the mix", "What a call can play when the caller has no clip of their own") { mixSheet() }
+        row("Plays", if (prefs.callDefault.isBlank()) "Random clip" else CallLooks.label(this, prefs.callDefault), "The clip for every call, unless a contact has their own") { playsSheet() }
+        row("Clips", "${CallLooks.allVideos(this).size}", "Built-in clips and your own videos: preview, add, rename, remove") { clipsSheet() }
+        if (prefs.callDefault.isBlank()) {
+            val mix = CallLooks.mix(this)
+            val inMix = CallLooks.BUILTIN.count { it.uri in mix } + (if (CallLooks.VIDEOS in mix) CallLooks.videos(this).size else 0) + CallLooks.NAMES.keys.count { it in mix }
+            row("Random mix", "$inMix in the mix", "Which clips a random pick chooses from") { mixSheet() }
+        }
         row("Per contact", CallLooks.contacts(this).size.let { if (it == 0) "None" else "$it" }, "Give someone their own clip") { contactsSheet() }
-        row("Preview", null, "See a random pick, as on a call") { preview(CallLooks.pick(this, null)) }
+        row("Preview", null, "See the caller screen with any clip") {
+            val sh = Sheet(root).title("Preview which clip?")
+            sh.item("As on a call", if (prefs.callDefault.isBlank()) "A random pick" else CallLooks.label(this, prefs.callDefault)) { preview(CallLooks.pick(this, null)) }
+            CallLooks.allVideos(this).forEach { v -> sh.item(v.name, if (v.uri.startsWith("res:")) "Built in" else "Your video", glyph = Glyphs.PLAY) { preview("v:" + v.uri) } }
+            sh.show()
+        }
         toggle("Torch blinks while ringing", prefs.callTorch) { prefs.callTorch = it }
         toggle("Say the caller's name", prefs.callSpeak) { prefs.callSpeak = it }
     }
@@ -590,6 +598,15 @@ class SettingsActivity : Activity() {
         }
         s.item("Add a video", "Vertical (9:16) clips look best. A few seconds that loop well", glyph = Glyphs.PLUS) { pendingContact = null; addVideo() }
         s.show()
+    }
+
+    private fun playsSheet() {
+        val cur = prefs.callDefault
+        val sh = Sheet(root).title("Clip for every call", "Contacts you gave their own clip keep theirs")
+        sh.item("Random clip", "A different one each call, from the random mix", checked = cur.isBlank()) { prefs.callDefault = ""; changed() }
+        CallLooks.allVideos(this).forEach { v -> sh.item(v.name, if (v.uri.startsWith("res:")) "Built in" else "Your video", checked = cur == "v:" + v.uri) { prefs.callDefault = "v:" + v.uri; changed() } }
+        sh.item("Add a video", "Then pick it here", glyph = Glyphs.PLUS) { pendingContact = null; addVideo() }
+        sh.show()
     }
 
     private fun renameVideo(v: CallLooks.Video) {

@@ -116,6 +116,7 @@ class Prefs private constructor(ctx: Context) {
     var callVideos by s("callVideos", "[]")
     var callContacts by s("callContacts", "{}")
     var callLast by s("callLast", "")
+    var callDefault by s("callDefault", "")   // "" = random from the mix, else one clip for every call
     var userName by s("userName", "")
     var livingBg by i("livingBg", 0)   // 0 off, 1 glow over wallpaper, 2 replace wallpaper
     var focusRestFolders: Set<String> get() = sp.getStringSet("focusRestFolders", setOf("social", "entertainment", "games"))!!.toSet(); set(v) = put { putStringSet("focusRestFolders", v) }
