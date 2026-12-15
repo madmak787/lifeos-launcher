@@ -190,6 +190,7 @@ class Prefs private constructor(ctx: Context) {
     var horizonYears by i("horizon", 80)
 
     var onboarded by b("onboarded2", false)
+    var seenVersion by s("seenVersion", "")
     var layoutVersion by i("layoutV", 1)
 
     /** Apps that need fingerprint or PIN when opened from LIFE.OS. */

@@ -153,7 +153,7 @@ class SettingsActivity : Activity() {
         row("Reset home layout", null, "Pages, widgets and dock go back to the default", danger = true) {
             Sheet(root).title("Reset home layout?").item("Reset", danger = true) { LayoutStore.clear(this); prefs.layoutVersion = 0; changed() }.item("Cancel") {}.show() }
 
-        section("Look")
+        section("Look", key = "look")
         row("Quick looks", me.khanamir.lifeos.data.Looks.current(this) ?: "Custom", "Monk, Hacker, Studio or LIFE.OS: theme, font, corners, icons and badges in one tap. Layout untouched") {
             val s = Sheet(root).title("Quick looks", "Sets theme, accent, font, corners, icons, labels, badges and dimming. Your layout and apps stay as they are.")
             me.khanamir.lifeos.data.Looks.all.forEach { l -> s.item(l.name, l.blurb, checked = me.khanamir.lifeos.data.Looks.current(this) == l.name) { me.khanamir.lifeos.data.Looks.apply(this, l); changed(); Snack.show(root, "${l.name} look on", "Undo") { me.khanamir.lifeos.data.Looks.undo(this); changed() } } }
@@ -367,7 +367,7 @@ class SettingsActivity : Activity() {
         liveWallpaper()
         callScreen()
 
-        section("Standby and always-on", note = "Android doesn't let apps replace the lock screen or the built-in always-on display. LIFE.OS standby is a full always-on style screen you open with a gesture, as the screen saver while charging, or automatically on charge.")
+        section("Standby and always-on", key = "standby", note = "Android doesn't let apps replace the lock screen or the built-in always-on display. LIFE.OS standby is a full always-on style screen you open with a gesture, as the screen saver while charging, or automatically on charge.")
         val clocks = listOf("Digital", "Analog", "Stacked", "Words") + me.khanamir.lifeos.standby.Faces.NAMES
         row("Clock", clocks.getOrElse(prefs.standbyStyle) { clocks[0] }) { choose("Standby clock", clocks, prefs.standbyStyle) { prefs.standbyStyle = it } }
         toggle("Accent-coloured clock", prefs.standbyAccentClock) { prefs.standbyAccentClock = it }
@@ -422,6 +422,8 @@ class SettingsActivity : Activity() {
             @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQ_IMPORT) }
 
         section("About")
+        row("Setup guide", null, "The first-run tour again: home app, style, colour, permissions, gestures and things worth a look") {
+            startSafely(Intent(this, LauncherActivity::class.java).setAction(LauncherActivity.ACTION_GUIDE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)); finish() }
         val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "?" }
         row("Version", ver + if (News.available(this)) "" else " · offline", onTap = null)
         val errs = me.khanamir.lifeos.data.Diag.count(this)

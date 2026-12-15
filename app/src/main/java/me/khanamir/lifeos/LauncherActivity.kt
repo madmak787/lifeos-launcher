@@ -169,7 +169,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         val f = IntentFilter().apply { addAction(Intent.ACTION_TIME_TICK); addAction(Intent.ACTION_TIME_CHANGED); addAction(Intent.ACTION_TIMEZONE_CHANGED); addAction(Intent.ACTION_BATTERY_CHANGED); addAction(Intent.ACTION_DATE_CHANGED); addAction(Intent.ACTION_POWER_CONNECTED) }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(tick, f, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(tick, f)
         Torch.init(this)
-        if (!prefs.onboarded) root.post { onboarding() }
+        if (!prefs.onboarded) root.post { onboarding() } else if (intent?.action == ACTION_GUIDE) root.post { openGuide() } else root.postDelayed({ whatsNew() }, 900)
         // Background jobs aren't kept across reboots; the launcher starts at boot, so set them up here.
         if (!me.khanamir.lifeos.Rescue.safe(this)) try {
             me.khanamir.lifeos.widgets.Utility.schedule(this); me.khanamir.lifeos.widgets.Utility.scheduleAlerts(this); me.khanamir.lifeos.data.Backup.scheduleAuto(this)
@@ -211,6 +211,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         // Up for a minute without crashing: forget the crash streak.
         root.postDelayed({ me.khanamir.lifeos.Rescue.resetStreak(this) }, 60_000)
         applyStatusBar(); refreshWidgets(); updateBadges(); drawer.refresh(); homeRecents?.refresh(); if (notif.isOpen) notif.refreshAll()
+        guide?.refresh()
     }
     override fun onPause() { super.onPause(); gamesPage?.left(); resumed = false; drag.cancel(); media.onPause(); living.running = false }
 
@@ -228,6 +229,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.action == me.khanamir.lifeos.feed.JobAlerts.ACTION_OPEN) { closeOverlays(); feed.openJobs(); return }
+        if (intent.action == ACTION_GUIDE) { root.post { if (guide?.isOpen != true) openGuide() }; return }
         if (intent.action != Intent.ACTION_MAIN || !intent.hasCategory(Intent.CATEGORY_HOME)) return
         val had = closeOverlays()
         if (!had && resumed) runAction(prefs.gHome)
@@ -254,6 +256,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
     override fun onBackPressed() {
         when {
             Sheet.back(root) -> {}
+            guide?.back() == true -> {}
             gallery != null -> closeGallery()
             Popup.current != null -> Popup.current?.dismiss()
             resizing != null -> { dragLayer.removeView(resizing); resizing = null; commit() }
@@ -881,16 +884,43 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
     }
 
     private fun onboarding() {
-        prefs.onboarded = true
+        prefs.onboarded = true; prefs.seenVersion = versionName()
+        openGuide()
+    }
+
+    private var guide: me.khanamir.lifeos.ui.Guide? = null
+    /** The setup guide (first run, or Settings → About → Setup guide). */
+    private fun openGuide() {
+        closeOverlays()
         val rm = getSystemService(RoleManager::class.java)
-        val s = Sheet(root).title("Welcome to LIFE.OS", "Pick a home style. You can change it, the theme and every gesture later in Config.")
-        listOf("Grid" to "Pages, widgets, folders, dock", "List" to "Favourites with notification previews", "Minimal" to "Text only").forEachIndexed { i, (n, d) ->
-            s.item(n, d, checked = prefs.homeMode == i) {
-                prefs.homeMode = i; if (i != 0) seedFavorites(); buildHome()
-                if (rm?.isRoleHeld(RoleManager.ROLE_HOME) == false) askHomeRole(rm)
-            }
-        }
-        s.show()
+        guide = me.khanamir.lifeos.ui.Guide(this, root, object : me.khanamir.lifeos.ui.Guide.Hooks {
+            override fun isHome() = rm?.isRoleHeld(RoleManager.ROLE_HOME) == true
+            override fun askHome() { if (rm != null) try { @Suppress("DEPRECATION") startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_HOME), REQ_ROLE) } catch (e: Exception) { startSafely(Intent(Settings.ACTION_HOME_SETTINGS)) } }
+            override fun setHomeMode(mode: Int) { prefs.homeMode = mode; if (mode != 0) seedFavorites(); buildHome() }
+            override fun notificationsOn() = SignalService.isEnabled(this@LauncherActivity)
+            override fun usageOn() = repo.hasUsageAccess()
+            override fun openNotificationAccess() = startSafely(if (Build.VERSION.SDK_INT >= 30) Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, SignalService.component(this@LauncherActivity).flattenToString()) else Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            override fun done(lookChanged: Boolean) { guide = null; if (lookChanged) recreate() }
+        }).also { it.show() }
+    }
+
+    private fun versionName() = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
+
+    /** After an update: a short list of what's new, once. */
+    private fun whatsNew() {
+        val v = versionName(); if (v.isBlank() || prefs.seenVersion == v || !resumed) return
+        val first = prefs.seenVersion.isBlank(); prefs.seenVersion = v
+        if (first) return
+        val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
+        listOf(
+            "Live wallpapers" to "Prism, Galaxy, Aurora, Pulse, flip cards or a clip, on home and lock screen",
+            "Caller screen" to "Dancing clips when someone calls: add your own, random or per contact",
+            "New standby faces" to "Glass, Prism, Orbit, Dot matrix and Horizon",
+            "Icon styles and your colour" to "Glass, Duotone, Line, Ink, Pastel; any accent; corner roundness",
+            "Widgets for anywhere" to "LIFE.OS Clock and Glance for other home and lock screens",
+            "Music screen" to "Player bar, lyrics in Hindi or English, India FM",
+        ).forEach { (t, d) -> s.item(t, d) {} }
+        s.button("Setup guide") { Sheet.back(root); openGuide() }.button("Got it", primary = true) { Sheet.back(root) }.show()
     }
 
     private fun askHomeRole(rm: RoleManager) {
@@ -980,6 +1010,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
 
     companion object {
         const val HOST_ID = 0x4C49
+        const val ACTION_GUIDE = "me.khanamir.lifeos.GUIDE"
         const val REQ_BIND = 11; const val REQ_CONFIG = 12; const val REQ_ROLE = 13; const val REQ_RECONFIG = 14
         /** Bump to replace older default layouts (v1/v2 neon widgets) with the current one on update. */
         const val LAYOUT_VERSION = 3

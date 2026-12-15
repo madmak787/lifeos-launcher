@@ -13,6 +13,51 @@ Both are signed with the same key; install either and switch any time.
 
 How the features were chosen: [docs/LAUNCHER-RESEARCH.md](docs/LAUNCHER-RESEARCH.md). Design rules: [docs/DESIGN.md](docs/DESIGN.md).
 
+## Screenshots
+
+Taken on a vivo V40 (Android 16). A few private details are blurred.
+
+**Home, widgets and buddies**
+
+<table><tr>
+<td width="33%" valign="top"><img src="docs/screenshots/home-widgets.jpg" alt="Widgets: time gone, lifespan, screen time, quote, network, memory" width="260"><br><sub>Widgets: time gone, lifespan, screen time, quote, network, memory</sub></td>
+<td width="33%" valign="top"><img src="docs/screenshots/control-centre-buddies.jpg" alt="Control centre with the little buddies" width="260"><br><sub>Control centre with the little buddies</sub></td>
+<td width="33%" valign="top"><img src="docs/screenshots/control-centre.jpg" alt="Control centre: tiles, brightness, volume" width="260"><br><sub>Control centre: tiles, brightness, volume</sub></td>
+</tr></table>
+
+**Search and apps**
+
+<table><tr>
+<td width="33%" valign="top"><img src="docs/screenshots/search-elsewhere.jpg" alt="Search, with "Search elsewhere" for the web, Play Store and your apps" width="260"><br><sub>Search, with "Search elsewhere" for the web, Play Store and your apps</sub></td>
+<td width="33%" valign="top"><img src="docs/screenshots/app-drawer-suggested.jpg" alt="App drawer: categories, A–Z rail, suggestions for this time of day" width="260"><br><sub>App drawer: categories, A–Z rail, suggestions for this time of day</sub></td>
+<td width="33%" valign="top"><img src="docs/screenshots/app-library.jpg" alt="App Library: folders sorted on the phone" width="260"><br><sub>App Library: folders sorted on the phone</sub></td>
+</tr></table>
+
+**Music and calls**
+
+<table><tr>
+<td width="33%" valign="top"><img src="docs/screenshots/music-india-fm.jpg" alt="India FM: Mirchi, Red, Big, Fever and more" width="260"><br><sub>India FM: Mirchi, Red, Big, Fever and more</sub></td>
+<td width="33%" valign="top"><img src="docs/screenshots/music-snake.jpg" alt="Music screen: snake visualizer, DJ lights, player bar" width="260"><br><sub>Music screen: snake visualizer, DJ lights, player bar</sub></td>
+<td width="33%" valign="top"><img src="docs/screenshots/caller-screen.jpg" alt="Caller screen with a dancing clip (preview)" width="260"><br><sub>Caller screen with a dancing clip (preview)</sub></td>
+</tr></table>
+
+**Play**
+
+<table><tr>
+<td width="33%" valign="top"><img src="docs/screenshots/games-arrows.jpg" alt="Arrows puzzle" width="260"><br><sub>Arrows puzzle</sub></td>
+<td width="33%" valign="top"><img src="docs/screenshots/games-car-race.jpg" alt="Car race" width="260"><br><sub>Car race</sub></td>
+<td width="33%" valign="top"><img src="docs/screenshots/buddy-pompom.jpg" alt="Pompom, the panda you can hold, throw and tickle" width="260"><br><sub>Pompom, the panda you can hold, throw and tickle</sub></td>
+</tr></table>
+
+**Feeds**
+
+<table><tr>
+<td width="33%" valign="top"><img src="docs/screenshots/feed-discover.jpg" alt="Discover: dev.to, Hacker News, GitHub, Lobsters" width="260"><br><sub>Discover: dev.to, Hacker News, GitHub, Lobsters</sub></td>
+<td width="33%" valign="top"><img src="docs/screenshots/feed-trending.jpg" alt="Trending: hashtags, people, rising repos" width="260"><br><sub>Trending: hashtags, people, rising repos</sub></td>
+<td width="33%" valign="top"><img src="docs/screenshots/feed-jobs.jpg" alt="Jobs: today's best matches, remote and Gulf" width="260"><br><sub>Jobs: today's best matches, remote and Gulf</sub></td>
+</tr></table>
+
+
 ---
 
 ## Home screen
@@ -31,6 +76,9 @@ Editing in grid mode:
 - **Lock layout** (Nova's "lock desktop"): nothing can be moved, added, removed or resized; unlocking can require fingerprint or PIN.
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
+
+### Setup guide (v2.27)
+A short guide on first launch: make LIFE.OS your home app, pick a home style and colour, add your birth date for the life line, the two optional permissions explained, your gestures, and features worth a look. Every step can be skipped. Run it again from Settings → About → Setup guide. After each update, a one-time "What's new" lists the highlights.
 
 ### Live wallpapers, system widgets, new faces and styles (v2.26)
 Android only lets a phone maker's own theme store add entries to its always-on display, system style and icon style menus. So these live in LIFE.OS and reach the real home and lock screens in the ways Android allows:

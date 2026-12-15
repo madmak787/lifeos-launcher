@@ -60,7 +60,7 @@ object IndiaFM {
     class Result(val brand: Brand, val streams: List<Track>)
     @Volatile private var cache: Pair<Long, List<Result>>? = null
 
-    private fun file(ctx: Context) = File(ctx.filesDir, "india_fm.json")
+    private fun file(ctx: Context) = File(ctx.filesDir, "india_fm2.json")
 
     /** Blocking: every brand with its working streams (empty if none listed right now). */
     fun all(ctx: Context, force: Boolean = false): List<Result> {
@@ -73,14 +73,19 @@ object IndiaFM {
         val out = brands.map { b ->
             val found = b.terms.flatMap { t -> try { Radio.named(t, "IN") } catch (e: Exception) { emptyList() } }
                 .filter { s -> b.terms.any { s.title.lowercase().contains(it) } }
+                // Listeners sometimes tag stations abroad as Indian (e.g. "RED FM Vancouver"): leave those out.
+                .filter { s -> FOREIGN.none { f -> Regex("\\b$f\\b").containsMatchIn(s.title.lowercase()) } }
                 .distinctBy { it.uri }
-                .sortedByDescending { if (city != null && it.title.lowercase().contains(city)) 1 else 0 }
+                .sortedByDescending { (if (city != null && it.title.lowercase().contains(city)) 2 else 0) + (if (it.title.contains(b.tagline.substringBefore(" "))) 1 else 0) }
                 .map { Track(it.id, it.title, "${b.name} · ${it.artist}".trimEnd(' ', '·'), it.art, it.uri, "radio") }
             Result(b, found.take(8))
         }
         if (out.any { it.streams.isNotEmpty() }) { cache = now to out; writeFile(ctx, now, out) }
         return out
     }
+    private val FOREIGN = listOf("vancouver", "toronto", "calgary", "edmonton", "surrey", "winnipeg", "montreal", "ottawa", "canada", "usa", "us", "uk", "london",
+        "birmingham", "leicester", "australia", "sydney", "melbourne", "perth", "brisbane", "auckland", "nz", "dubai", "uae", "abu dhabi", "qatar", "doha",
+        "oman", "muscat", "bahrain", "kuwait", "singapore", "malaysia", "fiji", "mauritius", "asian", "desi")
     fun cached(ctx: Context): List<Result>? = cache?.second ?: readFile(ctx)?.also { cache = it }?.second
 
     private fun writeFile(ctx: Context, at: Long, l: List<Result>) = try {
