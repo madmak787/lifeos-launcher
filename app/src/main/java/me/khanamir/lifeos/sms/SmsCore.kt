@@ -34,6 +34,8 @@ import java.util.concurrent.Executors
  * current messages app keeps receiving. Everything stays in Android's own message store on the phone.
  */
 object SmsRole {
+    /** Life Text is only in the Messages build (LifeOS-Launcher-Messages.apk); see src/messages/AndroidManifest.xml. */
+    fun included(ctx: Context) = try { ctx.packageManager.getActivityInfo(android.content.ComponentName(ctx, MessagesActivity::class.java), 0); true } catch (e: Exception) { false }
     fun isDefault(ctx: Context) = try { Telephony.Sms.getDefaultSmsPackage(ctx) == ctx.packageName } catch (e: Exception) { false }
     fun available(ctx: Context) = try { ctx.getSystemService(RoleManager::class.java)?.isRoleAvailable(RoleManager.ROLE_SMS) == true } catch (e: Exception) { false }
     fun ask(act: Activity, req: Int): Boolean = try {

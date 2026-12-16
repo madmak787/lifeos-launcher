@@ -557,6 +557,12 @@ class SettingsActivity : Activity() {
     /** Life Text: LIFE.OS's own messages app. */
     private fun messages() {
         val M = me.khanamir.lifeos.sms.SmsRole
+        if (!M.included(this)) {
+            section("Messages", key = "messages", note = "Life Text, LIFE.OS's messages app, is in a separate download: LifeOS-Launcher-Messages.apk. Google Play Protect in India blocks installing any app that can read SMS when it comes from a browser, messaging app or file manager, whatever the app does, so this build leaves it out and installs normally.")
+            row("Get Life Text", "Releases", "Install LifeOS-Launcher-Messages.apk from a computer with: adb install -r LifeOS-Launcher-Messages.apk. Installing over USB isn't blocked, it replaces this build and keeps your settings. Play Protect stays on") {
+                startSafely(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/madmak787/lifeos-launcher/releases/latest"))) }
+            return
+        }
         val def = M.isDefault(this)
         section("Messages", key = "messages", note = "Life Text is LIFE.OS's messages app: texts sorted into Personal, OTP, Banking, Bills, Orders, Travel, Updates and Offers (one text can be in several), \"Important\" shown first, OTP copy from the notification, reply from the notification, search across every message, scheduled texts, picture messages, and clean-up rules. Sorting happens on your phone; nothing is uploaded. Make it your default messages app to receive texts in it.")
         row("Default messages app", if (def) "Life Text" else "Another app", if (def) "Tap to switch to another app" else if (M.available(this)) "Tap to make Life Text your messages app. RCS chats (Google Messages' internet chat) continue as normal texts" else "This phone doesn't let other apps handle texts") {

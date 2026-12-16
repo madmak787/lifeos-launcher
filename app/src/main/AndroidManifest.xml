@@ -47,14 +47,6 @@
     <uses-permission android:name="android.permission.CALL_PHONE" />              <!-- place calls -->
     <uses-permission android:name="android.permission.WRITE_CALL_LOG" />          <!-- mark missed calls seen, delete from recents -->
     <uses-permission android:name="android.permission.WRITE_CONTACTS" />          <!-- star a favourite -->
-    <!-- LIFE.OS Messages, only used once you make LIFE.OS your default SMS app (Android grants these with that role). -->
-    <uses-permission android:name="android.permission.READ_SMS" />
-    <uses-permission android:name="android.permission.SEND_SMS" />
-    <uses-permission android:name="android.permission.RECEIVE_SMS" />
-    <uses-permission android:name="android.permission.RECEIVE_MMS" />
-    <uses-permission android:name="android.permission.RECEIVE_WAP_PUSH" />
-    <uses-permission android:name="android.permission.READ_PHONE_NUMBERS" />      <!-- your own number, to tell group picture messages apart -->
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />     <!-- open the caller screen when a call arrives -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />                                     <!-- scroll meter, most-used sort -->
@@ -261,90 +253,6 @@
             </intent-filter>
         </receiver>
 
-        <!-- LIFE.OS Messages. Android's "default SMS app" needs: an activity for sms:/smsto:, the SMS and MMS
-             receivers below (only Android can send to them), and the respond-via-message service. -->
-        <activity
-            android:name=".sms.MessagesActivity"
-            android:exported="true"
-            android:label="@string/app_messages"
-            android:icon="@mipmap/ic_life_text"
-            android:roundIcon="@mipmap/ic_life_text"
-            android:launchMode="singleTask"
-            android:taskAffinity="me.khanamir.lifeos.messages"
-            android:windowSoftInputMode="adjustResize|stateHidden"
-            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.APP_MESSAGING" />
-            </intent-filter>
-        </activity>
-        <activity
-            android:name=".sms.ThreadActivity"
-            android:exported="true"
-            android:label="@string/app_messages"
-            android:icon="@mipmap/ic_life_text"
-            android:taskAffinity="me.khanamir.lifeos.messages"
-            android:windowSoftInputMode="adjustResize|stateHidden"
-            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode">
-            <intent-filter>
-                <action android:name="android.intent.action.SENDTO" />
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="sms" />
-                <data android:scheme="smsto" />
-                <data android:scheme="mms" />
-                <data android:scheme="mmsto" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/plain" />
-            </intent-filter>
-        </activity>
-        <receiver
-            android:name=".sms.SmsDeliverReceiver"
-            android:exported="true"
-            android:permission="android.permission.BROADCAST_SMS">
-            <intent-filter>
-                <action android:name="android.provider.Telephony.SMS_DELIVER" />
-            </intent-filter>
-        </receiver>
-        <receiver
-            android:name=".sms.MmsPushReceiver"
-            android:exported="true"
-            android:permission="android.permission.BROADCAST_WAP_PUSH">
-            <intent-filter>
-                <action android:name="android.provider.Telephony.WAP_PUSH_DELIVER" />
-                <data android:mimeType="application/vnd.wap.mms-message" />
-            </intent-filter>
-        </receiver>
-        <receiver android:name=".sms.MmsDownloadedReceiver" android:exported="false" />
-        <receiver android:name=".sms.SmsStatusReceiver" android:exported="false" />
-        <receiver android:name=".sms.SmsActionReceiver" android:exported="false" />
-        <service
-            android:name=".sms.SmsRespondService"
-            android:exported="true"
-            android:permission="android.permission.SEND_RESPOND_VIA_MESSAGE">
-            <intent-filter>
-                <action android:name="android.intent.action.RESPOND_VIA_MESSAGE" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:scheme="sms" />
-                <data android:scheme="smsto" />
-                <data android:scheme="mms" />
-                <data android:scheme="mmsto" />
-            </intent-filter>
-        </service>
-        <provider
-            android:name=".sms.MmsFiles"
-            android:authorities="${applicationId}.mms"
-            android:exported="false"
-            android:grantUriPermissions="true" />
 
         <!-- The same face as Android's screen saver (Settings > Display > Screen saver). Only the system can bind it. -->
         <service

@@ -8,8 +8,9 @@ A fast, private home screen for Android that takes the best ideas from Nova, Nia
 |---|---|---|
 | `LifeOS-Launcher.apk` | Yes, for the news feed only, and only to dev.to, Hacker News, GitHub and Lobsters | Yes |
 | `LifeOS-Launcher-Offline.apk` | No internet permission at all | No |
+| `LifeOS-Launcher-Messages.apk` | Like the standard build, plus Life Text (SMS app). Install with `adb install -r` from a computer: Play Protect in India blocks SMS apps installed from a browser or file manager | Yes |
 
-Both are signed with the same key; install either and switch any time.
+All are signed with the same key; install any and switch any time.
 
 How the features were chosen: [docs/LAUNCHER-RESEARCH.md](docs/LAUNCHER-RESEARCH.md). Design rules: [docs/DESIGN.md](docs/DESIGN.md).
 
@@ -76,6 +77,15 @@ Editing in grid mode:
 - **Lock layout** (Nova's "lock desktop"): nothing can be moved, added, removed or resized; unlocking can require fingerprint or PIN.
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
+
+### Play Protect and the Messages build (v2.32.1)
+Google Play Protect in India blocks installing any app that declares SMS permissions (READ_SMS, RECEIVE_SMS) when it comes from a browser, messaging app or file manager, whatever the app does. So Life Text lives in its own file, **LifeOS-Launcher-Messages.apk**, and the normal downloads install without any warning, Play Protect on. To use Life Text, install the Messages build from a computer (USB install isn't covered by that check):
+
+```
+adb install -r LifeOS-Launcher-Messages.apk
+```
+
+It's signed with the same key, so it replaces the standard build and keeps your settings. CI fails any standard or offline build that declares READ_SMS, RECEIVE_SMS or accessibility.
 
 ### Life Text and Life Call (v2.32)
 LIFE.OS's phone and messages apps now have their own names and icons, **Life Call** and **Life Text**: adaptive icons (they follow your phone's icon shape and themed icons) with a small LIFE.OS badge so they read as part of the launcher. Both are in your app list and can go on any home screen.

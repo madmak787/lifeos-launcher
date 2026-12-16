@@ -69,7 +69,7 @@ jobs:
           LIFEOS_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.LIFEOS_KEY_PASSWORD || '' }}
         run: |
           set -o pipefail
-          ./gradlew --no-daemon testOfflineReleaseUnitTest assembleStandardRelease assembleOfflineRelease -PvName=${{ steps.ver.outputs.name }} -PvCode=${{ steps.ver.outputs.code }} 2>&1 | tee build.log
+          ./gradlew --no-daemon testOfflineReleaseUnitTest assembleStandardRelease assembleOfflineRelease assembleMessagesRelease -PvName=${{ steps.ver.outputs.name }} -PvCode=${{ steps.ver.outputs.code }} 2>&1 | tee build.log
       - name: Report build errors as annotations
         if: failure()
         run: |
@@ -80,6 +80,7 @@ jobs:
         run: |
           STD=app/build/outputs/apk/standard/release/app-standard-release.apk
           OFF=app/build/outputs/apk/offline/release/app-offline-release.apk
+          MSG=app/build/outputs/apk/messages/release/app-messages-release.apk
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/aapt2" dump permissions "$OFF" | tee permissions-offline.txt
           "$BT/aapt2" dump permissions "$STD" | tee permissions-standard.txt
@@ -89,6 +90,14 @@ jobs:
           # The standard build may add INTERNET and nothing else beyond the offline set.
           EXTRA=$(diff <(grep uses-permission permissions-offline.txt | sort) <(grep uses-permission permissions-standard.txt | sort) | grep '^>' | grep -v "android.permission.INTERNET" || true)
           if [ -n "$EXTRA" ]; then echo "::error::Unexpected extra permission in standard build: $EXTRA"; exit 1; fi
+          # Play Protect (India) blocks sideloading apps that declare these; only the Messages build may have them.
+          "$BT/aapt2" dump permissions "$MSG" | tee permissions-messages.txt
+          for P in READ_SMS RECEIVE_SMS BIND_ACCESSIBILITY_SERVICE; do
+            if grep -q "android.permission.$P" permissions-standard.txt permissions-offline.txt; then echo "::error::$P in the standard or offline build: Play Protect would block installing it"; exit 1; fi
+          done
+          MEXTRA=$(diff <(grep uses-permission permissions-standard.txt | sort) <(grep uses-permission permissions-messages.txt | sort) | grep '^>' | grep -v -E "READ_SMS|SEND_SMS|RECEIVE_SMS|RECEIVE_MMS|RECEIVE_WAP_PUSH|READ_PHONE_NUMBERS|SCHEDULE_EXACT_ALARM" || true)
+          if [ -n "$MEXTRA" ]; then echo "::error::Unexpected extra permission in messages build: $MEXTRA"; exit 1; fi
+          "$BT/apksigner" verify "$MSG"
           "$BT/apksigner" verify --verbose --print-certs "$STD" | tee signature.txt
           "$BT/apksigner" verify "$OFF"
           mkdir -p dist
@@ -97,6 +106,8 @@ jobs:
           cp "$STD" "dist/LifeOS-Launcher-$V.apk"
           cp "$OFF" dist/LifeOS-Launcher-Offline.apk
           cp "$OFF" "dist/LifeOS-Launcher-Offline-$V.apk"
+          cp "$MSG" dist/LifeOS-Launcher-Messages.apk
+          cp "$MSG" "dist/LifeOS-Launcher-Messages-$V.apk"
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
           cat dist/SHA256SUMS.txt
           {
@@ -104,7 +115,9 @@ jobs:
             echo "- **LifeOS-Launcher.apk**: everything, including the news feed. Internet is used only by the feed, only for dev.to, Hacker News, GitHub and Lobsters."
             echo "- **LifeOS-Launcher-Offline.apk**: same launcher with no internet permission at all, and no feed."
             echo ""
-            echo "Both are signed with the same key, so you can switch between them by installing the other one."
+            echo "- **LifeOS-Launcher-Messages.apk**: the standard build plus Life Text, the SMS app. Google Play Protect in India blocks installing any app that can read SMS from a browser or file manager, so install this one from a computer: \`adb install -r LifeOS-Launcher-Messages.apk\` (Play Protect stays on)."
+            echo ""
+            echo "All are signed with the same key, so you can switch between them by installing another one; your settings stay."
             echo ""
             echo "## Install"
             echo "1. Download the APK on your phone and open it."
@@ -124,6 +137,10 @@ jobs:
             echo "Standard build:"
             echo '```'
             cat permissions-standard.txt
+            echo '```'
+            echo "Messages build:"
+            echo '```'
+            cat permissions-messages.txt
             echo '```'
             echo "Offline build:"
             echo '```'
@@ -157,4 +174,6 @@ jobs:
             dist/LifeOS-Launcher-${{ steps.ver.outputs.name }}.apk
             dist/LifeOS-Launcher-Offline.apk
             dist/LifeOS-Launcher-Offline-${{ steps.ver.outputs.name }}.apk
+            dist/LifeOS-Launcher-Messages.apk
+            dist/LifeOS-Launcher-Messages-${{ steps.ver.outputs.name }}.apk
             dist/SHA256SUMS.txt
