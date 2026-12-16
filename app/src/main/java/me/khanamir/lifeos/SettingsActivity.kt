@@ -106,6 +106,27 @@ class SettingsActivity : Activity() {
 
     private fun toggle(label: String, on: Boolean, desc: String? = null, set: (Boolean) -> Unit) = row(label, if (on) "On" else "Off", desc) { set(!on); changed() }
 
+    /** Tones of one kind: tap to hear, then Use to make it the phone's default. */
+    private fun tonePicker(kind: me.khanamir.lifeos.sound.Tones.Kind) {
+        val T = me.khanamir.lifeos.sound.Tones
+        var sel = T.current(this, kind) ?: T.of(kind).first()
+        val s = Sheet(root).title(kind.label, "Tap a tone to hear it, then Use")
+        for (t in T.of(kind)) s.item(t.name, t.about, checked = t == T.current(this, kind), keepOpen = true) { sel = t; T.preview(this, t) }
+        s.onDismiss { T.stopPreview() }
+        s.button("Cancel") { T.stopPreview(); Sheet.back(root) }
+        s.button("Use", primary = true) {
+            T.stopPreview(); Sheet.back(root)
+            if (!T.canSetDefault(this)) {
+                Sheet(root).title("Allow LIFE.OS to change sounds", "Android asks you once: turn on \"Modify system settings\" for LIFE.OS, come back, and tap Use again.")
+                    .button("Not now") { Sheet.back(root) }.button("Open settings", primary = true) { Sheet.back(root); T.askToSetDefaults(this) }.show()
+                return@button
+            }
+            val pick = sel
+            Thread { val ok = T.setDefault(this, pick); runOnUiThread { Snack.show(root, if (ok) "${pick.name} is now your ${kind.label.lowercase()}" else "Couldn't set the sound"); changed() } }.start()
+        }
+        s.show()
+    }
+
     private fun choose(title: String, names: List<String>, cur: Int, set: (Int) -> Unit) {
         val s = Sheet(root).title(title)
         names.forEachIndexed { i, n -> s.item(n, checked = i == cur) { set(i); changed() } }
@@ -279,6 +300,15 @@ class SettingsActivity : Activity() {
         toggle("Little characters", prefs.ccCritters, "Eight characters play little scenes while Control Center is open: peeking, chases, hide and seek, naps, balloons. Tap one to make it jump") { prefs.ccCritters = it }
         toggle("Pull down again for Android's shade", prefs.ccPullShade) { prefs.ccPullShade = it }
         row("Tiles", "${prefs.ccTiles.split(",").count { it.isNotBlank() }}", "Pick tiles with the pencil at the top of Control Center. Long-press a tile for its full settings", onTap = null)
+
+        section("Sounds", key = "sounds", note = "LIFE.OS's own soft tones: kalimba, marimba, glass bells, vibraphone and warm keys, made for LIFE.OS. Pick one and LIFE.OS adds it to your phone's sound lists and makes it the phone's default, so calls, messages, other apps and your alarm clock use it.")
+        for (k in me.khanamir.lifeos.sound.Tones.Kind.values())
+            row(k.label, me.khanamir.lifeos.sound.Tones.current(this, k)?.name ?: "Phone's own", null) { tonePicker(k) }
+        row("Keypad sound", if (prefs.keypadSound == "soft") "Soft taps" else "Classic beeps", "What Life Call's keypad plays. Android's \"Dial pad tones\" switch turns both off") {
+            choose("Keypad sound", listOf("Soft taps", "Classic beeps"), if (prefs.keypadSound == "soft") 0 else 1) { prefs.keypadSound = if (it == 0) "soft" else "classic"; changed() } }
+        row("Add all to the phone's sound lists", null, "Every LIFE.OS tone also shows up in Android's own sound pickers and in other apps' sound settings (WhatsApp, the clock app and so on)") {
+            Thread { val n = me.khanamir.lifeos.sound.Tones.ALL.count { me.khanamir.lifeos.sound.Tones.install(this, it) != null }
+                runOnUiThread { Snack.show(root, if (n > 0) "$n tones added to your phone's sound lists" else "Couldn't add the tones") } }.start() }
 
         section("Extra pages", note = "Pages after your home pages: Play (NES, Game Boy and Game Boy Color games, with saves for each game) and Characters (up to four animated characters on your wallpaper). Turn each on or off and choose their order.")
         toggle("Play page", prefs.gamesPage) { prefs.gamesPage = it; prefs.bump() }

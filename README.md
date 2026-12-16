@@ -78,6 +78,15 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Tones: soft sounds made for LIFE.OS (v2.42)
+LIFE.OS now has its own soft tones, composed for it in the timbres people like most for gentle phone sounds: kalimba, marimba, glass bells, vibraphone and warm keys, kept in the voice range with soft attacks and nothing piercing.
+- **Ringtones**: Daybreak (kalimba melody), Glasshouse (glass-bell arpeggios), Lantern (vibraphone lullaby), Paper Boats (bouncing marimba), Moss (lo-fi keys).
+- **Notification and message sounds**: Droplet, Pebble, Bloom, Feather, Petal, Glint, Knock, Firefly, Sprout, Cocoa.
+- **Alarms** that start almost silent and swell over about 30 seconds: Sunrise, Tide, Meadow.
+- **Keypad**: Life Call's keypad plays soft taps, each key a step up a pentatonic scale, so numbers have a little tune. Classic beeps are still a choice.
+- **Settings → Sounds**: tap a tone to hear it, then Use. LIFE.OS adds it to your phone's sound lists and makes it the default, so calls, Life Text, WhatsApp and the clock app all use it (Android asks once for "Modify system settings"). "Add all to the phone's sound lists" puts every tone in Android's own pickers.
+- All 30 tones together take 1.1 MB (OGG). They're synthesized from scratch, with no samples; the generator is `tools/tones/synth.py`, and the tones are under the project's MIT licence.
+
 ### Game Boy and Game Boy Color, two more characters, fixes (v2.41)
 - **Game Boy and Game Boy Color games** now play on the Play page next to NES games, with the same controller, quick Save/Load, Fast forward, Continue and screenshots. Add .gb and .gbc files (or a .zip) with Add game. Color games play in colour; original Game Boy games use shades you pick in the menu (**Colours**: Classic green, Pocket grey, Warm, Ice). Battery saves work, including the clock in games that have one (MBC3).
 - The Game Boy player is written from scratch in Kotlin: the LR35902 CPU, picture (background, window, sprites, Color palettes and VRAM banks, H-blank DMA, double speed), sound (both square channels, wave, noise) and cartridges with no chip, MBC1, MBC2, MBC3 and MBC5. Tested with Blargg's cpu_instrs (all 11 pass), instr_timing, halt_bug and 9 of the 12 sound tests, and Matt Currie's dmg-acid2 and cgb-acid2, which match their reference pictures pixel for pixel.

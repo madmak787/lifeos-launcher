@@ -83,6 +83,7 @@ class Prefs private constructor(ctx: Context) {
     var useFahrenheit by b("useF", false)
     var gamesPage by b("gamesPage", true)     // Play page after the home pages
     var buddyPage by b("buddyPage22", true)  // the character page, after Play
+    var keypadSound by s("keypadSound", "soft")   // dialer keypad: "soft" (LIFE.OS taps) or "classic" (phone beeps)
     var palCast by s("palCast", "robot,fox")  // characters on the Characters page, in order (pals.PalDefs ids)
     var extraOrder by s("extraOrder", "games,buddy")  // order of the pages after home
     var autoBackupUri by s("autoBackupUri", "")   // file picked for the weekly backup (content:// URI)

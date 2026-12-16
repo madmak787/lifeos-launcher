@@ -978,6 +978,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "Soft tones" to "Ringtones, message sounds and gentle alarms made for LIFE.OS, plus soft keypad taps. Settings → Sounds",
             "Game Boy and Game Boy Color" to "Play .gb and .gbc games on the Play page with the same controller; includes Libbet and the Magic Floor",
             "Back to the game list" to "Multi-game carts: leave a game from the menu and pick another",
             "Bolt and Cubey" to "Two more characters for the Characters page",

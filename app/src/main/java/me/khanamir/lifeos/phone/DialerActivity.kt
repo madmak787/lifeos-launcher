@@ -72,6 +72,8 @@ class DialerActivity : Activity() {
     private var sims: List<Sims.Sim> = emptyList()
     private var filter = 0   // recents: 0 all, 1 missed, 2 contacts, 3 unknown
     private var tone: ToneGenerator? = null
+    /** LIFE.OS's soft key taps (Settings → Sounds → Keypad sound); the classic beeps are the other choice. */
+    private var soft: me.khanamir.lifeos.sound.Tones.Keypad? = null
 
     // Keypad state.
     private lateinit var numberV: TextView; private lateinit var keySuggest: ListView; private lateinit var saveLink: TextView
@@ -123,12 +125,17 @@ class DialerActivity : Activity() {
         try { contentResolver.registerContentObserver(CallLog.Calls.CONTENT_URI, true, observer) } catch (e: Exception) {}
         try { contentResolver.registerContentObserver(android.provider.ContactsContract.Contacts.CONTENT_URI, true, observer) } catch (e: Exception) {}
         if (tab == TAB_RECENTS) PhoneBook.markSeen(applicationContext)
-        tone = try { if (Settings.System.getInt(contentResolver, Settings.System.DTMF_TONE_WHEN_DIALING, 1) == 1) ToneGenerator(AudioManager.STREAM_DTMF, 70) else null } catch (e: Exception) { null }
+        // Android's "Dial pad tones" switch turns keypad sounds off for both kinds.
+        val on = try { Settings.System.getInt(contentResolver, Settings.System.DTMF_TONE_WHEN_DIALING, 1) == 1 } catch (e: Exception) { true }
+        val useSoft = me.khanamir.lifeos.data.Prefs.get(this).keypadSound == "soft"
+        tone = try { if (on && !useSoft) ToneGenerator(AudioManager.STREAM_DTMF, 70) else null } catch (e: Exception) { null }
+        soft = try { if (on && useSoft) me.khanamir.lifeos.sound.Tones.Keypad(this) else null } catch (e: Exception) { null }
     }
     override fun onPause() {
         super.onPause()
         try { contentResolver.unregisterContentObserver(observer) } catch (e: Exception) {}
         try { tone?.release() } catch (e: Exception) {}; tone = null
+        try { soft?.release() } catch (e: Exception) {}; soft = null
     }
 
     @Deprecated("Deprecated in Java")
@@ -368,6 +375,7 @@ class DialerActivity : Activity() {
     }
 
     private fun beep(k: Char) {
+        soft?.let { it.play(k); return }
         val t = tone ?: return
         val id = when (k) { in '0'..'9' -> ToneGenerator.TONE_DTMF_0 + (k - '0'); '*' -> ToneGenerator.TONE_DTMF_S; '#' -> ToneGenerator.TONE_DTMF_P; else -> return }
         try { t.startTone(id, 120) } catch (e: Exception) {}
