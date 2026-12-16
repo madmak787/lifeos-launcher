@@ -51,7 +51,7 @@ class SettingsActivity : Activity() {
         Theme.init(this); prefs = Prefs.get(this)
         window.setBackgroundDrawable(ColorDrawable(p.bg)); window.statusBarColor = 0; window.navigationBarColor = 0
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
-        if (!p.dark && Build.VERSION.SDK_INT >= 30) window.insetsController?.setSystemBarsAppearance(android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS, android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS)
+        if (!p.dark) Theme.lightBars(window, nav = false)
         root = FrameLayout(this)
         scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER }
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }

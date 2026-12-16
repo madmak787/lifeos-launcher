@@ -78,6 +78,9 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Light theme crash fix (v2.34.1)
+With a light theme on Android 16, Settings, Life Call and Life Text crashed on opening: they set dark status-bar icons before the window existed. They now wait for the window and can no longer crash there.
+
 ### Discover stays fresh (v2.34)
 Discover used to show the same stories for days, because it asked for slow lists (dev.to's top of the week, GitHub's most-starred repos of the week) and sorted by points. Now:
 - **Fresher sources**: dev.to rising and today's top (plus the last two days per tag), GitHub repos made in the last two days, Lobsters' newest alongside its hottest, and a new **Tech news** source read from the public feeds of TechCrunch, The Verge, Gadgets 360 and Ars Technica (each can fail on its own).

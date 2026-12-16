@@ -79,9 +79,7 @@ class MessagesActivity : Activity() {
         Theme.init(this)
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         @Suppress("DEPRECATION") run { window.statusBarColor = 0; window.navigationBarColor = 0 }
-        if (!p.dark && Build.VERSION.SDK_INT >= 30) window.insetsController?.setSystemBarsAppearance(
-            android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
-            android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
+        if (!p.dark) Theme.lightBars(window, nav = true)
         tab = prefs.smsTab.takeIf { t -> TABS.any { it.first == t } } ?: "important"
         build()
         val miss = SmsRole.missing(this)

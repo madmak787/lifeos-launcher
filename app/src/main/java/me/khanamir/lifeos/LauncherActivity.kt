@@ -313,7 +313,8 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         val hide = prefs.statusBar != 0
         val lightIcons = !prefs.wallpaper && !Theme.p.dark
         if (Build.VERSION.SDK_INT >= 30) {
-            val c = window.insetsController ?: return
+            window.decorView   // the bar controller exists only once the window view does (Android 16 throws otherwise)
+            val c = try { window.insetsController } catch (e: Exception) { null } ?: return
             c.setSystemBarsAppearance(if (lightIcons) WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS else 0,
                 WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
             if (hide) { c.hide(WindowInsets.Type.statusBars()); c.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE } else c.show(WindowInsets.Type.statusBars())

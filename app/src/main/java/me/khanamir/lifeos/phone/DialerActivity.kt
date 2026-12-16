@@ -90,9 +90,7 @@ class DialerActivity : Activity() {
         Theme.init(this)
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         window.statusBarColor = 0; window.navigationBarColor = 0
-        if (!p.dark && Build.VERSION.SDK_INT >= 30) window.insetsController?.setSystemBarsAppearance(
-            android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
-            android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
+        if (!p.dark) Theme.lightBars(window, nav = true)
         tab = prefs.phoneTab.let { if (it == TAB_KEYPAD) TAB_RECENTS else it.coerceIn(0, 2) }
         build()
         handle(intent)

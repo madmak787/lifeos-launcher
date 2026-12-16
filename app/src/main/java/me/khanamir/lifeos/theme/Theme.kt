@@ -8,6 +8,8 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.os.Build
 import android.util.TypedValue
+import android.view.Window
+import android.view.WindowInsetsController
 import android.view.animation.PathInterpolator
 import android.widget.TextView
 import me.khanamir.lifeos.data.Prefs
@@ -43,6 +45,19 @@ object Theme {
     val CUSTOM get() = ACCENTS.size
     /** 0..1 roundness, for things that follow the corner setting (like icon shapes). */
     val roundness get() = ((radiusScale - 0.1f) / 1.8f).coerceIn(0f, 1f)
+
+    /**
+     * Dark status (and optionally navigation) bar icons for light themes. Safe before setContentView: on Android 16
+     * the bar controller is only there once the window view exists, so touch decorView first, and never let it crash.
+     */
+    fun lightBars(w: Window, nav: Boolean) {
+        if (Build.VERSION.SDK_INT < 30) return
+        try {
+            w.decorView
+            val m = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or (if (nav) WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS else 0)
+            w.insetsController?.setSystemBarsAppearance(m, m)
+        } catch (_: Exception) {}
+    }
 
     val EASE = PathInterpolator(0.22f, 1f, 0.36f, 1f)
     const val FAST = 160L
