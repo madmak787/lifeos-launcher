@@ -2,13 +2,13 @@
 
 A fast, private home screen for Android that takes the best ideas from Nova, Niagara, Smart Launcher, Lawnchair, Kvaesitso and Action Launcher, without ads, accounts or trackers.
 
-**[Download LIFE.OS](https://github.com/madmak787/lifeos-launcher/releases/latest/download/LifeOS-Launcher.apk)** · **[Offline build](https://github.com/madmak787/lifeos-launcher/releases/latest/download/LifeOS-Launcher-Offline.apk)** · Android 10+ · ~3 MB
+**Download (ready-made APKs, no building needed):** **[LIFE.OS](https://github.com/madmak787/lifeos-launcher/releases/latest/download/LifeOS-Launcher.apk)** · **[Offline build](https://github.com/madmak787/lifeos-launcher/releases/latest/download/LifeOS-Launcher-Offline.apk)** · **[Messages build](https://github.com/madmak787/lifeos-launcher/releases/latest/download/LifeOS-Launcher-Messages.apk)** · Android 10+ · about 16 MB · [all releases](https://github.com/madmak787/lifeos-launcher/releases)
 
 | Build | Internet | News feed |
 |---|---|---|
-| `LifeOS-Launcher.apk` | Yes, for the news feed only, and only to dev.to, Hacker News, GitHub and Lobsters | Yes |
-| `LifeOS-Launcher-Offline.apk` | No internet permission at all | No |
-| `LifeOS-Launcher-Messages.apk` | Like the standard build, plus Life Text (SMS app). Install with `adb install -r` from a computer: Play Protect in India blocks SMS apps installed from a browser or file manager | Yes |
+| [`LifeOS-Launcher.apk`](https://github.com/madmak787/lifeos-launcher/releases/latest/download/LifeOS-Launcher.apk) | Yes, for the news feed only, and only to dev.to, Hacker News, GitHub and Lobsters | Yes |
+| [`LifeOS-Launcher-Offline.apk`](https://github.com/madmak787/lifeos-launcher/releases/latest/download/LifeOS-Launcher-Offline.apk) | No internet permission at all | No |
+| [`LifeOS-Launcher-Messages.apk`](https://github.com/madmak787/lifeos-launcher/releases/latest/download/LifeOS-Launcher-Messages.apk) | Like the standard build, plus Life Text (SMS app). Download it like the others; on phones where Play Protect blocks it (India blocks SMS apps opened from a browser or file manager), install the downloaded file from a computer with `adb install -r LifeOS-Launcher-Messages.apk`. Nothing to build | Yes |
 
 All are signed with the same key; install any and switch any time.
 
