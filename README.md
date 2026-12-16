@@ -78,6 +78,15 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### 8-bit games and a game list (v2.36)
+- **All games** on the Play page opens the full list: pick a kind (Puzzle, Arcade, 8-bit), then a game. Each card shows its picture, your level and how to play. The chips under the title show the games of the kind you're in.
+- **Four original 8-bit games**, in our own pixel art with on-screen buttons (hold a direction and tap jump at the same time):
+  - **Pixel Run**: run and jump to the flag; stomp blobs, avoid the spiky ones, hit purple blocks for coins, checkpoint halfway.
+  - **Run & Gun**: fight soldiers, turrets and drones to the gate and shoot out its core; hold ^ to aim up.
+  - **Star Blaster**: drag to fly, auto fire; waves of fighters and asteroids, power-ups, a boss every fifth level.
+  - **Mine Climb**: climb ladders to the gem while boulders zigzag down the floors.
+  Each has levels that get longer and harder.
+
 ### New Control Center (v2.35)
 Rebuilt after looking at Android 16 (Material 3 Expressive), iOS and HyperOS Control Center, and Nothing OS:
 - **Connections block**: Wi-Fi, mobile data, Bluetooth and airplane mode as four round toggles in one card (long-press for full settings).

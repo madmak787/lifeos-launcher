@@ -91,7 +91,9 @@ abstract class GameBoard(ctx: Context, val level: Int, val host: GameHost, seedS
 }
 
 /** Game catalogue. */
-class GameDef(val id: String, val name: String, val blurb: String, val make: (Context, Int, GameHost) -> GameBoard)
+class GameDef(val id: String, val name: String, val blurb: String, val make: (Context, Int, GameHost) -> GameBoard) {
+    val cat: String get() = Games.catOf(id)
+}
 
 object Games {
     val all: List<GameDef> by lazy {
@@ -103,9 +105,15 @@ object Games {
             GameDef("nuts", "Nut sort", "Move nuts between bolts until each bolt holds one colour") { c, l, h -> NutSortGame(c, l, h) },
             GameDef("blocks", "Block crush", "Drop pieces, fill rows and columns to clear them. Reach the target score") { c, l, h -> BlockCrushGame(c, l, h) },
             GameDef("ttt", "Tic tac toe", "Beat the computer. It gets sharper each level, then the board grows") { c, l, h -> TicTacToeGame(c, l, h) },
-        ) + Arcade2.defs + Puzzles4.defs
+        ) + Arcade2.defs + Puzzles4.defs + Retro.defs
     }
     fun find(id: String?) = all.firstOrNull { it.id == id }
+
+    /** Kinds of game, for the game list. */
+    val CATS = listOf("Puzzle", "Arcade", "8-bit")
+    private val ARCADE = setOf("snake", "race", "tower", "bridge", "bricks", "hop")
+    private val RETRO = setOf("pixelrun", "rungun", "blaster", "climb")
+    fun catOf(id: String) = when (id) { in RETRO -> "8-bit"; in ARCADE -> "Arcade"; else -> "Puzzle" }
 
     // ---- Progress, kept on the phone ----
     private fun o(ctx: Context) = Prefs.get(ctx).json("games")
@@ -150,7 +158,11 @@ class GamesPage(ctx: Context) : FrameLayout(ctx), GameHost {
         Theme.style(title, p.text1, 24f, Type.semibold); Theme.style(sub, p.text2, 13f, Type.medium)
         names.addView(title); names.addView(sub)
         head.addView(names, LinearLayout.LayoutParams(0, -2, 1f))
-        head.addView(pill("Shuffle") { pickRandom(play = true) }, LinearLayout.LayoutParams(-2, Theme.dpi(36)))
+        head.addView(pill("Shuffle") { pickRandom(play = true) }, LinearLayout.LayoutParams(-2, Theme.dpi(36)).apply { rightMargin = Theme.dpi(8) })
+        head.addView(TextView(ctx).apply {
+            Theme.style(this, p.onAccent, 14f, Type.medium); text = "All games"; gravity = Gravity.CENTER
+            setPadding(Theme.dpi(16), 0, Theme.dpi(16), 0); background = roundBg(p.accent, 18f); setOnClickListener { openLibrary() }
+        }, LinearLayout.LayoutParams(-2, Theme.dpi(36)))
         col.addView(head)
         col.addView(HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; addView(chips); setPadding(0, Theme.dpi(10), 0, Theme.dpi(6)) })
         col.addView(stage, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -182,7 +194,13 @@ class GamesPage(ctx: Context) : FrameLayout(ctx), GameHost {
 
     private fun renderChips() {
         chips.removeAllViews()
-        Games.all.forEach { g ->
+        // The kind of game you're in, then its games. Tapping the kind opens the full list on that kind.
+        chips.addView(TextView(context).apply {
+            Theme.style(this, p.accent, 13f, Type.semibold); text = game.cat + "  ▾"; gravity = Gravity.CENTER
+            setPadding(Theme.dpi(14), 0, Theme.dpi(14), 0); background = roundBg(p.accentSoft, 16f)
+            setOnClickListener { openLibrary(game.cat) }
+        }, LinearLayout.LayoutParams(-2, Theme.dpi(34)).apply { rightMargin = Theme.dpi(6) })
+        Games.all.filter { it.cat == game.cat }.forEach { g ->
             val on = g.id == game.id
             chips.addView(TextView(context).apply {
                 Theme.style(this, if (on) p.onAccent else p.text1, 13f, Type.medium)
@@ -240,7 +258,25 @@ class GamesPage(ctx: Context) : FrameLayout(ctx), GameHost {
 
     /** The page came into view. */
     fun arrived() { if (leftAt > 0 && SystemClock.elapsedRealtime() - leftAt > 2 * 60_000L && card == null) pickRandom() else { board?.invalidate(); if (card == null && playing) showGate("Tap to keep playing") } }
-    fun left() { leftAt = SystemClock.elapsedRealtime(); board?.pause(); if (playing && card == null) showGate("Tap to keep playing") }
+    fun left() { leftAt = SystemClock.elapsedRealtime(); board?.pause(); closeLibrary(); if (playing && card == null) showGate("Tap to keep playing") }
+
+    // ---- Game list ----
+    private var library: GameLibrary? = null
+    fun openLibrary(cat: String = "All") {
+        if (library != null) return
+        board?.pause(); if (playing) showGate("Tap to keep playing")
+        val lib = GameLibrary(context, cat, game.id, { g -> closeLibrary(); if (g.id != game.id) { game = g; load() } }, { closeLibrary() })
+        library = lib
+        addView(lib, LayoutParams(-1, -1))
+        lib.alpha = 0f; lib.translationY = Theme.dp(24)
+        lib.animate().alpha(1f).translationY(0f).setDuration(Theme.ENTER).setInterpolator(Theme.EASE).start()
+    }
+    fun closeLibrary(): Boolean {
+        val lib = library ?: return false
+        library = null
+        lib.animate().alpha(0f).translationY(Theme.dp(24)).setDuration(Theme.FAST).withEndAction { removeView(lib) }.start()
+        return true
+    }
 
     // ---- GameHost ----
     override fun won() {
