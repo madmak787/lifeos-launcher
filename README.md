@@ -78,6 +78,9 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Karaoke lyrics (v2.32.5)
+Lyrics on the full-screen music stage now show as a two-line karaoke window. The line being sung starts in soft colours and fills with full colour from start to end as it's sung (right to left for Urdu and Arabic). The next line waits below, smaller. When it's due, the lines glide up: the sung line drifts out of the top, the next one rises and grows into its place, and the one after comes up from below. Only two lines are ever visible.
+
 ### Snake when home is left alone (v2.32.4)
 While music plays (not videos) and the LIFE.OS home screen is on but untouched, the snake opens by itself after the time you choose: 15 or 30 seconds, 1, 2 or 5 minutes, or off (Settings → snake section, 30 seconds by default). Touch it to go back. Videos are told apart by how the playing app tags its sound (music, speech or movie). It works on the home screen, because Android doesn't let a launcher see touches inside other apps.
 

@@ -267,31 +267,48 @@ class Stage(private val ctx: Context) {
     }
 
     // ---- Lyrics ----------------------------------------------------------------------------------
+    /*
+     * Karaoke window, two lines tall. The line being sung sits on top: it starts soft (washed-out colours) and fills
+     * with full colour from the start of the line to the end as it's sung. The next line waits below, smaller and
+     * softer. When the next line is due, everything glides up: the sung line drifts out of the top, the waiting line
+     * rises into its place and grows, and the one after rises in from below. Nothing ever shows outside the window.
+     */
     private val bold = Typeface.create(Typeface.SANS_SERIF, 900, false)
     private val lyr = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = bold; textAlign = Paint.Align.LEFT }
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = bold; style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND; color = Color.argb(170, 0, 0, 0) }
-    private val next = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(Typeface.SANS_SERIF, 600, false); textAlign = Paint.Align.CENTER; color = Color.argb(120, 255, 255, 255) }
     private val mat = Matrix()
     private var rainbow: LinearGradient? = null; private var rainbowW = 0
-    private var cur = -1; private var prev = -1; private var changedAt = 0L
-    private var layoutFor = -1
-    private var rows: List<String> = emptyList(); private var size = 0f
-    private var prevRows: List<String> = emptyList(); private var prevSize = 0f
+    private var cur = -1; private var from = -1; private var changedAt = 0L
+    private class Laid(val rows: List<String>, val size: Float, val rtl: Boolean)
+    private val laid = HashMap<Int, Laid>()
+    private var laidFor: Any? = null; private var laidW = 0
+    private val NEXT_SCALE = 0.78f
+    private val GLIDE = 460L
 
-    private fun fit(text: String, w: Int, land: Boolean): Pair<List<String>, Float> {
-        val maxW = w * 0.9f
-        var s = Theme.dp(if (land) 30 else 38)
-        val minS = Theme.dp(if (land) 20 else 24)
-        lyr.textSize = s
-        while (lyr.measureText(text) > maxW && s > minS) { s -= Theme.dp(1); lyr.textSize = s }
-        if (lyr.measureText(text) <= maxW) return listOf(text) to s
-        // Two rows, split at the space nearest the middle.
+    /** One row if it fits (shrinking a little), else two rows split at the space nearest the middle. */
+    private fun fit(text: String, w: Int, land: Boolean, slot: Float): Laid {
+        val maxW = w * 0.88f
+        val rtl = text.firstOrNull { Character.isLetter(it) }?.let { Character.getDirectionality(it).let { d -> d == Character.DIRECTIONALITY_RIGHT_TO_LEFT || d == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC } } == true
+        var sz = Theme.dp(if (land) 28 else 34); val minS = Theme.dp(if (land) 19 else 23)
+        lyr.textSize = sz
+        while (lyr.measureText(text) > maxW && sz > minS) { sz -= Theme.dp(1); lyr.textSize = sz }
+        if (lyr.measureText(text) <= maxW) return Laid(listOf(text), sz, rtl)
         val mid = text.length / 2
         val sp = (0 until text.length).filter { text[it] == ' ' }.minByOrNull { abs(it - mid) } ?: mid
         val a = text.substring(0, sp).trim(); val b = text.substring(sp).trim()
-        s = Theme.dp(if (land) 30 else 38); lyr.textSize = s
-        while (max(lyr.measureText(a), lyr.measureText(b)) > maxW && s > Theme.dp(16)) { s -= Theme.dp(1); lyr.textSize = s }
-        return listOf(a, b) to s
+        sz = min(Theme.dp(if (land) 26 else 30), slot / 2.5f); lyr.textSize = sz
+        while (max(lyr.measureText(a), lyr.measureText(b)) > maxW && sz > Theme.dp(14)) { sz -= Theme.dp(1); lyr.textSize = sz }
+        return Laid(listOf(a, b), sz, rtl)
+    }
+
+    /** How far through line [i] the singer is (0..1). The fill takes about as long as the words, never past the next line. */
+    private fun sung(lines: List<Lyrics.Line>, i: Int, pos: Long): Float {
+        val l = lines.getOrNull(i) ?: return 0f
+        val nextAt = lines.getOrNull(i + 1)?.ms ?: (l.ms + 6000)
+        val gap = (nextAt - l.ms).coerceAtLeast(300)
+        val words = l.text.length
+        val dur = min(gap * 0.94f, max(900f, 350f + words * 95f)).coerceAtLeast(250f)
+        return ((pos - l.ms) / dur).coerceIn(0f, 1f)
     }
 
     fun front(c: Canvas, w: Int, h: Int, t: Float) {
@@ -299,72 +316,75 @@ class Stage(private val ctx: Context) {
         NowTrack.refresh(ctx)
         val lines = NowTrack.lines; if (lines.isEmpty()) { cur = -1; return }
         val pos = NowTrack.position(); if (pos < 0) return
-        val i = lines.indexOfLast { it.ms <= pos + 250 }
         val land = w > h
+        val slot = Theme.dp(if (land) 50 else 62)
+        if (laidFor !== lines || laidW != w) { laid.clear(); laidFor = lines; laidW = w }
+        fun lay(k: Int): Laid? = lines.getOrNull(k)?.let { l -> laid.getOrPut(k) { fit(l.text.ifBlank { "♪  ♪  ♪" }, w, land, slot) } }
+        val i = lines.indexOfLast { it.ms <= pos + 150 }
         val now = SystemClock.uptimeMillis()
-        if (i != cur) { prev = cur; prevRows = rows; prevSize = size; cur = i; changedAt = now; layoutFor = -1 }
-        if (cur < 0) return
-        if (layoutFor != cur) { val txt = lines[cur].text.ifBlank { "♪  ♪  ♪" }; val (r, s) = fit(txt, w, land); rows = r; size = s; layoutFor = cur }
+        if (i != cur) { from = cur; cur = i; changedAt = now }
         if (rainbowW != w) {
             rainbowW = w
             val cols = IntArray(8) { hue(it * 51f, 255) }; cols[7] = cols[0]
             rainbow = LinearGradient(0f, 0f, w * 0.9f, 0f, cols, null, Shader.TileMode.REPEAT)
         }
-        mat.setTranslate(t * Theme.dp(90), 0f); rainbow!!.setLocalMatrix(mat)
-        val baseY = h * (if (land) 0.7f else 0.72f)          // above the player bar
-        val since = (now - changedAt) / 1000f
-        val bass = Spectrum.bass(); val pulse = Spectrum.pulse
-        // Outgoing line: slides left and is gone in a third of a second, so two lines never sit together.
-        if (prev >= 0 && since < 0.32f && prevRows.isNotEmpty()) {
-            val p = ease(since / 0.32f)
-            drawRows(c, prevRows, prevSize, w, baseY - p * Theme.dp(20), t, bass, 0f, -p * w * 0.6f, (1 - p) * (1 - p), 9f)
+        mat.setTranslate(t * Theme.dp(60), 0f); rainbow!!.setLocalMatrix(mat)
+        val top = h * (if (land) 0.66f else 0.69f)   // the sung line's centre, above the player bar
+        val g = ease((now - changedAt) / GLIDE.toFloat())
+        val pulse = 1 + Spectrum.pulse * 0.03f
+        // The window: the sung line and the next one. Anything else is clipped away.
+        c.save()
+        c.clipRect(0f, top - slot * 0.72f, w.toFloat(), top + slot * 1.62f)
+        val stepping = from >= -1 && cur == from + 1 && g < 1f
+        if (stepping) {
+            // Glide up by one line.
+            if (from >= 0) lay(from)?.let { drawLine(c, it, w, top - slot * g, 1f, (1f - g) * (1f - g), 1f) }   // gone before it reaches the window's top edge
+            lay(cur)?.let { drawLine(c, it, w, top + slot * (1 - g), lerp(NEXT_SCALE, pulse, g), 1f, sung(lines, cur, pos)) }
+            lay(cur + 1)?.let { drawLine(c, it, w, top + slot * (2 - g), NEXT_SCALE, g, 0f, soft = true) }
+        } else {
+            // Settled, or a jump (seek, new song): the new pair fades in where it belongs.
+            val a = if (g < 1f && from != cur) g else 1f
+            if (cur >= 0) lay(cur)?.let { drawLine(c, it, w, top, pulse, a, sung(lines, cur, pos)) }
+            lay(cur + 1)?.let { drawLine(c, it, w, top + slot, NEXT_SCALE, a, 0f, soft = true) }
         }
-        // Current line glides in from the right, word by word.
-        drawRows(c, rows, size * (1 + pulse * 0.05f), w, baseY, t, bass, since, 0f, 1f, 0f)
-        // Next line, small and quiet, so you can sing along.
-        lines.getOrNull(cur + 1)?.text?.takeIf { it.isNotBlank() }?.let { n ->
-            next.textSize = Theme.dp(if (land) 13 else 15)
-            val shownNext = if (next.measureText(n) <= w * 0.88f) n else n.take(next.breakText(n, true, w * 0.85f - next.measureText("…"), null)).trimEnd() + "…"
-            next.alpha = (110 * min(1f, since / 0.6f)).toInt()
-            c.drawText(shownNext, w / 2f, baseY + rows.size * size * 1.2f + Theme.dp(10), next)
-        }
+        c.restore()
     }
 
+    private fun lerp(a: Float, b: Float, p: Float) = a + (b - a) * p
     private fun ease(p: Float) = 1 - (1 - p.coerceIn(0f, 1f)).pow(3)
 
     /**
-     * Whole words enter one after another and bob on a travelling wave. Words, not letters: scripts such as
-     * Hindi join letters and vowel signs (क्या, रहूँ), which only render correctly when drawn together.
+     * One lyric line centred at [cy]: the whole line soft, then the sung part ([fill], left to right, or right to
+     * left for Urdu and Arabic) in full colour on top. Rows are drawn whole, so Hindi letters and vowel signs join.
      */
-    private fun drawRows(c: Canvas, rows: List<String>, size: Float, w: Int, baseY: Float, t: Float, bass: Float, since: Float, dx: Float, alpha: Float, settled: Float) {
+    private fun drawLine(c: Canvas, l: Laid, w: Int, cy: Float, scale: Float, alpha: Float, fill: Float, soft: Boolean = false) {
+        if (alpha <= 0.01f) return
+        val size = l.size * scale
         lyr.textSize = size; edge.textSize = size; edge.strokeWidth = size * 0.14f
         lyr.shader = rainbow
-        val lineH = size * 1.2f
-        val space = lyr.measureText(" ")
-        var k0 = 0
-        rows.forEachIndexed { r, row ->
-            val words = row.split(' ').filter { it.isNotEmpty() }
-            val widths = words.map { lyr.measureText(it) }
-            val total = widths.sum() + space * (words.size - 1).coerceAtLeast(0)
-            // Right-to-left scripts (Urdu, Arabic) start at the right, so the first word is read first.
-            val rtl = row.firstOrNull { Character.isLetter(it) }?.let { Character.getDirectionality(it).let { d -> d == Character.DIRECTIONALITY_RIGHT_TO_LEFT || d == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC } } == true
-            var x = (w - total) / 2f + dx
-            val y = baseY + r * lineH
-            words.forEachIndexed { k, word ->
-                val idx = k0 + k
-                val local = if (settled > 0f) 1f else ease((since - idx * 0.07f) / 0.38f)
-                if (local > 0f) {
-                    val slide = (1 - local) * w * 0.4f
-                    val bob = sin(t * 3.0f - idx * 0.8f) * Theme.dp(3f + bass * 6f)
-                    val a = (255 * alpha * local).toInt()
-                    edge.alpha = (a * 0.7f).toInt(); lyr.alpha = a
-                    val wx = if (rtl) (w - total) / 2f + dx + total - (x - ((w - total) / 2f + dx)) - widths[k] else x
-                    c.drawText(word, wx + slide, y + bob, edge)
-                    c.drawText(word, wx + slide, y + bob, lyr)
-                }
-                x += widths[k] + space
+        val lineH = size * 1.16f
+        val widths = l.rows.map { lyr.measureText(it) }
+        var budget = fill * widths.sum()
+        val y0 = cy - lineH * (l.rows.size - 1) / 2f
+        val fm = lyr.fontMetrics
+        l.rows.forEachIndexed { r, row ->
+            val rw = widths[r]
+            val x = (w - rw) / 2f
+            val base = y0 + r * lineH - (fm.ascent + fm.descent) / 2f
+            // Soft layer: washed-out colours (the next line is softer still).
+            val softA = if (soft) 0.42f else 0.5f
+            edge.alpha = (255 * alpha * softA * 0.6f).toInt(); lyr.alpha = (255 * alpha * softA).toInt()
+            c.drawText(row, x, base, edge); c.drawText(row, x, base, lyr)
+            // Sung layer: full colour, revealed as the line is sung.
+            val done = budget.coerceIn(0f, rw); budget -= rw
+            if (done > 0f) {
+                c.save()
+                if (l.rtl) c.clipRect(x + rw - done, base + fm.ascent - size * 0.3f, x + rw + size, base + fm.descent + size * 0.3f)
+                else c.clipRect(x - size, base + fm.ascent - size * 0.3f, x + done, base + fm.descent + size * 0.3f)
+                edge.alpha = (255 * alpha * 0.75f).toInt(); lyr.alpha = (255 * alpha).toInt()
+                c.drawText(row, x, base, edge); c.drawText(row, x, base, lyr)
+                c.restore()
             }
-            k0 += words.size
         }
         lyr.shader = null
     }
