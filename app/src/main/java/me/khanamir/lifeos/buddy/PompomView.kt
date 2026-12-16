@@ -117,12 +117,30 @@ class PompomView(ctx: Context) : View(ctx), SensorEventListener {
         if (active && isShown) postInvalidateOnAnimation()
     }
 
+    private var claimed = false; private var onHim = false
+    private var dX = 0f; private var dY = 0f; private var dT = 0f
+    private val slop = android.view.ViewConfiguration.get(ctx).scaledTouchSlop.toFloat()
+
     override fun onTouchEvent(e: MotionEvent): Boolean {
         val t = now()
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { touching = true; val mine = brain.down(e.x, e.y, t); parent?.requestDisallowInterceptTouchEvent(mine) }
-            MotionEvent.ACTION_MOVE -> brain.move(e.x, e.y, t)
-            MotionEvent.ACTION_UP -> { touching = false; brain.up(e.x, e.y, t) }
+            MotionEvent.ACTION_DOWN -> {
+                touching = true; claimed = false; dX = e.x; dY = e.y; dT = t
+                // Touches from the screen's edges always turn the page.
+                val edge = me.khanamir.lifeos.theme.Theme.dp(28)
+                val nearEdge = e.rawX < edge || e.rawX > resources.displayMetrics.widthPixels - edge
+                onHim = if (nearEdge) { brain.down(-9999f, -9999f, t); false } else brain.down(e.x, e.y, t)   // a tap on the floor still walks him there
+            }
+            MotionEvent.ACTION_MOVE -> {
+                // A quick sideways swipe turns the page; holding him a moment, or moving up or down, picks him up.
+                if (onHim && !claimed) {
+                    val ax = abs(e.x - dX); val ay = abs(e.y - dY)
+                    if (t - dT > 0.18f || (ay > slop && ay > ax)) { claimed = true; parent?.requestDisallowInterceptTouchEvent(true) }
+                    else if (ax > slop) return true   // let the pages take it (they cancel this touch)
+                }
+                if (claimed) brain.move(e.x, e.y, t)
+            }
+            MotionEvent.ACTION_UP -> { touching = false; if (claimed || abs(e.x - dX) <= slop && abs(e.y - dY) <= slop) brain.up(e.x, e.y, t) else brain.cancel(t) }
             MotionEvent.ACTION_CANCEL -> { touching = false; brain.cancel(t) }
         }
         return true

@@ -78,6 +78,9 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Swiping past games and Pompom (v2.32.6)
+Games no longer trap your swipes. A game waits behind a light "Tap to play" veil, so swiping anywhere turns the home page; one tap starts it (choosing a game, Shuffle, Restart, Try again and Next level start it straight away). While you play, swipes that start at the screen's left or right edge still turn the page. Leave the page, finish a game, or leave it untouched for 12 seconds, and the veil comes back (moving games pause). On Pompom's page, a quick sideways swipe turns the page even over him; holding him a moment, or dragging up or down, picks him up, and taps work as before.
+
 ### Karaoke lyrics (v2.32.5)
 Lyrics on the full-screen music stage now show as a two-line karaoke window. The line being sung starts in soft colours and fills with full colour from start to end as it's sung (right to left for Urdu and Arabic). The next line waits below, smaller. When it's due, the lines glide up: the sung line drifts out of the top, the next one rises and grows into its place, and the one after comes up from below. Only two lines are ever visible.
 

@@ -28,6 +28,9 @@ interface GameHost {
     fun status(text: String)
     fun tick()        // light haptic
     fun thud()        // stronger haptic (mistake, crash)
+    /** Tap to play: until then the game takes no gestures, so swiping turns the home page. */
+    val playing: Boolean get() = true
+    fun touched() {}
 }
 
 /**
@@ -54,8 +57,18 @@ abstract class GameBoard(ctx: Context, val level: Int, val host: GameHost, seedS
     }
     abstract fun draw2(c: Canvas)
 
+    /**
+     * While you play, the game keeps your finger (the page doesn't turn under a drag or hold), except for touches
+     * that start at the screen's left or right edge, which always turn the page.
+     */
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
-        if (e.actionMasked == MotionEvent.ACTION_DOWN) parent?.requestDisallowInterceptTouchEvent(true)
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+            val edge = Theme.dp(28); val sw = resources.displayMetrics.widthPixels
+            val nearEdge = e.rawX < edge || e.rawX > sw - edge
+            if (host.playing && !nearEdge) parent?.requestDisallowInterceptTouchEvent(true)
+            host.touched()
+        }
+        if (!host.playing) return false
         return super.dispatchTouchEvent(e)
     }
     protected fun finishWin() { if (!over) { over = true; animate(false); host.won() } }
@@ -124,6 +137,10 @@ class GamesPage(ctx: Context) : FrameLayout(ctx), GameHost {
     private val hintBtn = TextView(ctx)
     private var card: View? = null
     private var leftAt = 0L
+    override var playing = false; private set
+    private val gate = FrameLayout(ctx)
+    private val gateText = TextView(ctx)
+    private val idle = Runnable { if (playing && card == null) { board?.pause(); showGate("Tap to keep playing") } }
 
     init {
         val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(Theme.dpi(16), Theme.dpi(40), Theme.dpi(16), Theme.dpi(12)) }
@@ -132,17 +149,26 @@ class GamesPage(ctx: Context) : FrameLayout(ctx), GameHost {
         Theme.style(title, p.text1, 24f, Type.semibold); Theme.style(sub, p.text2, 13f, Type.medium)
         names.addView(title); names.addView(sub)
         head.addView(names, LinearLayout.LayoutParams(0, -2, 1f))
-        head.addView(pill("Shuffle") { pickRandom(); }, LinearLayout.LayoutParams(-2, Theme.dpi(36)))
+        head.addView(pill("Shuffle") { pickRandom(play = true) }, LinearLayout.LayoutParams(-2, Theme.dpi(36)))
         col.addView(head)
         col.addView(HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; addView(chips); setPadding(0, Theme.dpi(10), 0, Theme.dpi(6)) })
         col.addView(stage, LinearLayout.LayoutParams(-1, 0, 1f))
+        // "Tap to play" veil over the board: swipes pass through to the home pages, a tap starts the game.
+        gate.setBackgroundColor(Theme.withAlpha(p.bg, 0.35f)); gate.isClickable = true; gate.setOnClickListener { play() }
+        gate.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+            Theme.style(gateText, p.onAccent, 16f, Type.medium); gateText.gravity = Gravity.CENTER; gateText.setPadding(Theme.dpi(24), 0, Theme.dpi(24), 0)
+            gateText.background = roundBg(p.accent, 24f)
+            addView(gateText, LinearLayout.LayoutParams(-2, Theme.dpi(48)))
+            addView(TextView(ctx).apply { Theme.style(this, p.text2, 13f); text = "Swipe sideways for other pages"; gravity = Gravity.CENTER; setPadding(0, Theme.dpi(10), 0, 0) })
+        }, LayoutParams(-2, -2, Gravity.CENTER))
         val foot = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, Theme.dpi(8), 0, 0) }
         Theme.style(statusV, p.text2, 13f, Type.medium)
         foot.addView(statusV, LinearLayout.LayoutParams(0, -2, 1f))
         Theme.style(hintBtn, p.text1, 14f, Type.medium); hintBtn.text = "Hint"; hintBtn.gravity = Gravity.CENTER
         hintBtn.setPadding(Theme.dpi(16), 0, Theme.dpi(16), 0); hintBtn.background = roundBg(p.surface, 18f); hintBtn.setOnClickListener { board?.hint() }
         foot.addView(hintBtn, LinearLayout.LayoutParams(-2, Theme.dpi(36)).apply { rightMargin = Theme.dpi(8) })
-        foot.addView(pill("Restart") { load() }, LinearLayout.LayoutParams(-2, Theme.dpi(36)))
+        foot.addView(pill("Restart") { load(play = true) }, LinearLayout.LayoutParams(-2, Theme.dpi(36)))
         col.addView(foot)
         addView(col, LayoutParams(-1, -1))
         load()
@@ -161,12 +187,29 @@ class GamesPage(ctx: Context) : FrameLayout(ctx), GameHost {
                 Theme.style(this, if (on) p.onAccent else p.text1, 13f, Type.medium)
                 text = "${g.name} · ${Games.level(context, g.id)}"; gravity = Gravity.CENTER
                 setPadding(Theme.dpi(14), 0, Theme.dpi(14), 0); background = roundBg(if (on) p.accent else p.surface, 16f)
-                setOnClickListener { if (g.id != game.id) { game = g; load() } }
+                setOnClickListener { if (g.id != game.id) { game = g; load(play = true) } else play() }
             }, LinearLayout.LayoutParams(-2, Theme.dpi(34)).apply { rightMargin = Theme.dpi(6) })
         }
     }
 
-    private fun load() {
+    private fun showGate(text: String = "Tap to play") {
+        playing = false; removeCallbacks(idle)
+        gateText.text = text
+        if (gate.parent == null) stage.addView(gate, LayoutParams(-1, -1))
+        gate.bringToFront(); card?.bringToFront()
+        gate.visibility = VISIBLE; gate.animate().cancel(); gate.alpha = 0f; gate.animate().alpha(1f).setDuration(Theme.FAST).start()
+    }
+    private fun play() {
+        playing = true
+        gate.animate().cancel(); gate.animate().alpha(0f).setDuration(Theme.FAST).withEndAction { gate.visibility = GONE }.start()
+        val before = statusV.text
+        statusV.text = "Playing · swipe from the screen edge to leave"
+        postDelayed({ if (statusV.text.startsWith("Playing ·")) statusV.text = before }, 2500)
+        touched()
+    }
+    override fun touched() { removeCallbacks(idle); if (playing) postDelayed(idle, 12_000) }
+
+    private fun load(play: Boolean = false) {
         card?.let { stage.removeView(it) }; card = null
         val lvl = Games.level(context, game.id)
         title.text = game.name; sub.text = "Level $lvl · ${game.blurb}"
@@ -178,31 +221,34 @@ class GamesPage(ctx: Context) : FrameLayout(ctx), GameHost {
         hintBtn.visibility = if (b?.hasHint == true) VISIBLE else GONE
         Games.setLast(context, game.id)
         renderChips()
+        gate.visibility = GONE; (gate.parent as? android.view.ViewGroup)?.removeView(gate)
+        if (play) play() else showGate()
     }
 
     /** A different game than the one just played, favouring ones not played for a while. */
-    fun pickRandom() {
+    fun pickRandom(play: Boolean = false) {
         val others = Games.all.filter { it.id != game.id }
         val now = System.currentTimeMillis()
         val weights = others.map { g -> val at = Prefs.get(context).json("games").optJSONObject(g.id)?.optLong("at") ?: 0L; 1.0 + ((now - at) / 3_600_000.0).coerceAtMost(48.0) }
         var r = Math.random() * weights.sum(); var pick = others.first()
         for (i in others.indices) { r -= weights[i]; if (r <= 0) { pick = others[i]; break } }
-        game = pick; load()
+        game = pick; load(play)
     }
 
     /** The page came into view. */
-    fun arrived() { if (leftAt > 0 && SystemClock.elapsedRealtime() - leftAt > 2 * 60_000L && card == null) pickRandom() else board?.invalidate() }
-    fun left() { leftAt = SystemClock.elapsedRealtime(); board?.pause() }
+    fun arrived() { if (leftAt > 0 && SystemClock.elapsedRealtime() - leftAt > 2 * 60_000L && card == null) pickRandom() else { board?.invalidate(); if (card == null && playing) showGate("Tap to keep playing") } }
+    fun left() { leftAt = SystemClock.elapsedRealtime(); board?.pause(); if (playing && card == null) showGate("Tap to keep playing") }
 
     // ---- GameHost ----
     override fun won() {
         val lvl = Games.level(context, game.id)
         Games.setLevel(context, game.id, lvl + 1)
         tick(); performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-        showCard("Level $lvl cleared", "Next: level ${lvl + 1}", "Next level") { load() }
+        playing = false; removeCallbacks(idle)
+        showCard("Level $lvl cleared", "Next: level ${lvl + 1}", "Next level") { load(play = true) }
         renderChips()
     }
-    override fun lost(why: String) { thud(); showCard(why, "Level ${Games.level(context, game.id)}", "Try again") { load() } }
+    override fun lost(why: String) { thud(); playing = false; removeCallbacks(idle); showCard(why, "Level ${Games.level(context, game.id)}", "Try again") { load(play = true) } }
     override fun status(text: String) { statusV.text = text }
     override fun tick() { performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
     override fun thud() { performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
@@ -219,7 +265,7 @@ class GamesPage(ctx: Context) : FrameLayout(ctx), GameHost {
             }, LinearLayout.LayoutParams(Theme.dpi(200), Theme.dpi(44)))
             addView(TextView(context).apply {
                 Theme.style(this, p.text1, 14f, Type.medium); text = "Another game"; gravity = Gravity.CENTER
-                setOnClickListener { pickRandom() }
+                setOnClickListener { pickRandom(play = true) }
             }, LinearLayout.LayoutParams(Theme.dpi(200), Theme.dpi(40)).apply { topMargin = Theme.dpi(6) })
         }
         card = c
