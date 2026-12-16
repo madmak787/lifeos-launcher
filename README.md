@@ -78,6 +78,9 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Dock (v2.32.2)
+Dock icons are always centred as a group: one icon sits in the middle, two or three around it. Drag an app between icons and a gap opens where it will go; the others make room. Only dropping right onto an icon's centre (it lights up) makes a folder. A full dock says so instead of guessing.
+
 ### Play Protect and the Messages build (v2.32.1)
 Google Play Protect in India blocks installing any app that declares SMS permissions (READ_SMS, RECEIVE_SMS) when it comes from a browser, messaging app or file manager, whatever the app does. So Life Text lives in its own file, **LifeOS-Launcher-Messages.apk**, and the normal downloads install without any warning, Play Protect on. To use Life Text, install the Messages build from a computer (USB install isn't covered by that check):
 

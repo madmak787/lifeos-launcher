@@ -131,7 +131,18 @@ class DragController(private val ctx: Context, private val host: DragHost) {
         host.dropBar.hot = -1
         val dockR = host.dock.screenRect()
         if (host.dock.visibility == View.VISIBLE && dockR.contains(rawX.toInt(), rawY.toInt()) && a.item?.type != Item.TYPE_WIDGET && a.item?.type != Item.TYPE_HOSTED) {
-            host.dock.hintIndex = host.dock.slotAt(rawX - dockR.left); return
+            val order = dockOrder()
+            val own = if (a.source == DragSource.DOCK) order.indexOf(a.item) else -1
+            val n = order.size - (if (own >= 0) 1 else 0)
+            val full = own < 0 && n >= host.dock.slots
+            val (m, ins) = host.dock.target(rawX - dockR.left, n)
+            val folder = a.item?.type == Item.TYPE_FOLDER   // a folder can't go into another folder
+            when {
+                m >= 0 && !folder -> host.dock.hint(m, -1, own)             // onto an icon: folder
+                full -> host.dock.hint(-1, -1, own)                         // a full dock only takes folder drops
+                else -> host.dock.hint(-1, if (m >= 0) m + 1 else ins, own) // between icons: a gap opens
+            }
+            return
         }
         val page = host.pager.page(host.pager.current) ?: return
         val pr = page.screenRect()
@@ -165,8 +176,11 @@ class DragController(private val ctx: Context, private val host: DragHost) {
 
     private fun span(a: Armed): Pair<Int, Int> = a.item?.let { if (a.source == DragSource.PAGE) it.w to it.h else 1 to 1 } ?: (1 to 1)
 
+    /** Dock items in their shown order. */
+    private fun dockOrder() = host.layout.dock.sortedBy { it.x }
+
     private fun clearHints() {
-        host.dock.hintIndex = -1
+        host.dock.clearHint()
         for (i in 0 until host.pager.childCount) host.pager.page(i)?.hint = null
     }
 
@@ -206,11 +220,24 @@ class DragController(private val ctx: Context, private val host: DragHost) {
         }
         val dockR = host.dock.screenRect()
         if (host.dock.visibility == View.VISIBLE && dockR.contains(rawX.toInt(), rawY.toInt()) && moving.type != Item.TYPE_WIDGET && moving.type != Item.TYPE_HOSTED) {
-            val slot = host.dock.slotAt(rawX - dockR.left)
-            val occupant = L.dock.firstOrNull { it.x == slot && it !== moving }
-            if (occupant == null) {
-                removeFromSource(a); moving.x = slot; moving.y = 0; moving.w = 1; moving.h = 1; L.dock.add(moving)
-            } else if (!merge(a, moving, occupant, L.dock)) return
+            val order = dockOrder().toMutableList()
+            val own = if (a.source == DragSource.DOCK) order.indexOf(moving) else -1
+            if (own >= 0) order.removeAt(own)
+            val (m, ins) = host.dock.target(rawX - dockR.left, order.size)
+            val target = order.getOrNull(m)
+            if (target != null && moving.type != Item.TYPE_FOLDER) {
+                // Right onto an icon: folder (or add to that folder).
+                if (!merge(a, moving, target, L.dock)) return
+                L.dock.sortBy { it.x }; L.dock.forEachIndexed { i, it -> it.x = i }
+            } else {
+                if (own < 0 && order.size >= host.dock.slots) { me.khanamir.lifeos.ui.Snack.show(host.dragLayer, "The dock is full. Drop onto an icon to make a folder"); return }
+                val at = (if (target != null) m + 1 else ins).coerceIn(0, order.size)
+                removeFromSource(a)
+                moving.y = 0; moving.w = 1; moving.h = 1
+                order.add(at, moving)
+                L.dock.clear(); L.dock.addAll(order)
+                L.dock.forEachIndexed { i, it -> it.x = i }
+            }
             host.commit(); return
         }
         val page = host.pager.page(host.pager.current) ?: return

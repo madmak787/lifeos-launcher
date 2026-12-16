@@ -383,7 +383,9 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         dock.removeAllViews()
         dock.slots = prefs.dockCount.coerceAtLeast(1); dock.background = prefs.dockBg
         dock.setPadding(Theme.dpi(4), Theme.dpi(6), Theme.dpi(4), Theme.dpi(6))
-        layout.dock.filter { it.x < prefs.dockCount }.forEach { item -> itemView(item, DragSource.DOCK, dockLabel = false)?.let { v -> v.tag = item.x; dock.addView(v) } }
+        // In order, packed and centred by the dock; older layouts with gaps (x = 0, 2, 4…) close up here.
+        layout.dock.sortBy { it.x }; layout.dock.forEachIndexed { i, it -> it.x = i }
+        layout.dock.take(prefs.dockCount).forEachIndexed { i, item -> itemView(item, DragSource.DOCK, dockLabel = false)?.let { v -> v.tag = i; dock.addView(v) } }
         dock.visibility = if (prefs.dockCount == 0) View.GONE else View.VISIBLE
         homeBox.addView(dock, LinearLayout.LayoutParams(-1, Theme.dpi(84)).apply { leftMargin = Theme.dpi(4); rightMargin = Theme.dpi(4) })
         pager.snapTo(pager.current.coerceAtMost(pager.childCount - 1), animate = false)

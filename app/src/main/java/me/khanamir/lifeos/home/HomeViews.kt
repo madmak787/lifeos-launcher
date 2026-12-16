@@ -462,16 +462,41 @@ class PageIndicator(ctx: Context) : View(ctx) {
     }
 }
 
-/** Dock: one row of apps and folders, on an optional rounded surface. */
+/**
+ * Dock: one row of apps and folders, on an optional rounded surface. Icons are always centred as a group (one icon
+ * sits in the middle, two around it, and so on). Dropping between icons inserts there and the others make room;
+ * only dropping right onto an icon's centre makes a folder.
+ */
 class Dock(ctx: Context) : ViewGroup(ctx) {
     var slots = 5
     var background = true
     private val bg get() = Theme.fill(Theme.withAlpha(Theme.p.surface, if (Theme.p.dark) 0.72f else 0.78f))
-    var hintIndex = -1
-        set(v) { field = v; invalidate() }
+    /** While dragging: the icon you'd make a folder with, or where it would be inserted (a gap opens there). */
+    var mergeAt = -1; private set
+    var insertAt = -1; private set
+    private var gapFor = -1   // index of an icon being dragged out of the dock: closes its old spot while you drag
+    fun hint(merge: Int, insert: Int, dragging: Int) {
+        if (merge == mergeAt && insert == insertAt && dragging == gapFor) return
+        mergeAt = merge; insertAt = insert; gapFor = dragging; requestLayout(); invalidate()
+    }
+    fun clearHint() = hint(-1, -1, -1)
     init { setWillNotDraw(false) }
     fun slotWidth() = (width - paddingLeft - paddingRight).toFloat() / slots.coerceAtLeast(1)
-    fun slotAt(x: Float) = ((x - paddingLeft) / slotWidth()).toInt().coerceIn(0, slots - 1)
+    /** Left edge of the first icon when [n] icons are centred. */
+    private fun start(n: Int) = paddingLeft + ((width - paddingLeft - paddingRight) - slotWidth() * n) / 2f
+
+    /**
+     * Where a drop at [x] lands among [n] centred icons: Pair(icon to merge with or -1, insertion index 0..n).
+     * The middle 40% of an icon merges; anywhere else inserts before or after it.
+     */
+    fun target(x: Float, n: Int): Pair<Int, Int> {
+        val sw = slotWidth(); if (sw <= 0f) return -1 to n
+        val rel = (x - start(n)) / sw
+        val idx = kotlin.math.floor(rel).toInt(); val frac = rel - idx
+        if (idx in 0 until n && abs(frac - 0.5f) < 0.2f) return idx to -1
+        return -1 to Math.round(rel).coerceIn(0, n)
+    }
+
     override fun onMeasure(w: Int, h: Int) {
         val W = MeasureSpec.getSize(w); val H = MeasureSpec.getSize(h)
         setMeasuredDimension(W, H)
@@ -480,17 +505,29 @@ class Dock(ctx: Context) : ViewGroup(ctx) {
     }
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         val sw = slotWidth()
-        for (i in 0 until childCount) {
-            val v = getChildAt(i); val idx = (v.tag as? Int) ?: i
-            val x = (paddingLeft + sw * idx).toInt()
+        val kids = (0 until childCount).map { getChildAt(it) }.sortedBy { (it.tag as? Int) ?: 0 }
+        // The icon being dragged out leaves its place; a drag over the dock opens a gap where it would go.
+        val shown = kids.filterIndexed { k, _ -> k != gapFor }
+        val n = shown.size + (if (insertAt >= 0) 1 else 0)
+        val s = start(n)
+        var pos = 0
+        shown.forEachIndexed { k, v ->
+            if (insertAt >= 0 && k == insertAt) pos++
+            val x = (s + sw * pos).toInt(); pos++
             v.layout(x, paddingTop, x + v.measuredWidth, height - paddingBottom)
         }
+        if (gapFor in kids.indices) kids[gapFor].let { v -> v.layout(v.left, paddingTop, v.left + v.measuredWidth, height - paddingBottom) }
     }
     override fun onDraw(c: Canvas) {
         if (background) c.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), Theme.r(28f), Theme.r(28f), bg)
-        if (hintIndex >= 0) {
-            val sw = slotWidth(); val x = paddingLeft + sw * hintIndex
-            c.drawRoundRect(x + Theme.dp(6), Theme.dp(6), x + sw - Theme.dp(6), height - Theme.dp(6), Theme.r(16f), Theme.r(16f), Theme.fill(Theme.withAlpha(Theme.p.accent, 0.25f)))
+        val sw = slotWidth()
+        val shownCount = childCount - (if (gapFor >= 0) 1 else 0)
+        if (mergeAt >= 0) {
+            val x = start(shownCount) + sw * mergeAt
+            c.drawRoundRect(x + Theme.dp(6), Theme.dp(6), x + sw - Theme.dp(6), height - Theme.dp(6), Theme.r(16f), Theme.r(16f), Theme.fill(Theme.withAlpha(Theme.p.accent, 0.3f)))
+        } else if (insertAt >= 0) {
+            val x = start(shownCount + 1) + sw * insertAt
+            c.drawRoundRect(x + Theme.dp(10), Theme.dp(10), x + sw - Theme.dp(10), height - Theme.dp(10), Theme.r(14f), Theme.r(14f), Theme.stroke(Theme.withAlpha(Theme.p.accent, 0.8f), 1.5f))
         }
     }
 }
