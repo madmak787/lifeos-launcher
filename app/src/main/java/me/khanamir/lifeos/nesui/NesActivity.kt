@@ -83,6 +83,7 @@ class NesActivity : Activity() {
         immersive()
         sound = getSharedPreferences("nes", MODE_PRIVATE).getBoolean("sound", true)
         view.scale = getSharedPreferences("nes", MODE_PRIVATE).getFloat("ctlScale", 1f)
+        view.comboTurbo = getSharedPreferences("nes", MODE_PRIVATE).getBoolean("comboTurbo", false)
         open(intent?.getStringExtra(EXTRA_KEY))
     }
 
@@ -223,6 +224,9 @@ class NesActivity : Activity() {
         item("Resume") { closeMenu() }
         item("Save state") { nes?.let { try { Roms.state(this, r).writeBytes(it.saveState()); Toast.makeText(this, "Saved", Toast.LENGTH_SHORT).show() } catch (e: Exception) { Toast.makeText(this, "Couldn't save", Toast.LENGTH_SHORT).show() } }; closeMenu() }
         if (Roms.state(this, r).exists()) item("Load state") { nes?.let { try { it.loadState(Roms.state(this, r).readBytes()); Toast.makeText(this, "Loaded", Toast.LENGTH_SHORT).show() } catch (e: Exception) { Toast.makeText(this, "That save is from an older version", Toast.LENGTH_SHORT).show() } }; closeMenu() }
+        item("Combo button: " + if (view.comboTurbo) "rapid A+B" else "hold A+B") {
+            view.comboTurbo = !view.comboTurbo; getSharedPreferences("nes", MODE_PRIVATE).edit().putBoolean("comboTurbo", view.comboTurbo).apply(); view.invalidate(); closeMenu(); openMenu()
+        }
         item("Restart") { Roms.resume(this, r).delete(); nes?.reset(); closeMenu() }
         item("Help") { closeMenu(); paused = true; showHelp() }
         item("Sound: " + if (sound) "on" else "off") { sound = !sound; getSharedPreferences("nes", MODE_PRIVATE).edit().putBoolean("sound", sound).apply(); track?.setVolume(if (sound) 1f else 0f); closeMenu(); openMenu() }
@@ -324,12 +328,17 @@ class NesActivity : Activity() {
         private var dpX = 0f; private var dpY = 0f; private var dpR = 0f
         private var aX = 0f; private var aY = 0f; private var bX = 0f; private var bY = 0f; private var btnR = 0f
         private var taX = 0f; private var taY = 0f; private var tbX = 0f; private var tbY = 0f; private var tR = 0f
+        private var abX = 0f; private var abY = 0f
+        /** Combo button: hold A and B together, or (turbo) press both rapidly. */
+        var comboTurbo = false
         private val selR = RectF(); private val startR = RectF()
         private val bar = Array(4) { RectF() }          // Save, Load, Fast, Menu
         private val barLabel = arrayOf("Save", "Load", "Fast", "Menu")
-        private val owner = HashMap<Int, Int>()          // pointer → 1 dpad, 2 A, 3 B, 4 select, 5 start, 7 turbo A, 8 turbo B
+        private val owner = HashMap<Int, Int>()          // pointer → 1 dpad, 2 A, 3 B, 4 select, 5 start, 7 turbo A, 8 turbo B, 9 A+B
         private var land = false
         var scale = 1f
+        private var comboHeld = false
+        private val DIRS = intArrayOf(Pad.RIGHT, Pad.RIGHT or Pad.UP, Pad.UP, Pad.UP or Pad.LEFT, Pad.LEFT, Pad.LEFT or Pad.DOWN, Pad.DOWN, Pad.DOWN or Pad.RIGHT)
 
         override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) = layout(w, h)
 
@@ -349,8 +358,9 @@ class NesActivity : Activity() {
                 bar[2].set(w - side / 2 - bw - Theme.dp(4), by, w - side / 2 - Theme.dp(4), by + bh); bar[3].set(w - side / 2 + Theme.dp(4), by, w - side / 2 + bw + Theme.dp(4), by + bh)
                 dpR = minOf(side * 0.40f, h * 0.25f, Theme.dp(100)) * k; dpX = side / 2; dpY = h * 0.56f
                 btnR = minOf(side * 0.16f, h * 0.10f, Theme.dp(46)) * k
-                aX = w - side * 0.26f; aY = h * 0.56f; bX = w - side * 0.70f; bY = h * 0.66f
+                aX = w - side * 0.26f; aY = h * 0.50f; bX = w - side * 0.70f; bY = h * 0.60f
                 tR = btnR * 0.64f; taX = aX; taY = aY - btnR * 1.85f; tbX = bX; tbY = bY - btnR * 1.85f
+                abX = (aX + bX) / 2 + btnR * 0.35f; abY = bY + btnR * 1.75f
                 val sw = minOf(side * 0.5f, Theme.dp(92)); val sh = Theme.dp(36); val sy = h - Theme.dp(20) - sh
                 selR.set(side / 2 - sw / 2, sy, side / 2 + sw / 2, sy + sh); startR.set(w - side / 2 - sw / 2, sy, w - side / 2 + sw / 2, sy + sh)
             } else {
@@ -364,8 +374,9 @@ class NesActivity : Activity() {
                 val cy = areaTop + area * 0.52f
                 dpR = minOf(w * 0.18f, area * 0.38f, Theme.dp(92)) * k; dpX = Theme.dp(22) + dpR; dpY = cy
                 btnR = minOf(w * 0.095f, area * 0.16f, Theme.dp(44)) * k
-                aX = w - Theme.dp(22) - btnR; aY = cy + btnR * 0.15f; bX = aX - btnR * 2.2f; bY = cy + btnR * 0.95f
+                aX = w - Theme.dp(22) - btnR; aY = cy - btnR * 0.35f; bX = aX - btnR * 2.2f; bY = cy + btnR * 0.55f
                 tR = btnR * 0.64f; taX = aX; taY = aY - btnR * 1.9f; tbX = bX; tbY = bY - btnR * 1.9f
+                abX = (aX + bX) / 2 + btnR * 0.35f; abY = bY + btnR * 1.7f
                 val sw = Theme.dp(96); val sy = h - Theme.dp(24) - sh
                 selR.set(w / 2f - sw - Theme.dp(8), sy, w / 2f - Theme.dp(8), sy + sh); startR.set(w / 2f + Theme.dp(8), sy, w / 2f + sw + Theme.dp(8), sy + sh)
             }
@@ -392,6 +403,15 @@ class NesActivity : Activity() {
             if (buttons and Pad.DOWN != 0) c.drawRoundRect(dpX - arm, dpY + arm * 0.6f, dpX + arm, dpY + dpR, rr, rr, ink)
             if (buttons and Pad.LEFT != 0) c.drawRoundRect(dpX - dpR, dpY - arm, dpX - arm * 0.6f, dpY + arm, rr, rr, ink)
             if (buttons and Pad.RIGHT != 0) c.drawRoundRect(dpX + arm * 0.6f, dpY - arm, dpX + dpR, dpY + arm, rr, rr, ink)
+            // Diagonals: the corner between two pressed arms lights up; small marks show the diagonals are there.
+            for (q in 0..3) {
+                val sx = if (q == 0 || q == 3) 1 else -1; val sy = if (q < 2) -1 else 1
+                val hb = if (sx > 0) Pad.RIGHT else Pad.LEFT; val vb = if (sy < 0) Pad.UP else Pad.DOWN
+                val both = buttons and hb != 0 && buttons and vb != 0
+                val cx = dpX + sx * arm * 1.55f; val cy = dpY + sy * arm * 1.55f
+                ink.color = if (both) on else 0x1FFFFFFF
+                c.drawCircle(cx, cy, arm * (if (both) 0.62f else 0.30f), ink)
+            }
             for (k in 0..3) {
                 val bit = intArrayOf(Pad.RIGHT, Pad.UP, Pad.LEFT, Pad.DOWN)[k]
                 ink.color = if (buttons and bit != 0) dark else 0x99FFFFFF.toInt()
@@ -404,6 +424,7 @@ class NesActivity : Activity() {
             }
             round(tbX, tbY, tR, "TB", turbo and Pad.B != 0, tR * 0.62f); round(taX, taY, tR, "TA", turbo and Pad.A != 0, tR * 0.62f)
             round(bX, bY, btnR, "B", buttons and Pad.B != 0, btnR * 0.72f); round(aX, aY, btnR, "A", buttons and Pad.A != 0, btnR * 0.72f)
+            round(abX, abY, tR, if (comboTurbo) "T·AB" else "A+B", comboHeld, tR * (if (comboTurbo) 0.46f else 0.56f))
             fun pill(r: RectF, l: String, pressed: Boolean) {
                 ink.color = if (pressed) on else idle; c.drawRoundRect(r, r.height() / 2, r.height() / 2, ink)
                 txt.color = if (pressed) dark else label; txt.textSize = Theme.dp(13)
@@ -424,7 +445,8 @@ class NesActivity : Activity() {
             val rr = RectF(selR); rr.inset(-Theme.dp(10), -Theme.dp(12)); if (rr.contains(x, y)) return 4
             rr.set(startR); rr.inset(-Theme.dp(10), -Theme.dp(12)); if (rr.contains(x, y)) return 5
             // Nearest action button, with generous reach
-            val cands = listOf(Triple(2, hypot(x - aX, y - aY), btnR * 1.5f), Triple(3, hypot(x - bX, y - bY), btnR * 1.5f), Triple(7, hypot(x - taX, y - taY), tR * 1.5f), Triple(8, hypot(x - tbX, y - tbY), tR * 1.5f))
+            val cands = listOf(Triple(2, hypot(x - aX, y - aY), btnR * 1.5f), Triple(3, hypot(x - bX, y - bY), btnR * 1.5f), Triple(7, hypot(x - taX, y - taY), tR * 1.5f),
+                Triple(8, hypot(x - tbX, y - tbY), tR * 1.5f), Triple(9, hypot(x - abX, y - abY), tR * 1.5f))
             cands.filter { it.second < it.third }.minByOrNull { it.second / it.third }?.let { return it.first }
             // The D-pad takes anything on its side near it
             if (near(x, y, dpX, dpY, dpR * 1.6f)) return 1
@@ -432,17 +454,13 @@ class NesActivity : Activity() {
         }
         private fun dpad(x: Float, y: Float): Int {
             val dx = x - dpX; val dy = y - dpY
-            if (hypot(dx, dy) < dpR * 0.16f) return 0
+            if (hypot(dx, dy) < dpR * 0.14f) return 0
+            // Eight equal 45° zones: straight and diagonal directions are equally easy to hit.
             val a = Math.toDegrees(atan2(-dy.toDouble(), dx.toDouble())).let { if (it < 0) it + 360 else it }
-            var b = 0
-            if (a < 60 || a > 300) b = b or Pad.RIGHT
-            if (a in 30.0..150.0) b = b or Pad.UP
-            if (a in 120.0..240.0) b = b or Pad.LEFT
-            if (a in 210.0..330.0) b = b or Pad.DOWN
-            return b
+            return DIRS[((a + 22.5) / 45.0).toInt() % 8]
         }
         private fun recompute(e: MotionEvent) {
-            var b = 0; var t = 0
+            var b = 0; var t = 0; var combo = false
             for (i in 0 until e.pointerCount) {
                 if (e.actionMasked == MotionEvent.ACTION_POINTER_UP && i == e.actionIndex) continue
                 if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) continue
@@ -453,8 +471,10 @@ class NesActivity : Activity() {
                     if (da < btnR * 1.5f && db < btnR * 1.5f && abs(da - db) < btnR * 0.55f) { b = b or Pad.A or Pad.B; continue }
                     if (da < btnR * 1.8f || db < btnR * 1.8f) o = if (da < db) 2 else 3
                 }
-                when (o) { 1 -> b = b or dpad(x, y); 2 -> b = b or Pad.A; 3 -> b = b or Pad.B; 4 -> b = b or Pad.SELECT; 5 -> b = b or Pad.START; 7 -> t = t or Pad.A; 8 -> t = t or Pad.B }
+                when (o) { 1 -> b = b or dpad(x, y); 2 -> b = b or Pad.A; 3 -> b = b or Pad.B; 4 -> b = b or Pad.SELECT; 5 -> b = b or Pad.START; 7 -> t = t or Pad.A; 8 -> t = t or Pad.B
+                    9 -> { combo = true; if (comboTurbo) t = t or Pad.A or Pad.B else b = b or Pad.A or Pad.B } }
             }
+            if (combo != comboHeld) { comboHeld = combo; invalidate() }
             if ((b and buttons.inv()) != 0 || (t and turbo.inv()) != 0) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             if (b != buttons || t != turbo) { buttons = b; turbo = t; invalidate() }
         }
@@ -472,7 +492,7 @@ class NesActivity : Activity() {
                     if (tg != 0) owner[e.getPointerId(i)] = tg
                 }
                 MotionEvent.ACTION_POINTER_UP -> { recompute(e); owner.remove(e.getPointerId(e.actionIndex)); return true }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { owner.clear(); buttons = 0; turbo = 0; invalidate(); return true }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { owner.clear(); buttons = 0; turbo = 0; comboHeld = false; invalidate(); return true }
             }
             recompute(e)
             return true

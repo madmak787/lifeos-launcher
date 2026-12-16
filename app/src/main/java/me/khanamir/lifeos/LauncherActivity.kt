@@ -978,6 +978,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "8-way D-pad and A+B combo" to "Diagonals as easy as straight lines; one button for jump and fire together (hold or rapid); multi-game carts (board 227) play",
             "Play page: NES games" to "Continue where you left off, add your own .nes games, sort and search; works offline",
             "New game controller" to "Bigger buttons laid out for portrait and landscape, Turbo A/B, quick Save, Load and Fast, button sizes",
             "New Control Center" to "Connections block, tall brightness and volume sliders, wide or small tiles, stacked notifications with inline reply and swipe to snooze",

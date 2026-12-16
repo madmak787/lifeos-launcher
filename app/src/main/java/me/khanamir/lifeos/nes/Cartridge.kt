@@ -54,10 +54,10 @@ abstract class Mapper(val cart: Cartridge) {
     protected fun sramWrite(a: Int, v: Int) { sram[a - 0x6000] = v.toByte() }
 
     companion object {
-        val SUPPORTED = setOf(0, 1, 2, 3, 4, 7, 66)
+        val SUPPORTED = setOf(0, 1, 2, 3, 4, 7, 66, 227)
         fun create(c: Cartridge): Mapper = when (c.mapperId) {
-            0 -> NromUxrom(c, false); 2 -> NromUxrom(c, true); 1 -> Mmc1(c); 3 -> Cnrom(c); 4 -> Mmc3(c); 7 -> Axrom(c); 66 -> Gxrom(c)
-            else -> throw RomError("This game uses board ${c.mapperId}, which LIFE.OS can't play yet (it plays boards 0, 1, 2, 3, 4, 7 and 66)")
+            0 -> NromUxrom(c, false); 2 -> NromUxrom(c, true); 1 -> Mmc1(c); 3 -> Cnrom(c); 4 -> Mmc3(c); 7 -> Axrom(c); 66 -> Gxrom(c); 227 -> Multi227(c)
+            else -> throw RomError("This game uses board ${c.mapperId}, which LIFE.OS can't play yet (it plays boards 0, 1, 2, 3, 4, 7, 66 and 227)")
         }
     }
 }
@@ -196,4 +196,37 @@ class Mmc3(c: Cartridge) : Mapper(c) {
     }
     override fun save(o: DataOutputStream) { o.writeInt(reg); regs.forEach { o.writeInt(it) }; o.writeInt(prgMode); o.writeInt(chrMode); o.writeInt(reload); o.writeInt(counter); o.writeBoolean(irqOn); o.writeInt(cart.mirror); o.writeBoolean(reloadFlag); o.writeInt(lastA12) }
     override fun load(i: DataInputStream) { reg = i.readInt(); for (k in 0 until 8) regs[k] = i.readInt(); prgMode = i.readInt(); chrMode = i.readInt(); reload = i.readInt(); counter = i.readInt(); irqOn = i.readBoolean(); cart.mirror = i.readInt(); reloadFlag = i.readBoolean(); lastA12 = i.readInt(); update() }
+}
+
+/**
+ * Board 227: multi-game cartridges with an address latch. The address written to $8000–$FFFF picks the PRG bank
+ * (16 or 32 KB, with a mode that fixes the upper half to the last bank of a 128 KB block) and mirroring. CHR is RAM.
+ */
+class Multi227(c: Cartridge) : Mapper(c) {
+    private var latch = 0
+    private val banks = (prg.size / 0x4000).coerceAtLeast(1)
+    private var lo = 0; private var hi = 0
+    init { sync() }
+    private fun sync() {
+        val s = latch and 1
+        val p = ((latch shr 2) and 0x1F) + ((latch and 0x100) shr 3)
+        val l = (latch shr 9) and 1
+        if ((latch shr 7) and 1 == 1) {
+            if (s == 1) { lo = (p shr 1) * 2; hi = lo + 1 } else { lo = p; hi = p }
+        } else {
+            lo = if (s == 1) p and 0x3E else p
+            hi = if (l == 1) p or 7 else p and 0x38
+        }
+        cart.mirror = if ((latch shr 1) and 1 == 0) Mirror.VERTICAL else Mirror.HORIZONTAL
+    }
+    override fun read(a: Int): Int = when {
+        a >= 0xC000 -> prg[(hi % banks) * 0x4000 + (a - 0xC000)].toInt() and 0xFF
+        a >= 0x8000 -> prg[(lo % banks) * 0x4000 + (a - 0x8000)].toInt() and 0xFF
+        a >= 0x6000 -> sramRead(a)
+        else -> 0
+    }
+    override fun write(a: Int, v: Int) { if (a >= 0x8000) { latch = a and 0xFFFF; sync() } else if (a >= 0x6000) sramWrite(a, v) }
+    override fun chrWrite(a: Int, v: Int) { chr[a % chr.size] = v.toByte() }
+    override fun save(o: java.io.DataOutputStream) { o.writeInt(latch) }
+    override fun load(i: java.io.DataInputStream) { latch = i.readInt(); sync() }
 }

@@ -221,11 +221,11 @@ class NesPage(ctx: Context) : FrameLayout(ctx) {
         /** What works, how to add games, where to find free ones, controls, and the rule about commercial games. */
         fun help(ctx: Context, host: ViewGroup) {
             val text = listOf(
-                "Which files work" to ".nes game files (iNES). A .zip with .nes files inside works too. LIFE.OS plays cartridge boards 0, 1, 2, 3, 4, 7 and 66, which covers most NES games. A game on another board shows \"can't play yet\".",
+                "Which files work" to ".nes game files (iNES). A .zip with .nes files inside works too. LIFE.OS plays cartridge boards 0, 1, 2, 3, 4, 7, 66 and 227 (multi-game carts), which covers most NES games. A game on another board shows \"can't play yet\".",
                 "How to add a game" to "Tap Add game and pick it from your phone, for example Downloads. LIFE.OS keeps its own copy, so it plays offline and stays after updates. Long-press a game to rename or delete it.",
                 "Where to find free games" to "Many free games are still being made for the NES. Look for \"NES homebrew\" on itch.io or the NESdev community, and download the ones whose makers offer them freely.",
                 "Commercial games" to "LIFE.OS doesn't include or download commercial games such as Mario or Contra. Only play files you have the right to use.",
-                "Controls" to "D-pad, A and B (slide between them to press both), Turbo A and Turbo B, Select and Start. The bar gives quick Save, Load and Fast forward. Change the button size in the menu. Game controllers and keyboards work too (arrows or WASD, Z/X, Enter, Space).",
+                "Controls" to "8-way D-pad (diagonals light up both arms), A and B (slide between them to press both), Turbo A and Turbo B, and the A+B combo button (jump and fire together, or a special move; set it to hold or rapid in the menu), Select and Start. The bar gives quick Save, Load and Fast forward. Change the button size in the menu. Game controllers and keyboards work too (arrows or WASD, Z/X, Enter, Space).",
                 "Saving" to "Games that save keep their saves. When you leave, LIFE.OS remembers where you were and shows it under Continue. Save and Load keep one extra save per game.",
             )
             Sheet(host).title("Games help", "Everything stays on this phone")

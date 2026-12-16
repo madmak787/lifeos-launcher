@@ -51,6 +51,21 @@ class NesTest {
         assertTrue("samples in a second: $n", n in 43500..44700)
     }
 
+    /** Board 227: a 128 KB image where each 16 KB bank starts with its own number. */
+    @Test fun multiCartBanks() {
+        val banks = 8; val r = ByteArray(16 + banks * 0x4000)
+        "NES".forEachIndexed { i, c -> r[i] = c.code.toByte() }; r[3] = 0x1A; r[4] = banks.toByte(); r[5] = 0; r[6] = 0x30; r[7] = 0xE0.toByte()
+        for (b in 0 until banks) r[16 + b * 0x4000] = b.toByte()
+        val m = me.khanamir.lifeos.nes.Multi227(me.khanamir.lifeos.nes.Cartridge(r))
+        assertEquals(0, m.read(0x8000)); assertEquals(0, m.read(0xC000))          // latch 0: bank 0, upper = p and $38 = 0
+        m.write(0x8000 or (5 shl 2) or 0x200, 0)                                   // p = 5, L = 1: upper fixed to p or 7
+        assertEquals(5, m.read(0x8000)); assertEquals(7, m.read(0xC000))
+        m.write(0x8000 or (2 shl 2) or 0x80 or 1, 0)                               // 32 KB mode, p = 2 → banks 2 and 3
+        assertEquals(2, m.read(0x8000)); assertEquals(3, m.read(0xC000))
+        m.write(0x8000 or (6 shl 2) or 0x80, 0)                                    // 16 KB mirrored, p = 6
+        assertEquals(6, m.read(0x8000)); assertEquals(6, m.read(0xC000))
+    }
+
     @Test(expected = RomError::class) fun refusesNonGames() { Nes(ByteArray(64)) }
     @Test(expected = RomError::class) fun refusesUnknownBoards() { Nes(rom(prog, mapper = 5)) }
 }
