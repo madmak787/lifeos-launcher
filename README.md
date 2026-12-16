@@ -78,6 +78,17 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Characters talk, play-fight and show off together (v2.43)
+With two or more characters on the page, every few seconds two of them walk up to each other, turn to face each other and act out a little scene:
+- **Chats** with speech bubbles: a "typing" bubble first, then the words appear as they're said, with waves, nods and shrugs. Lines suit each character (Robo beeps, the Mage threatens frogs, Bones has bone jokes), the time of day and what's playing.
+- **Play-fights**: "En garde!", then each uses its own attack (Robo punches, Bolt kicks, the Mage casts, the heroes swing, the fox pounces). The other is knocked back with a 💥 and an "Oof!", hits back, and they end with "GG 🤝".
+- **Show and tell**: one shows off a move and the other cheers ("Woah! 👏") or teases ("Show-off 🙄").
+- **Races** across the page, with a 🏁 for the winner and a "No fair!" from the other.
+- **Dancing together** when music plays, with floating ♪ notes.
+- On their own, characters sometimes think out loud in thought bubbles (🤔, "🍕?", "Zzz…" at night).
+- Bubbles pop in with a bounce, float gently, point at the speaker's mouth, wrap long lines and fade out. Characters facing the camera now also turn to look the way they're facing.
+- Picking a character up ends its scene, and you can still tap, pet and throw them at any time.
+
 ### Sheets close properly everywhere (v2.42.1)
 The Characters picker couldn't be closed: it opened inside the page instead of over the whole screen, so the dimmed area was too small to tap and Back didn't reach it. Every sheet now opens over the whole screen, whichever page or panel opens it, so tapping outside, swiping down and Back all close it. This also fixes the same problem in the Play page's and App Library's sheets. The Characters picker also has a Done button.
 

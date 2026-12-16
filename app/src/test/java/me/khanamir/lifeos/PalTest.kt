@@ -79,3 +79,43 @@ class PalTest {
         assertEquals(PalDefs.ALL.size, PalDefs.ALL.map { it.id }.distinct().size)
     }
 }
+
+class StageTest {
+    private fun def(id: String, moves: List<String>) = me.khanamir.lifeos.pals.PalDef(id, id, 100, 120, 110f, 100f, 1f,
+        (listOf("idle", "walk", "run", "air", "hit", "dance") + moves).associateWith { (12 to (it in listOf("idle", "walk", "run", "air", "dance"))) }, 1f, 2f, moves, "test")
+
+    @Test fun scenesPlayOutWithBubblesAndEnd() {
+        val rnd = java.util.Random(3)
+        val pals = listOf(Pal(def("robot", listOf("punch", "wave", "yes")), 200f, rnd), Pal(def("knight", listOf("cheer", "interact")), 800f, rnd))
+        pals.forEach { it.stand = 200f; it.floor = 1600f; it.width = 1000f; it.idle(0f) }
+        val st = me.khanamir.lifeos.pals.Stage(rnd)
+        var t = 0f; var scenes = 0; var talked = 0; var hadScene = false; val kinds = HashSet<String>()
+        while (t < 900f) {
+            t += 1 / 30f
+            st.step(t, pals, music = t > 600f, night = false)
+            pals.forEach { it.step(t, 1 / 30f, pals, false, false) }
+            val sc = st.scene
+            if (sc != null && !hadScene) { scenes++; kinds.add(sc.kind) }
+            hadScene = sc != null
+            if (pals.any { it.bubble != null && it.bubble!!.kind == 0 }) talked++
+            pals.forEach { assertTrue(it.x in 0f..1000f) }
+        }
+        assertTrue("several scenes ($scenes)", scenes >= 10)
+        assertTrue("kinds: $kinds", kinds.containsAll(listOf("chat", "fight", "show")))
+        assertTrue(talked > 0)
+        assertTrue("scenes end", pals.all { it.scene == null } || st.scene != null)
+    }
+
+    @Test fun pickingSomeoneUpEndsTheScene() {
+        val rnd = java.util.Random(1)
+        val pals = listOf(Pal(def("a", listOf("wave")), 300f, rnd), Pal(def("b", listOf("wave")), 700f, rnd))
+        pals.forEach { it.stand = 200f; it.floor = 1600f; it.width = 1000f; it.idle(0f) }
+        val st = me.khanamir.lifeos.pals.Stage(rnd)
+        var t = 0f
+        while (st.scene == null && t < 60f) { t += 0.05f; st.step(t, pals, false, false); pals.forEach { it.step(t, 0.05f, pals, false, false) } }
+        assertTrue(st.scene != null)
+        pals[0].grab(pals[0].x, 1500f, t)
+        t += 0.05f; st.step(t, pals, false, false)
+        assertEquals(null, st.scene); assertEquals(null, pals[1].scene); assertEquals(null, pals[0].scene)
+    }
+}

@@ -35,6 +35,19 @@ class Pal(val def: PalDef, var x: Float, private val rnd: Random) {
     val events = ArrayList<String>()
     /** Set by the page: someone to greet now. */
     var greet: Pal? = null
+    /** The scene this character is acting in (see [Stage]); while set, it doesn't wander off on its own. */
+    var scene: Any? = null
+    /** What it's saying right now, shown in a speech bubble. */
+    var bubble: Bubble? = null
+    private var knocked = false
+
+    /** A speech bubble: [kind] 0 talk, 1 shout, 2 thought, 3 typing dots. */
+    class Bubble(val text: String, val at: Float, val until: Float, val kind: Int)
+    fun say(t: Float, text: String, dur: Float = 2.4f, kind: Int = 0) { bubble = Bubble(text, t, t + dur, kind) }
+    /** Turns towards a spot on the floor (front-facing clips are mirrored to look that way too). */
+    fun face(x0: Float) { if (x0 != x) facing = if (x0 > x) 1f else -1f }
+    /** Knocked back in a play-fight: a little hop away, then the hit clip on landing. */
+    fun knock(t: Float, dir: Float) { s = S.AIR; vx = dir * stand * 2.2f; vy = -stand * 2.6f; knocked = true; play("air", t); facing = -dir }
 
     /** Screen pixels per clip pixel. */
     val px get() = stand / def.stand
@@ -80,6 +93,7 @@ class Pal(val def: PalDef, var x: Float, private val rnd: Random) {
                 }
             }
             S.IDLE -> {
+                if (scene != null) return
                 val g = greet
                 if (g != null) { greet = null; facing = if (g.x > x) 1f else -1f; move(t, pickMove("greet")); return }
                 if (t >= until) decide(t, others, music, night)
@@ -95,9 +109,9 @@ class Pal(val def: PalDef, var x: Float, private val rnd: Random) {
         return m[rnd.nextInt(m.size)]
     }
 
-    fun move(t: Float, m: String) {
+    fun move(t: Float, m: String, quiet: Boolean = false, loops: Float = 3f) {
         if (!def.has(m) || m == "idle") { idle(t, 1f); return }
-        s = S.MOVE; restart(m, t); until = t + def.length(m) * (if (def.loop(m)) 3f else 1f); events.add("move")
+        s = S.MOVE; restart(m, t); until = t + def.length(m) * (if (def.loop(m)) loops else 1f); if (!quiet) events.add("move")
     }
 
     private fun decide(t: Float, others: List<Pal>, music: Boolean, night: Boolean) {
@@ -160,7 +174,8 @@ class Pal(val def: PalDef, var x: Float, private val rnd: Random) {
     private fun land(t: Float, soft: Boolean = false) {
         val hard = !soft && (vy > stand * 7f || wentHigh)
         lift = 0f; vx = 0f; vy = 0f; rot = 0f; squash = if (soft) 0.92f else 0.72f; events.add("land")
-        if (hard && def.has("hit")) { s = S.MOVE; restart("hit", t); until = t + def.length("hit") } else idle(t, 0.8f + rnd.nextFloat())
+        if ((hard || knocked) && def.has("hit")) { s = S.MOVE; restart("hit", t); until = t + def.length("hit") } else idle(t, 0.8f + rnd.nextFloat())
+        knocked = false
         wentHigh = false
     }
 

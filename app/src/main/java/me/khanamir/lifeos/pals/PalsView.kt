@@ -45,7 +45,7 @@ class PalsView(ctx: Context) : View(ctx), SensorEventListener {
     private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val greeted = HashMap<String, Float>()
+    private val stage = Stage(rnd)
 
     init { isClickable = true }
 
@@ -90,6 +90,7 @@ class PalsView(ctx: Context) : View(ctx), SensorEventListener {
             last = -1f; postInvalidateOnAnimation()
         } else {
             sm?.unregisterListener(this)
+            stage.cancel(); pals.forEach { it.bubble = null }
             stopAll()
         }
     }
@@ -107,7 +108,7 @@ class PalsView(ctx: Context) : View(ctx), SensorEventListener {
                 music = try { me.khanamir.lifeos.standby.PlayingNow.any(context) } catch (e: Exception) { false }
                 val hr = LocalTime.now().hour; night = hr >= 23 || hr < 6
             }
-            meet(t)
+            stage.step(t, pals, music, night)
             for (p in pals) {
                 p.step(t, dt, pals, music, night)
                 for (e in p.events) performHapticFeedback(if (e == "move") HapticFeedbackConstants.CLOCK_TICK else HapticFeedbackConstants.CONFIRM)
@@ -117,20 +118,100 @@ class PalsView(ctx: Context) : View(ctx), SensorEventListener {
             // The one nearest the front (lowest on screen, then the one you're holding) is drawn last.
             for (p in pals.sortedWith(compareBy<Pal> { if (it.s == Pal.S.HELD) 1 else 0 }.thenBy { it.floor })) drawPal(c, p, t)
             for (p in pals) if (p.offTop()) marker(c, p.x)
+            drawEffects(c, t)
+            for (p in pals) drawBubble(c, p, t)
         } catch (e: Exception) { Diag.caught("pals", e) }
         if (active && isShown) postInvalidateOnAnimation()
     }
 
-    /** Two idle characters close to each other say hello, at most once every half minute per pair. */
-    private fun meet(t: Float) {
-        if (pals.size < 2) return
-        for (i in pals.indices) for (j in i + 1 until pals.size) {
-            val a = pals[i]; val b = pals[j]
-            if (a.s != Pal.S.IDLE || b.s != Pal.S.IDLE) continue
-            if (abs(a.x - b.x) > (a.stand + b.stand) * 0.75f) continue
-            val key = a.def.id + b.def.id
-            if (t - (greeted[key] ?: -99f) < 30f) continue
-            greeted[key] = t; a.greet = b; b.greet = a
+    // ---- Speech bubbles and effects ----
+    private val bubbleFill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val bubbleShadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(60, 0, 0, 0) }
+    private val bubbleText = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = me.khanamir.lifeos.theme.Type.medium }
+    private val fxText = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+    private val tail = android.graphics.Path()
+
+    /** Ease with a little overshoot, for bubbles popping in. */
+    private fun pop(k: Float): Float { val c = 1.7f; val x = k - 1f; return 1f + (c + 1f) * x * x * x + c * x * x }
+
+    private fun drawBubble(c: Canvas, p: Pal, t: Float) {
+        val b = p.bubble ?: return
+        val age = t - b.at; val left = b.until - t
+        if (left <= 0f) return
+        val inK = (age / 0.28f).coerceIn(0f, 1f); val sc = pop(inK).coerceAtLeast(0f)
+        val fade = (left / 0.3f).coerceIn(0f, 1f)
+        // Talking: words appear as they're said; thoughts and shouts show at once.
+        val shown = when (b.kind) { 0 -> b.text.take(((age - 0.12f) * 30f).toInt().coerceIn(1, b.text.length)); 3 -> ""; else -> b.text }
+        val ts = Theme.dp(if (b.kind == 1) 15f else 14f)
+        bubbleText.textSize = ts; bubbleText.typeface = if (b.kind == 1) me.khanamir.lifeos.theme.Type.semibold else me.khanamir.lifeos.theme.Type.medium
+        // Wrap into lines no wider than about 60% of the screen.
+        val padX = Theme.dp(12); val lineH = ts * 1.3f
+        val maxTextW = width * 0.6f - padX * 2
+        val lines = if (b.kind == 3) listOf("•••") else wrap(b.text, maxTextW)
+        val full = lines.maxOf { bubbleText.measureText(it) }
+        val h = lineH * lines.size + Theme.dp(14)
+        val w = (full + padX * 2).coerceAtLeast(Theme.dp(44))
+        // Above the head, leaning towards the way it faces; kept on screen.
+        val headY = p.feet - p.stand * (if (p.def.side(p.clip)) 0.95f else 1.02f)
+        val mouthX = p.x + p.facing * p.stand * 0.12f
+        var cx = mouthX + p.facing * w * 0.28f
+        cx = cx.coerceIn(w / 2 + Theme.dp(8), width - w / 2 - Theme.dp(8))
+        val bottom = (headY - Theme.dp(14) - (if (b.kind == 2) Theme.dp(10) else 0f) - Theme.dp(3) * kotlin.math.sin(age * 2.2f)).coerceAtLeast(h + Theme.dp(40))   // a gentle float
+        val top = bottom - h
+        c.save()
+        c.scale(sc, sc, mouthX, headY)
+        val alpha = (255 * fade).toInt()
+        bubbleFill.color = when (b.kind) { 1 -> Color.rgb(255, 236, 170); 2 -> Color.rgb(236, 240, 255); else -> Color.WHITE }; bubbleFill.alpha = alpha
+        bubbleShadow.alpha = (60 * fade).toInt()
+        val r = h / 2
+        c.drawRoundRect(cx - w / 2, top + Theme.dp(2), cx + w / 2, bottom + Theme.dp(2), r, r, bubbleShadow)
+        c.drawRoundRect(cx - w / 2, top, cx + w / 2, bottom, r, r, bubbleFill)
+        if (b.kind == 2) {   // thought: little circles down to the head
+            c.drawCircle(mouthX + p.facing * Theme.dp(10), bottom + Theme.dp(8), Theme.dp(5), bubbleFill)
+            c.drawCircle(mouthX + p.facing * Theme.dp(3), bottom + Theme.dp(17), Theme.dp(3), bubbleFill)
+        } else {             // tail pointing at the mouth
+            val tx = mouthX.coerceIn(cx - w / 2 + r * 0.6f, cx + w / 2 - r * 0.6f)
+            tail.reset(); tail.moveTo(tx - Theme.dp(7), bottom - 1); tail.lineTo(tx + Theme.dp(7), bottom - 1); tail.lineTo(mouthX, bottom + Theme.dp(11)); tail.close()
+            c.drawPath(tail, bubbleFill)
+        }
+        bubbleText.color = Color.argb(alpha, 28, 28, 36)
+        if (b.kind == 3) {   // typing dots bouncing in turn
+            for (i in 0 until 3) {
+                val dy = Theme.dp(3) * kotlin.math.sin(age * 9f - i * 0.9f).coerceAtLeast(0f)
+                c.drawCircle(cx + (i - 1) * Theme.dp(9), (top + bottom) / 2 - dy, Theme.dp(3), bubbleText)
+            }
+        } else {
+            // Words appear in order across the lines as they're "said".
+            var left = shown.length
+            val fm = bubbleText.fontMetrics
+            lines.forEachIndexed { i, ln ->
+                if (left <= 0) return@forEachIndexed
+                val part = ln.take(left); left -= ln.length + 1
+                val y = top + Theme.dp(7) + lineH * i + lineH / 2 - (fm.ascent + fm.descent) / 2
+                val x0 = cx - bubbleText.measureText(ln) / 2
+                c.drawText(part, x0 + bubbleText.measureText(part) / 2, y, bubbleText)
+            }
+        }
+        c.restore()
+    }
+
+    private fun wrap(text: String, maxW: Float): List<String> {
+        val out = ArrayList<String>(); var cur = ""
+        for (word in text.split(' ')) {
+            val next = if (cur.isEmpty()) word else "$cur $word"
+            if (bubbleText.measureText(next) <= maxW || cur.isEmpty()) cur = next else { out.add(cur); cur = word }
+        }
+        if (cur.isNotEmpty()) out.add(cur)
+        return out
+    }
+
+    private fun drawEffects(c: Canvas, t: Float) {
+        for (e in stage.effects) {
+            val k = ((t - e.at) / (e.until - e.at)).coerceIn(0f, 1f)
+            fxText.textSize = Theme.dp(26f) * (0.7f + 0.5f * pop((k * 3f).coerceAtMost(1f)))
+            fxText.alpha = (255 * (1f - k * k)).toInt()
+            fxText.color = Color.argb(fxText.alpha, 255, 255, 255)
+            c.drawText(e.text, e.x, e.y - Theme.dp(30) * k, fxText)
         }
     }
 
@@ -163,7 +244,8 @@ class PalsView(ctx: Context) : View(ctx), SensorEventListener {
         d.setBounds(left.toInt(), top.toInt(), (left + w).toInt(), (top + h).toInt())
         c.save()
         if (p.rot != 0f) c.rotate(p.rot, p.x, p.feet - p.stand * 0.5f)
-        val mirror = p.def.side(p.clip) && p.facing < 0
+        // Side clips face right and front clips face a little left, so each is mirrored to look the way it faces.
+        val mirror = if (p.def.side(p.clip)) p.facing < 0 else p.facing > 0
         val sq = p.squash
         c.scale((if (mirror) -1f else 1f) * (2f - sq), sq, p.x, p.feet)
         d.draw(c)
