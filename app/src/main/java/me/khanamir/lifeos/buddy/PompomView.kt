@@ -3,6 +3,7 @@ package me.khanamir.lifeos.buddy
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.ImageDecoder
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.Shader
@@ -39,6 +40,8 @@ class PompomView(ctx: Context) : View(ctx), SensorEventListener {
     private val drawables = HashMap<String, Drawable?>()
     private val started = HashMap<String, Float>()
     private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     init { isClickable = true }
 
@@ -86,12 +89,17 @@ class PompomView(ctx: Context) : View(ctx), SensorEventListener {
                 else -> performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             }
             brain.events.clear()
-            // Soft contact shadow.
+            // Shadow that reads on any wallpaper: a faint pool of light on the "floor", then a soft dark contact
+            // shadow in it. On a dark wallpaper the light pool is what makes the shadow visible.
             val sh = brain.shadow(t)
             val rx = sh[2]
             if (rx > 1f && sh[3] > 0.01f) {
-                shadowPaint.shader = RadialGradient(sh[0], sh[1], rx, intArrayOf((sh[3] * 255).toInt() shl 24, ((sh[3] * 0.45f) * 255).toInt() shl 24, 0), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
-                c.save(); c.scale(1f, 0.24f, sh[0], sh[1]); c.drawCircle(sh[0], sh[1], rx, shadowPaint); c.restore()
+                val k = (sh[3] / 0.42f).coerceIn(0f, 1f)
+                val cy = sh[1] + rx * 0.03f
+                glowPaint.shader = RadialGradient(sh[0], cy, rx * 1.8f, intArrayOf(Color.argb((84 * k).toInt(), 255, 255, 255), Color.argb((34 * k).toInt(), 255, 255, 255), 0), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+                c.save(); c.scale(1f, 0.27f, sh[0], cy); c.drawCircle(sh[0], cy, rx * 1.8f, glowPaint); c.restore()
+                shadowPaint.shader = RadialGradient(sh[0], cy, rx * 0.9f, intArrayOf(Color.argb((215 * k).toInt(), 0, 0, 0), Color.argb((110 * k).toInt(), 0, 0, 0), 0), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+                c.save(); c.scale(1f, 0.22f, sh[0], cy); c.drawCircle(sh[0], cy, rx * 0.9f, shadowPaint); c.restore()
             }
             // Clips, back to front.
             val shown = HashSet<String>()
@@ -108,6 +116,13 @@ class PompomView(ctx: Context) : View(ctx), SensorEventListener {
                 c.scale(l.sx * (if (l.mirror) -1f else 1f), l.sy, l.x, l.feet)
                 d.draw(c)
                 c.restore()
+            }
+            // Thrown out of the top: a little marker shows where he'll come back down.
+            if (brain.offTop()) {
+                val mx = sh[0]; val my = me.khanamir.lifeos.theme.Theme.dp(34); val r = me.khanamir.lifeos.theme.Theme.dp(16)
+                markPaint.style = Paint.Style.FILL; markPaint.color = Color.argb(200, 255, 255, 255); c.drawCircle(mx, my, r, markPaint)
+                markPaint.style = Paint.Style.STROKE; markPaint.strokeWidth = me.khanamir.lifeos.theme.Theme.dp(2.5f); markPaint.strokeCap = Paint.Cap.ROUND; markPaint.color = Color.argb(230, 20, 20, 24)
+                c.drawLine(mx - r * 0.4f, my - r * 0.15f, mx, my + r * 0.3f, markPaint); c.drawLine(mx, my + r * 0.3f, mx + r * 0.4f, my - r * 0.15f, markPaint)
             }
             // Clips no longer on screen stop decoding.
             for ((n, d) in drawables) if (n !in shown) { (d as? AnimatedImageDrawable)?.let { if (it.isRunning) it.stop() }; started.remove(n) }

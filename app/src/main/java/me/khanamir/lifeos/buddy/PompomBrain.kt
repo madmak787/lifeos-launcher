@@ -193,7 +193,8 @@ class PompomBrain {
         val dx = px0 - downX; val dy = py0 - downY
         if (!moved && hypot(dx, dy) > 34f * px) {
             moved = true
-            if (t - downAt < 0.2f && abs(dx) > abs(dy) * 1.4f) startRoll(sign(dx), abs(fvx), t)      // a flick rolls him
+            // A very quick flick rolls him (sideways flicks usually turn the page first, see PompomView).
+            if (t - downAt < 0.15f && abs(dx) > abs(dy) * 1.4f) startRoll(sign(dx), abs(fvx), t)
             else if (act != Act.ROLL) { act = Act.HELD; events.add("pick"); clip("held", t); grabT = t; grabFromX = x; grabFromY = floor - lift - (HELD_BOTTOM - GRAB_Y) * px; swing = 0f; swingV = 0f; lastGx = x; handV = 0f; lastHandV = 0f; said = "Put me down!" }
         }
     }
@@ -246,25 +247,30 @@ class PompomBrain {
 
     private fun release(t: Float) {
         act = Act.AIR
-        vx = fvx.coerceIn(-standH * 6f, standH * 6f); vy = fvy.coerceIn(-standH * 7f, standH * 7f)
+        // Up to about twice the screen's height: out of sight for a moment, never gone for long.
+        vx = fvx.coerceIn(-standH * 6f, standH * 6f); vy = fvy.coerceIn(-standH * 10f, standH * 7f)
+        wentUp = false
         rotV = vx / standH * 90f + swingV * 40f
         said = "Wheee"
     }
+
+    private var wentUp = false
+    /** He's above the top of the screen (thrown up): the view shows a little marker where he'll come down. */
+    fun offTop(): Boolean = act == Act.AIR && floor - lift - standH * 1.05f < 0f
 
     private fun air(t: Float, dt: Float) {
         vy += standH * 9f * dt
         x += vx * dt; lift -= vy * dt
         rot += rotV * dt; rotV *= 0.99f
         if (x < margin) { x = margin; vx = -vx * 0.5f; rotV = -rotV * 0.6f } else if (x > w - margin) { x = w - margin; vx = -vx * 0.5f; rotV = -rotV * 0.6f }
-        // Ceiling: he bounces off the top of the page instead of leaving it.
-        val maxLift = floor - standH * 1.2f
-        if (lift > maxLift) { lift = maxLift; if (vy < 0f) vy = -vy * 0.35f }
+        // No ceiling: a strong throw sends him out of the top of the screen; gravity brings him back down.
+        if (lift > floor - standH && !wentUp && vy < 0f) { wentUp = true }
         if (lift <= 0f) {
             lift = 0f
             val impact = vy
             sqV += min(14f, impact / standH * 1.6f); events.add("land")
             if (impact > standH * 3.4f || abs(rot % 360f) > 60f) startRoll(if (vx != 0f) sign(vx) else 1f, max(abs(vx) * 0.6f, standH * 0.5f), t)
-            else { vx = 0f; vy = 0f; go(Act.SIT, t); said = "Phew" }
+            else { vx = 0f; vy = 0f; go(Act.SIT, t); said = if (wentUp) "I touched the sky!" else "Phew" }
         }
     }
 

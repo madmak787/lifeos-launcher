@@ -103,13 +103,14 @@ object Games {
             GameDef("nuts", "Nut sort", "Move nuts between bolts until each bolt holds one colour") { c, l, h -> NutSortGame(c, l, h) },
             GameDef("blocks", "Block crush", "Drop pieces, fill rows and columns to clear them. Reach the target score") { c, l, h -> BlockCrushGame(c, l, h) },
             GameDef("ttt", "Tic tac toe", "Beat the computer. It gets sharper each level, then the board grows") { c, l, h -> TicTacToeGame(c, l, h) },
-        ) + Arcade2.defs
+        ) + Arcade2.defs + Puzzles4.defs
     }
     fun find(id: String?) = all.firstOrNull { it.id == id }
 
     // ---- Progress, kept on the phone ----
     private fun o(ctx: Context) = Prefs.get(ctx).json("games")
     fun level(ctx: Context, id: String) = o(ctx).optJSONObject(id)?.optInt("level", 1) ?: 1
+    fun best(ctx: Context, id: String) = o(ctx).optJSONObject(id)?.optInt("best", 1) ?: 1
     fun setLevel(ctx: Context, id: String, level: Int) {
         val p = Prefs.get(ctx); val all = p.json("games")
         val g = all.optJSONObject(id) ?: JSONObject()
@@ -212,7 +213,9 @@ class GamesPage(ctx: Context) : FrameLayout(ctx), GameHost {
     private fun load(play: Boolean = false) {
         card?.let { stage.removeView(it) }; card = null
         val lvl = Games.level(context, game.id)
-        title.text = game.name; sub.text = "Level $lvl · ${game.blurb}"
+        title.text = game.name
+        val best = Games.best(context, game.id)
+        sub.text = "Level $lvl" + (if (best > lvl) " · best $best" else "") + " · ${game.blurb}"
         statusV.text = ""
         stage.removeAllViews()
         val b = try { game.make(context, lvl, this) } catch (e: Throwable) { me.khanamir.lifeos.data.Diag.caught("game ${game.id}", e); null }

@@ -78,6 +78,11 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Seven new games and Pompom fixes (v2.33)
+**New games**: 2048 (swipe, reach the target tile), Mines (tap to open, hold to flag; the first tap is always safe), Memory (find the pairs within the moves), Lights out (always solvable, with a hint), Slide puzzle (3×3 up to 5×5, always solvable), Brick breaker (drag the paddle; tougher bricks later) and Hop (tap to flap through the gaps). 18 games in all, each with levels that get harder; the header shows your best level. Their rules are tested in CI.
+
+**Pompom**: throw him hard and he flies out of the top of the screen; a small marker shows where he'll come down, and he lands with a comment. His shadow now shows on dark wallpapers too (a soft pool of light on the floor with a darker contact shadow). Picking him up after a short hold no longer turns into a roll.
+
 ### Swiping past games and Pompom (v2.32.6)
 Games no longer trap your swipes. A game waits behind a light "Tap to play" veil, so swiping anywhere turns the home page; one tap starts it (choosing a game, Shuffle, Restart, Try again and Next level start it straight away). While you play, swipes that start at the screen's left or right edge still turn the page. Leave the page, finish a game, or leave it untouched for 12 seconds, and the veil comes back (moving games pause). On Pompom's page, a quick sideways swipe turns the page even over him; holding him a moment, or dragging up or down, picks him up, and taps work as before.
 
