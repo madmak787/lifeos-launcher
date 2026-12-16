@@ -27,7 +27,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import me.khanamir.lifeos.nes.Nes
+import me.khanamir.lifeos.retro.Console
 import me.khanamir.lifeos.nes.Pad
 import me.khanamir.lifeos.theme.Theme
 import me.khanamir.lifeos.theme.Type
@@ -50,7 +50,9 @@ class NesActivity : Activity() {
         fun addFiles(ctx: Context) = ctx.startActivity(Intent(ctx, NesActivity::class.java).setAction(ACTION_IMPORT).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    private var nes: Nes? = null
+    private var nes: Console? = null
+    /** Size of the console's picture (NES 256×240, Game Boy 160×144). */
+    @Volatile private var scrW = 256; @Volatile private var scrH = 240
     private var rom: Rom? = null
     private lateinit var view: NesView
     private lateinit var root: FrameLayout
@@ -100,11 +102,15 @@ class NesActivity : Activity() {
         if (r == null) { fail("That game isn't here any more"); return }
         rom = r
         try {
-            val n = Nes(Roms.bytes(this, r))
-            if (n.hasBattery) Roms.sav(this, r).takeIf { it.exists() }?.readBytes()?.let { b -> System.arraycopy(b, 0, n.sram(), 0, minOf(b.size, n.sram().size)) }
+            val n = Console.open(r.fileName, Roms.bytes(this, r))
+            if (n.hasShades) n.shadeSet = getSharedPreferences("nes", MODE_PRIVATE).getInt("gbShades", 0)
+            if (n.hasBattery) Roms.sav(this, r).takeIf { it.exists() }?.readBytes()?.let { b -> n.loadBattery(b) }
+            scrW = n.width; scrH = n.height
+            synchronized(lock) { java.util.Arrays.fill(pixels, 0) }
+            view.layout()
             val res = Roms.resume(this, r)
             if (res.exists()) try { n.loadState(res.readBytes()); Toast.makeText(this, "Back where you left off · Menu → Restart to start over", Toast.LENGTH_SHORT).show() } catch (e: Exception) { res.delete() }
-            n.apu.sink = { s -> if (audioN < audio.size) audio[audioN++] = (s * 26000f).toInt().coerceIn(-32768, 32767).toShort() }
+            n.sink = { s -> if (audioN < audio.size) audio[audioN++] = (s * 26000f).toInt().coerceIn(-32768, 32767).toShort() }
             nes = n
             view.title = r.title
             Roms.markPlayed(this, r)
@@ -146,7 +152,7 @@ class NesActivity : Activity() {
                 if (paused) { try { Thread.sleep(16) } catch (_: InterruptedException) {}; next = System.nanoTime(); continue }
                 // Turbo: pressed for 2 frames, released for 2 (15 presses a second)
                 frameNo++
-                n.pad1.buttons = view.buttons or keyButtons or (if ((frameNo / 2) % 2 == 0L) view.turbo else 0)
+                n.buttons = view.buttons or keyButtons or (if ((frameNo / 2) % 2 == 0L) view.turbo else 0)
                 when (quick) {
                     1 -> { quick = 0; val r = rom; val ok = r != null && try { Roms.state(this, r).writeBytes(n.saveState()); true } catch (e: Exception) { false }; runOnUiThread { Toast.makeText(this, if (ok) "Saved" else "Couldn't save", Toast.LENGTH_SHORT).show() } }
                     2 -> { quick = 0; val r = rom; val f = r?.let { Roms.state(this, it) }
@@ -156,7 +162,7 @@ class NesActivity : Activity() {
                 audioN = 0
                 val frames = if (fast) 3 else 1
                 try { repeat(frames) { n.runFrame() } } catch (e: Exception) { me.khanamir.lifeos.data.Diag.caught("nes", e); running = false; break }
-                synchronized(lock) { System.arraycopy(n.ppu.screen, 0, pixels, 0, pixels.size) }
+                synchronized(lock) { System.arraycopy(n.screen, 0, pixels, 0, n.width * n.height) }
                 view.postInvalidateOnAnimation()
                 val t = track
                 if (t != null) {
@@ -184,11 +190,11 @@ class NesActivity : Activity() {
     /** Battery save and "where you left off". */
     private fun persist() {
         val n = nes ?: return; val r = rom ?: return
-        try { if (n.hasBattery) Roms.sav(this, r).writeBytes(n.sram()) } catch (_: Exception) {}
+        try { if (n.hasBattery) Roms.sav(this, r).writeBytes(n.batteryData()) } catch (_: Exception) {}
         try { Roms.resume(this, r).writeBytes(n.saveState()) } catch (_: Exception) {}
         // Screenshot for the games shelf
         try {
-            val b = Bitmap.createBitmap(256, 240, Bitmap.Config.ARGB_8888); b.setPixels(n.ppu.screen, 0, 256, 0, 0, 256, 240)
+            val b = Bitmap.createBitmap(n.width, n.height, Bitmap.Config.ARGB_8888); b.setPixels(n.screen, 0, n.width, 0, 0, n.width, n.height)
             java.io.FileOutputStream(Roms.thumb(this, r)).use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
         } catch (_: Exception) {}
     }
@@ -227,8 +233,12 @@ class NesActivity : Activity() {
         item("Combo button: " + if (view.comboTurbo) "rapid A+B" else "hold A+B") {
             view.comboTurbo = !view.comboTurbo; getSharedPreferences("nes", MODE_PRIVATE).edit().putBoolean("comboTurbo", view.comboTurbo).apply(); view.invalidate(); closeMenu(); openMenu()
         }
+        if (nes?.multiCart == true) item("Back to the game list") { Roms.resume(this, r).delete(); nes?.reset(); closeMenu() }
         item("Restart") { Roms.resume(this, r).delete(); nes?.reset(); closeMenu() }
         item("Help") { closeMenu(); paused = true; showHelp() }
+        nes?.let { con -> if (con.hasShades) item("Colours: " + me.khanamir.lifeos.gb.Gb.SHADES[con.shadeSet].first) {
+            con.shadeSet = con.shadeSet + 1; getSharedPreferences("nes", MODE_PRIVATE).edit().putInt("gbShades", con.shadeSet).apply(); closeMenu(); openMenu()
+        } }
         item("Sound: " + if (sound) "on" else "off") { sound = !sound; getSharedPreferences("nes", MODE_PRIVATE).edit().putBoolean("sound", sound).apply(); track?.setVolume(if (sound) 1f else 0f); closeMenu(); openMenu() }
         item("Fast forward: " + if (fast) "on" else "off") { fast = !fast; view.invalidate(); closeMenu() }
         val sizes = listOf(0.85f to "Small", 1f to "Medium", 1.15f to "Large")
@@ -300,7 +310,7 @@ class NesActivity : Activity() {
             val res = Roms.import(this, uris)
             val msg = buildString {
                 if (res.added.isNotEmpty()) append("Added " + res.added.joinToString(", "))
-                if (res.failed.isNotEmpty()) { if (isNotEmpty()) append(". "); append("Not an NES game: " + res.failed.joinToString(", ")) }
+                if (res.failed.isNotEmpty()) { if (isNotEmpty()) append(". "); append("Not an NES or Game Boy game: " + res.failed.joinToString(", ")) }
             }
             Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
         }
@@ -319,7 +329,7 @@ class NesActivity : Activity() {
         /** A/B held on the turbo buttons: the thread presses and releases them rapidly. */
         @Volatile var turbo = 0
         var title = ""
-        private val bmp = Bitmap.createBitmap(256, 240, Bitmap.Config.ARGB_8888)
+        private var bmp = Bitmap.createBitmap(256, 240, Bitmap.Config.ARGB_8888)
         private val px = Paint().apply { isFilterBitmap = false }
         private val dst = RectF()
         private val ink = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -345,7 +355,8 @@ class NesActivity : Activity() {
         fun layout(w: Int = width, h: Int = height) {
             if (w == 0 || h == 0) return
             land = w > h
-            val aspect = 256f * 8f / 7f / 240f
+            // NES pixels are a little wider than tall (8:7); Game Boy pixels are square.
+            val aspect = if (scrW == 256) 256f * 8f / 7f / 240f else scrW.toFloat() / scrH
             val k = scale
             if (land) {
                 val gh = h.toFloat(); var gw = gh * aspect
@@ -384,7 +395,8 @@ class NesActivity : Activity() {
         }
 
         override fun onDraw(c: Canvas) {
-            synchronized(lock) { bmp.setPixels(pixels, 0, 256, 0, 0, 256, 240) }
+            if (bmp.width != scrW || bmp.height != scrH) bmp = Bitmap.createBitmap(scrW, scrH, Bitmap.Config.ARGB_8888)
+            synchronized(lock) { bmp.setPixels(pixels, 0, scrW, 0, 0, scrW, scrH) }
             c.drawBitmap(bmp, null, dst, px)
             val idle = 0x33FFFFFF; val on = 0x99FFFFFF.toInt(); val label = 0xDDFFFFFF.toInt(); val dark = 0xFF14152A.toInt()
             // Bar

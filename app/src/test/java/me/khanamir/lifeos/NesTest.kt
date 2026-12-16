@@ -64,6 +64,8 @@ class NesTest {
         assertEquals(2, m.read(0x8000)); assertEquals(3, m.read(0xC000))
         m.write(0x8000 or (6 shl 2) or 0x80, 0)                                    // 16 KB mirrored, p = 6
         assertEquals(6, m.read(0x8000)); assertEquals(6, m.read(0xC000))
+        m.reset()                                                                  // Reset: back to the cart's menu
+        assertEquals(0, m.read(0x8000)); assertEquals(0, m.read(0xC000))
     }
 
     @Test(expected = RomError::class) fun refusesNonGames() { Nes(ByteArray(64)) }

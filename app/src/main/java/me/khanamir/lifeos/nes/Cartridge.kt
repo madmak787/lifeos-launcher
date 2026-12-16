@@ -50,6 +50,8 @@ abstract class Mapper(val cart: Cartridge) {
     open fun a12(addr: Int, time: Long) {}
     open fun save(o: DataOutputStream) {}
     open fun load(i: DataInputStream) {}
+    /** The console's Reset button. Most boards keep their registers; multi-game carts go back to their menu. */
+    open fun reset() {}
     protected fun sramRead(a: Int) = sram[a - 0x6000].toInt() and 0xFF
     protected fun sramWrite(a: Int, v: Int) { sram[a - 0x6000] = v.toByte() }
 
@@ -229,4 +231,6 @@ class Multi227(c: Cartridge) : Mapper(c) {
     override fun chrWrite(a: Int, v: Int) { chr[a % chr.size] = v.toByte() }
     override fun save(o: java.io.DataOutputStream) { o.writeInt(latch) }
     override fun load(i: java.io.DataInputStream) { latch = i.readInt(); sync() }
+    /** Reset clears the latch, which brings the cart back to its game list. */
+    override fun reset() { latch = 0; sync() }
 }

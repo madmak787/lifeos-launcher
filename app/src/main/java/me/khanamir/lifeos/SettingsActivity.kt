@@ -280,7 +280,7 @@ class SettingsActivity : Activity() {
         toggle("Pull down again for Android's shade", prefs.ccPullShade) { prefs.ccPullShade = it }
         row("Tiles", "${prefs.ccTiles.split(",").count { it.isNotBlank() }}", "Pick tiles with the pencil at the top of Control Center. Long-press a tile for its full settings", onTap = null)
 
-        section("Extra pages", note = "Pages after your home pages: Play (NES games, with saves for each game) and Characters (up to four animated characters on your wallpaper). Turn each on or off and choose their order.")
+        section("Extra pages", note = "Pages after your home pages: Play (NES, Game Boy and Game Boy Color games, with saves for each game) and Characters (up to four animated characters on your wallpaper). Turn each on or off and choose their order.")
         toggle("Play page", prefs.gamesPage) { prefs.gamesPage = it; prefs.bump() }
         toggle("Characters page", prefs.buddyPage) { prefs.buddyPage = it; prefs.bump() }
         row("On the page", me.khanamir.lifeos.pals.PalsPage.names(prefs), "Choose who is on it with the Characters chip on the page", onTap = null)

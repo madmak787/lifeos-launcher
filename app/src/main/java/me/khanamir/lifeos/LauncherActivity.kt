@@ -978,6 +978,9 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "Game Boy and Game Boy Color" to "Play .gb and .gbc games on the Play page with the same controller; includes Libbet and the Magic Floor",
+            "Back to the game list" to "Multi-game carts: leave a game from the menu and pick another",
+            "Bolt and Cubey" to "Two more characters for the Characters page",
             "New characters" to "A robot, a fox, a knight, a mage, a rogue, a barbarian and a skeleton. Put up to four on the Characters page together; they wander, sit, wave to each other, and you can throw them",
             "8-way D-pad and A+B combo" to "Diagonals as easy as straight lines; one button for jump and fire together (hold or rapid); multi-game carts (board 227) play",
             "Play page: NES games" to "Continue where you left off, add your own .nes games, sort and search; works offline",

@@ -27,8 +27,8 @@ import me.khanamir.lifeos.ui.Sheet
 import me.khanamir.lifeos.ui.roundBg
 
 /**
- * The Play page: a shelf of NES games. Continue where you left off (with a screenshot), add your own
- * game files, sort and search, and long-press a game for more. Games open full screen in the NES player.
+ * The Play page: a shelf of NES, Game Boy and Game Boy Color games. Continue where you left off (with a screenshot), add your own
+ * game files, sort and search, and long-press a game for more. Games open full screen in the player.
  */
 class NesPage(ctx: Context) : FrameLayout(ctx) {
     private val p = Theme.p
@@ -59,7 +59,7 @@ class NesPage(ctx: Context) : FrameLayout(ctx) {
         val head = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val names = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         names.addView(TextView(context).apply { Theme.style(this, p.text1, 26f, Type.semibold); text = "Games" })
-        names.addView(TextView(context).apply { Theme.style(this, p.text2, 13f, Type.medium); text = "NES · ${all.size} game" + (if (all.size == 1) "" else "s") + " · plays offline" })
+        names.addView(TextView(context).apply { Theme.style(this, p.text2, 13f, Type.medium); text = "NES and Game Boy · ${all.size} game" + (if (all.size == 1) "" else "s") + " · plays offline" })
         head.addView(names, LinearLayout.LayoutParams(0, -2, 1f))
         head.addView(round(Glyphs.INFO, "Help") { help(context, this) }, LinearLayout.LayoutParams(Theme.dpi(44), Theme.dpi(44)).apply { rightMargin = Theme.dpi(8) })
         head.addView(TextView(context).apply {
@@ -98,7 +98,7 @@ class NesPage(ctx: Context) : FrameLayout(ctx) {
         if (Roms.user(context).isEmpty()) col.addView(TextView(context).apply {
             Theme.style(this, p.text2, 14f); setLineSpacing(Theme.dp(3), 1f); background = roundBg(p.surface, 20f)
             setPadding(Theme.dpi(18), Theme.dpi(14), Theme.dpi(18), Theme.dpi(14))
-            text = "Add your own games: tap Add game and pick .nes files (or a .zip with them) from your phone, for example Downloads. They stay here, offline."
+            text = "Add your own games: tap Add game and pick .nes, .gb or .gbc files (or a .zip with them) from your phone, for example Downloads. They stay here, offline."
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Theme.dpi(6) })
     }
 
@@ -148,11 +148,11 @@ class NesPage(ctx: Context) : FrameLayout(ctx) {
         box.addView(Shot(context, r.title, thumb(r)).apply { if (!playable) alpha = 0.45f }, LinearLayout.LayoutParams(-1, Theme.dpi(112)))
         box.addView(TextView(context).apply { Theme.style(this, p.text1, 15f, Type.semibold); text = r.title; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(Theme.dpi(4), Theme.dpi(10), Theme.dpi(4), 0) })
         val meta = when {
-            !playable -> "Board ${info!!.first} · can't play yet"
+            !playable -> (if (r.isGb) "Cartridge type %02X".format(info!!.first) else "Board ${info!!.first}") + " · can't play yet"
             Roms.resume(context, r).exists() -> "Resume"
             r.bundled -> "Included"
             else -> "Not played yet"
-        }
+        }.let { if (r.isGb && playable) "${r.system} · $it" else it }
         box.addView(TextView(context).apply { Theme.style(this, if (meta == "Resume") p.accent else p.text3, 12f, Type.medium); text = meta; maxLines = 1; setPadding(Theme.dpi(4), Theme.dpi(2), Theme.dpi(4), 0) })
         box.setOnClickListener { if (playable) NesActivity.play(context, r.key) else menu(r, box) }
         box.setOnLongClickListener { menu(r, box); true }
@@ -199,9 +199,10 @@ class NesPage(ctx: Context) : FrameLayout(ctx) {
             c.save(); c.clipPath(clip)
             if (bmp != null) {
                 c.drawColor(0xFF000000.toInt())
-                // Fill the card, keeping the NES picture's shape (cropped at the edges if needed)
-                val s = maxOf(w / (bmp.width * 8f / 7f), h / bmp.height)
-                val dw = bmp.width * 8f / 7f * s; val dh = bmp.height * s
+                // Fill the card, keeping the picture's shape (cropped at the edges if needed). NES pixels are 8:7.
+                val pa = if (bmp.width == 256) 8f / 7f else 1f
+                val s = maxOf(w / (bmp.width * pa), h / bmp.height)
+                val dw = bmp.width * pa * s; val dh = bmp.height * s
                 r.set((w - dw) / 2, (h - dh) / 2, (w + dw) / 2, (h + dh) / 2); c.drawBitmap(bmp, null, r, paint)
             } else {
                 val hue = (Math.abs(title.hashCode()) % 360).toFloat()
@@ -221,11 +222,11 @@ class NesPage(ctx: Context) : FrameLayout(ctx) {
         /** What works, how to add games, where to find free ones, controls, and the rule about commercial games. */
         fun help(ctx: Context, host: ViewGroup) {
             val text = listOf(
-                "Which files work" to ".nes game files (iNES). A .zip with .nes files inside works too. LIFE.OS plays cartridge boards 0, 1, 2, 3, 4, 7, 66 and 227 (multi-game carts), which covers most NES games. A game on another board shows \"can't play yet\".",
+                "Which files work" to "NES: .nes files (iNES). LIFE.OS plays cartridge boards 0, 1, 2, 3, 4, 7, 66 and 227 (multi-game carts), which covers most NES games.\n\nGame Boy and Game Boy Color: .gb and .gbc files, on cartridges with no chip, MBC1, MBC2, MBC3 (with its clock) or MBC5, which covers nearly all games. Color games play in colour; original Game Boy games use the shades you pick in the menu (Colours).\n\nA .zip with games inside works too. A game LIFE.OS can't run yet shows \"can't play yet\".",
                 "How to add a game" to "Tap Add game and pick it from your phone, for example Downloads. LIFE.OS keeps its own copy, so it plays offline and stays after updates. Long-press a game to rename or delete it.",
-                "Where to find free games" to "Many free games are still being made for the NES. Look for \"NES homebrew\" on itch.io or the NESdev community, and download the ones whose makers offer them freely.",
-                "Commercial games" to "LIFE.OS doesn't include or download commercial games such as Mario or Contra. Only play files you have the right to use.",
-                "Controls" to "8-way D-pad (diagonals light up both arms), A and B (slide between them to press both), Turbo A and Turbo B, and the A+B combo button (jump and fire together, or a special move; set it to hold or rapid in the menu), Select and Start. The bar gives quick Save, Load and Fast forward. Change the button size in the menu. Game controllers and keyboards work too (arrows or WASD, Z/X, Enter, Space).",
+                "Where to find free games" to "Many free games are still being made for the NES and Game Boy. Look for \"NES homebrew\" or \"Game Boy homebrew\" on itch.io, the NESdev community or gbdev.io, and download the ones whose makers offer them freely.",
+                "Commercial games" to "LIFE.OS doesn't include or download commercial games such as Mario, Contra or Pokémon. Only play files you have the right to use.",
+                "Controls" to "The same controller for every console. 8-way D-pad (diagonals light up both arms), A and B (slide between them to press both), Turbo A and Turbo B, and the A+B combo button (jump and fire together, or a special move; set it to hold or rapid in the menu), Select and Start. The bar gives quick Save, Load and Fast forward. Change the button size in the menu. Game controllers and keyboards work too (arrows or WASD, Z/X, Enter, Space).",
                 "Saving" to "Games that save keep their saves. When you leave, LIFE.OS remembers where you were and shows it under Continue. Save and Load keep one extra save per game.",
             )
             Sheet(host).title("Games help", "Everything stays on this phone")

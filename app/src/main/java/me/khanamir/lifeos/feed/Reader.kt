@@ -334,12 +334,17 @@ class ArticleView(ctx: Context, private val s: Story, private val onClose: () ->
         if (url.startsWith("http")) openWeb(if (url.startsWith("http://")) "https://" + url.removePrefix("http://") else url)
     }
 
-    /** In-app page for external articles. Cookies and storage are cleared when you leave. Reader view is extracted when possible. */
+    /**
+     * In-app page for external articles. Reader view is extracted when possible.
+     * Cookies are on while the page is open (sites' "confirm you're human" checks keep their pass in a cookie;
+     * with cookies off the check repeats forever) and everything is deleted when you leave.
+     */
     @SuppressLint("SetJavaScriptEnabled")
     private fun openWeb(url: String) {
         val w = web ?: WebView(context).also { wv ->
-            CookieManager.getInstance().setAcceptCookie(false)
-            CookieManager.getInstance().setAcceptThirdPartyCookies(wv, false)
+            CookieManager.getInstance().setAcceptCookie(true)
+            // Challenge widgets (Cloudflare, hCaptcha, AWS) run in a frame from their own domain.
+            CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true)
             wv.settings.apply {
                 javaScriptEnabled = true; domStorageEnabled = true; allowFileAccess = false; allowContentAccess = false
                 mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW; setGeolocationEnabled(false); saveFormData()
@@ -415,7 +420,7 @@ class ArticleView(ctx: Context, private val s: Story, private val onClose: () ->
     }
 
     fun close() {
-        web?.let { it.stopLoading(); it.clearHistory(); it.clearCache(true); WebStorage.getInstance().deleteAllData(); CookieManager.getInstance().removeAllCookies(null); it.destroy() }
+        web?.let { it.stopLoading(); it.clearHistory(); it.clearCache(true); WebStorage.getInstance().deleteAllData(); CookieManager.getInstance().removeAllCookies(null); CookieManager.getInstance().flush(); it.destroy() }
         web = null
         animate().translationX(width.toFloat()).setDuration(Theme.ENTER).setInterpolator(Theme.EASE).withEndAction { (parent as? ViewGroup)?.removeView(this); onClose() }.start()
     }

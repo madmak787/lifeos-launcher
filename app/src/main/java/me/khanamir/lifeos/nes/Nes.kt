@@ -33,7 +33,9 @@ class Nes(rom: ByteArray, sampleRate: Int = 44100) : Bus {
 
     init { mapper.cpu = cpu; reset() }
 
-    fun reset() { cpu.reset(); ppu.reset() }
+    fun reset() { mapper.reset(); write(0x4015, 0); cpu.reset(); ppu.reset() }
+    /** Multi-game carts: Reset takes you back to their game list. */
+    val multiCart get() = mapper is Multi227
 
     override fun read(a: Int): Int {
         val v = when {
