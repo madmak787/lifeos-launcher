@@ -173,6 +173,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         // Background jobs aren't kept across reboots; the launcher starts at boot, so set them up here.
         if (!me.khanamir.lifeos.Rescue.safe(this)) try {
             me.khanamir.lifeos.widgets.Utility.schedule(this); me.khanamir.lifeos.widgets.Utility.scheduleAlerts(this); me.khanamir.lifeos.data.Backup.scheduleAuto(this)
+            me.khanamir.lifeos.sms.SmsSend.rearm(this)   // scheduled texts survive a reboot
         } catch (e: Exception) { me.khanamir.lifeos.data.Diag.caught("schedule jobs", e) }
         if (intent?.action == me.khanamir.lifeos.feed.JobAlerts.ACTION_OPEN) root.post { feed.openJobs() }
     }
@@ -914,8 +915,8 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
-            "LIFE.OS Phone" to "A full phone app with your caller clips: make it your default in Settings → Phone",
-            "Smart keypad" to "Finds people as you type, speed dial, two-SIM choice",
+            "Life Text" to "Messages sorted into Important, OTP, Banking, Bills, Orders, Travel, Offers; copy OTPs from notifications",
+            "Life Call" to "Calls and keypad on one screen, search on top; your caller clips on the call screen",
             "Spam and telemarketers" to "Allow, warn, silence or block, per kind of call: 140 series, international, private, unknown, your list",
             "Pompom" to "Transparent page: just the panda and his shadow",
             "Caller screen" to "Your clips, random or per contact, now also on the LIFE.OS call screen",

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Names of LIFE.OS's own phone and messages apps, as shown under their icons. -->
+<resources>
+    <string name="app_phone">Life Call</string>
+    <string name="app_messages">Life Text</string>
+</resources>

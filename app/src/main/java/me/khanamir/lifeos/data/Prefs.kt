@@ -128,6 +128,7 @@ class Prefs private constructor(ctx: Context) {
     var phoneReplies by s("phoneReplies", "")      // one per line; empty = the built-in four
     var phoneTab by i("phoneTab", 1)
     var phoneBannerHidden by b("phoneBannerHidden", false)
+    var phoneKeypadOpen by b("phoneKeypadOpen", true)   // keypad docked open on the first screen
     // LIFE.OS Messages (sms/), used once LIFE.OS is the default SMS app.
     var smsImportant by s("smsImportant", "PERSONAL,OTP,BANK,BILLS,ORDERS,TRAVEL")   // categories shown in "Important"
     var smsTab by s("smsTab", "important")

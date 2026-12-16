@@ -358,6 +358,7 @@ class SettingsActivity : Activity() {
 
         liveWallpaper()
         phone()
+        messages()
         callScreen()
 
         section("Standby and always-on", key = "standby", note = "Android doesn't let apps replace the lock screen or the built-in always-on display. LIFE.OS standby is a full always-on style screen you open with a gesture, as the screen saver while charging, or automatically on charge.")
@@ -528,10 +529,10 @@ class SettingsActivity : Activity() {
     private fun phone() {
         val P = me.khanamir.lifeos.phone.PhoneRole
         val def = P.isDefault(this)
-        section("Phone", key = "phone", note = "LIFE.OS Phone is a full phone app: your caller clips on its call screen, a keypad that finds names as you type, recents, contacts, favourites, speed dial, blocking, call notes and quick-reply texts. Make it your default phone app to use it for every call; until then your phone's own app handles calls. If anything goes wrong during a call, Android switches back to your phone's app by itself.")
-        row("Default phone app", if (def) "LIFE.OS" else "Phone's own app", if (def) "Tap to switch to another phone app" else if (P.available(this)) "Tap to make LIFE.OS your phone app" else "This phone doesn't let other apps be the phone app") {
+        section("Phone", key = "phone", note = "Life Call is the LIFE.OS phone app: your caller clips on its call screen, a keypad that finds names as you type, recents, contacts, favourites, speed dial, blocking, call notes and quick-reply texts. Make it your default phone app to use it for every call; until then your phone's own app handles calls. If anything goes wrong during a call, Android switches back to your phone's app by itself.")
+        row("Default phone app", if (def) "Life Call" else "Phone's own app", if (def) "Tap to switch to another phone app" else if (P.available(this)) "Tap to make LIFE.OS your phone app" else "This phone doesn't let other apps be the phone app") {
             if (def || !P.ask(this, REQ_PHONE_ROLE)) startSafely(P.defaultsScreen(this)) }
-        row("Open Phone", null, "Also on your home screen and app list as \"Phone\"") { startSafely(Intent(this, me.khanamir.lifeos.phone.DialerActivity::class.java)) }
+        row("Open Life Call", null, "Also on your home screen and app list") { startSafely(Intent(this, me.khanamir.lifeos.phone.DialerActivity::class.java)) }
         if (def && P.missing(this).isNotEmpty()) row("Phone permissions", "Tap to allow", "Phone, call history and contacts, for recents, names and placing calls") {
             @Suppress("DEPRECATION") requestPermissions(P.missing(this).toTypedArray(), REQ_CALL_PERMS) }
         val sims = me.khanamir.lifeos.phone.Sims.list(this)
@@ -551,6 +552,44 @@ class SettingsActivity : Activity() {
         row("Blocked numbers", if (def) "${me.khanamir.lifeos.phone.Blocks.list(this).size}" else "When default", "Numbers you blocked one by one. Android's own list, kept if you switch phone apps") {
             if (me.khanamir.lifeos.phone.Blocks.can(this)) me.khanamir.lifeos.phone.blockedSheet(root) { changed() } else Snack.show(root, "Make LIFE.OS your phone app to manage blocked numbers") }
         spam(def)
+    }
+
+    /** Life Text: LIFE.OS's own messages app. */
+    private fun messages() {
+        val M = me.khanamir.lifeos.sms.SmsRole
+        val def = M.isDefault(this)
+        section("Messages", key = "messages", note = "Life Text is LIFE.OS's messages app: texts sorted into Personal, OTP, Banking, Bills, Orders, Travel, Updates and Offers (one text can be in several), \"Important\" shown first, OTP copy from the notification, reply from the notification, search across every message, scheduled texts, picture messages, and clean-up rules. Sorting happens on your phone; nothing is uploaded. Make it your default messages app to receive texts in it.")
+        row("Default messages app", if (def) "Life Text" else "Another app", if (def) "Tap to switch to another app" else if (M.available(this)) "Tap to make Life Text your messages app. RCS chats (Google Messages' internet chat) continue as normal texts" else "This phone doesn't let other apps handle texts") {
+            if (def || !M.ask(this, REQ_SMS_ROLE)) startSafely(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
+        row("Open Life Text", null, "Also on your home screen and app list") { startSafely(Intent(this, me.khanamir.lifeos.sms.MessagesActivity::class.java)) }
+        val imp = me.khanamir.lifeos.sms.SmsStore.important(this)
+        row("Important shows", imp.joinToString { it.label }, "The first tab when you open Life Text") {
+            val picked = LinkedHashSet(imp)
+            val s = Sheet(root).title("Important shows", "Pick the kinds of texts you want first")
+            me.khanamir.lifeos.sms.Cat.values().filter { it != me.khanamir.lifeos.sms.Cat.SPAM }.forEach { c -> s.toggle(c.label, { c in picked }, { if (!picked.remove(c)) picked.add(c) }) }
+            s.button("Save", primary = true) { Sheet.back(root); prefs.smsImportant = picked.ifEmpty { me.khanamir.lifeos.sms.Cat.IMPORTANT_DEFAULT }.joinToString(",") { it.name }; changed() }
+            s.show()
+        }
+        toggle("Notify for offers", prefs.smsNotifyOffers, "Off: promotional texts arrive quietly in Offers") { prefs.smsNotifyOffers = it }
+        toggle("Notify for updates", prefs.smsNotifyUpdates, "Service and government updates (low priority)") { prefs.smsNotifyUpdates = it }
+        toggle("Show text in notifications", prefs.smsPreview, "Off: \"New message\" only, for privacy on the lock screen") { prefs.smsPreview = it }
+        val otpOpts = listOf(0 to "Keep", 24 to "After 24 hours", 72 to "After 3 days", 168 to "After a week")
+        row("Delete old OTPs", otpOpts.firstOrNull { it.first == prefs.smsOtpDelete }?.second ?: "Keep", "Only texts that are just a code; starred ones stay") {
+            choose("Delete old OTPs", otpOpts.map { it.second }, otpOpts.indexOfFirst { it.first == prefs.smsOtpDelete }.coerceAtLeast(0)) { prefs.smsOtpDelete = otpOpts[it].first } }
+        val offOpts = listOf(0 to "Keep", 7 to "After a week", 30 to "After a month", 90 to "After 3 months")
+        row("Delete old offers", offOpts.firstOrNull { it.first == prefs.smsOfferDelete }?.second ?: "Keep", "Promotional texts only; starred ones stay") {
+            choose("Delete old offers", offOpts.map { it.second }, offOpts.indexOfFirst { it.first == prefs.smsOfferDelete }.coerceAtLeast(0)) { prefs.smsOfferDelete = offOpts[it].first } }
+        toggle("One conversation per company", prefs.smsMerge, "VM-HDFCBK, AD-HDFCBK, JD-HDFCBK… shown together. Their offers (-P) stay separate") { prefs.smsMerge = it; me.khanamir.lifeos.sms.SmsStore.forgetCats() }
+        toggle("Delivery reports", prefs.smsDelivery, "Shows \"Delivered\" under texts you send") { prefs.smsDelivery = it }
+        val sims = me.khanamir.lifeos.sms.SmsSend.sims(this)
+        if (sims.size > 1) row("Send texts with", sims.firstOrNull { it.id.toString() == prefs.smsSim }?.label ?: "Phone's default SIM", "You can switch SIM in any conversation") {
+            val s = Sheet(root).title("Send texts with")
+            s.item("Phone's default SIM", checked = prefs.smsSim.isBlank()) { prefs.smsSim = ""; changed() }
+            sims.forEach { sim -> s.item(sim.label, checked = prefs.smsSim == sim.id.toString()) { prefs.smsSim = sim.id.toString(); changed() } }
+            s.show()
+        }
+        row("Signature", prefs.smsSignature.ifBlank { "None" }, "Added under texts you send") {
+            Sheet(root).title("Signature").input("For example: MAK", prefs.smsSignature) { prefs.smsSignature = it.trim(); changed() }.show() }
     }
 
     /** Spam and telemarketers: one action per category. */
@@ -767,5 +806,5 @@ class SettingsActivity : Activity() {
         }
     }
 
-    companion object { const val REQ_EXPORT = 21; const val REQ_IMPORT = 22; const val REQ_AUTO = 23; const val REQ_CALL_VIDEO = 24; const val REQ_CALL_CONTACT = 25; const val REQ_CALL_PERMS = 26; const val REQ_WP_CARD = 27; const val REQ_PHONE_ROLE = 28 }
+    companion object { const val REQ_EXPORT = 21; const val REQ_IMPORT = 22; const val REQ_AUTO = 23; const val REQ_CALL_VIDEO = 24; const val REQ_CALL_CONTACT = 25; const val REQ_CALL_PERMS = 26; const val REQ_WP_CARD = 27; const val REQ_PHONE_ROLE = 28; const val REQ_SMS_ROLE = 29 }
 }

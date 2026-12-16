@@ -77,6 +77,29 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Life Text and Life Call (v2.32)
+LIFE.OS's phone and messages apps now have their own names and icons, **Life Call** and **Life Text**: adaptive icons (they follow your phone's icon shape and themed icons) with a small LIFE.OS badge so they read as part of the launcher. Both are in your app list and can go on any home screen.
+
+**Life Call's first screen** puts everything on one page: a search bar always at the top, your calls in the middle, and the keypad docked at the bottom. Type on the keypad and the list becomes matching people and numbers (names by their letters, numbers by digits); clear it and your calls come back. Scroll your calls and the keypad folds away; the round keypad button brings it back. Calls, Contacts and Favourites sit in the bottom bar.
+
+**Life Text** (Settings → Messages; make it your default messages app to receive texts in it):
+- **Sorted on your phone into Personal, OTP, Banking, Bills, Orders, Travel, Updates and Offers**, and one text can be in several (a bank debit for an electricity bill is Banking and Bills). India's TRAI sender suffixes (-P promotional, -S service, -T transactional, -G government) are used first, then the words in the text.
+- **Important first**: people, OTPs, banking, bills, orders and travel (you choose which). Every category one tap away, plus All, Unread, Starred, Archived and Spam, with unread counts.
+- **One conversation per company**: VM-HDFCBK, AD-HDFCBK, JD-HDFCBK… are shown together as "HDFC Bank"; its promotional header stays separate so offers never bury transactions.
+- **Cards**: the latest OTP (copy in one tap), this month's spent and received from bank texts, unread in Important, scheduled texts.
+- **Notifications by kind**: OTPs with "Copy" and "Copy and delete", people with Reply and Mark as read, offers quiet unless you want them.
+- **Search every message** (not only recent ones), sort (newest, oldest, unread first, A–Z), unread-only filter, and select many to read, pin, archive, delete, mute, move to a category or mark as spam.
+- **Conversations**: bubbles by day, tappable links and numbers, a Copy chip on OTPs, the amount and balance on bank texts, picture messages, sent and delivered marks, retry for failed texts, a category filter inside a conversation, star, forward, share, "remind me" later.
+- **Composer**: SIM choice, characters left and SMS count, quick texts, signature, and **scheduled texts** (hold the send button).
+- **Group texts** go to each person separately; **picture and group messages** you receive are downloaded and shown (sending pictures isn't supported yet).
+- **Clean-up rules**: delete OTP-only texts after 24 hours to a week, offers after a week to 3 months; starred texts are always kept.
+- **Spam**: mark a sender as spam (shared with Life Call's spam list); it moves to Spam without notifications.
+
+Switching to Life Text means RCS chats (Google Messages' internet chat) continue as normal texts. Everything stays in Android's own message store; switching back to another app keeps all your texts.
+
+### Weather city (v2.31.1)
+Type your city (the grey "Lucknow" is only an example) or tap **Use my location** once; nothing is tracked afterwards.
+
 ### Spam and telemarketers (v2.31)
 Settings → Spam and telemarketers. Choose what happens to each kind of call: **allow**, **show a warning** ("Likely spam" on the call screen and notification), **ring silently** (it shows, without sound or vibration) or **block** (never rings; listed in recents as blocked).
 - **Private numbers**: callers who hide their number.
@@ -394,6 +417,8 @@ At a Glance · Clock · Watch face · Now playing · Month · Battery · any And
 | `READ_PHONE_STATE`, `READ_CALL_LOG`, `ANSWER_PHONE_CALLS` | Off until you turn on the Caller screen | See that a call is ringing and its number, and answer or decline it from the caller screen. Call history isn't read; nothing is stored or sent |
 | `READ_CONTACTS` | Optional, asked with the Caller screen | Shows the caller's name. Only the ringing number is looked up |
 | `SYSTEM_ALERT_WINDOW` (Display over other apps) | Off until you allow it for the Caller screen | Android's only way for an app that isn't your phone app to open a screen when a call arrives. Used for that alone |
+| `READ_SMS`, `SEND_SMS`, `RECEIVE_SMS`, `RECEIVE_MMS`, `RECEIVE_WAP_PUSH`, `READ_PHONE_NUMBERS` | Life Text, granted by Android when you make it the default messages app | Show, sort and send your texts and receive picture messages; your own number tells group picture messages apart. Texts stay in Android's message store; nothing is uploaded |
+| `ACCESS_COARSE_LOCATION` | Only when you tap "Use my location" for weather | Sets your weather city once; no tracking, no background location |
 | `CALL_PHONE`, `WRITE_CALL_LOG`, `WRITE_CONTACTS` (plus phone, call log and contacts) | LIFE.OS Phone, granted by Android when you make LIFE.OS the default phone app | Place calls; show recents and mark missed calls seen; star favourites. Call history, contacts, notes and block rules stay on the phone; nothing is uploaded |
 
 Never requested: location, SMS, camera, files/photos, calendar data, accounts, accessibility, `QUERY_ALL_PACKAGES`. To list your apps, the manifest declares only a `<queries>` entry for apps with a launcher icon, the standard way launchers do it.

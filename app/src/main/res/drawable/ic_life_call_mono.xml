@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Life Call: handset with signal arcs -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="34.920" android:translateY="34.920" android:scaleX="1.34" android:scaleY="1.34"><path android:fillColor="#FFFFFFFF" android:pathData="M6.5,3.5L9.5,3.5L11,7.8L9,9.4C10,11.6 12.4,14 14.6,15L16.2,13L20.5,14.5L20.5,17.5C20.5,19.2 19.2,20.5 17.5,20.5C10,20 4,14 3.5,6.5C3.5,4.8 4.8,3.5 6.5,3.5Z"/></group>
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M57,36 A9,9 0 0 1 66,45"/>
+    <path android:strokeColor="#BFFFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M57,29 A16,16 0 0 1 73,45"/>
+</vector>
