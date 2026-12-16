@@ -78,6 +78,9 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Pages overview and smooth dock (v2.32.3)
+Long-press the page dots (or Home menu → Pages) to see every home page as a picture: drag one to move it, tap ★ to choose the page LIFE.OS opens on and the Home button returns to, tap the bin to remove a page, tap a page to go there. Nothing changes until Done. Dock icons now glide to make room and a newly dropped app settles in.
+
 ### Dock (v2.32.2)
 Dock icons are always centred as a group: one icon sits in the middle, two or three around it. Drag an app between icons and a gap opens where it will go; the others make room. Only dropping right onto an icon's centre (it lights up) makes a folder. A full dock says so instead of guessing.
 

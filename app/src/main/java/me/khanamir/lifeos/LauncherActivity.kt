@@ -46,6 +46,7 @@ import me.khanamir.lifeos.feed.Torch
 import me.khanamir.lifeos.home.AppIconView
 import me.khanamir.lifeos.home.CellLayout
 import me.khanamir.lifeos.home.Dock
+import me.khanamir.lifeos.home.PagesOverview
 import me.khanamir.lifeos.home.DragController
 import me.khanamir.lifeos.home.DragHost
 import me.khanamir.lifeos.home.DragSource
@@ -258,6 +259,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
     override fun onBackPressed() {
         when {
             Sheet.back(root) -> {}
+            pagesView != null -> closePages()
             guide?.back() == true -> {}
             gallery != null -> closeGallery()
             Popup.current != null -> Popup.current?.dismiss()
@@ -269,7 +271,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
             media.isOpen -> media.back()
             library.isOpen -> library.back()
             listHome?.closePanels() == true -> {}
-            else -> if (prefs.homeMode == 0) pager.snapTo(0)
+            else -> if (prefs.homeMode == 0) pager.snapTo(homeIndex())
         }
     }
 
@@ -375,7 +377,8 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
             buddyPage?.visibleNow = (buddyPage != null && p == pager.homeCount + extras.indexOf(buddyPage as View))
         }
         homeBox.addView(pager, LinearLayout.LayoutParams(-1, 0, 1f))
-        indicator = PageIndicator(this).apply { count = layout.pages.size + extras.size; page = pager.current }
+        indicator = PageIndicator(this).apply { count = layout.pages.size + extras.size; page = pager.current; contentDescription = "Pages. Long-press to arrange"; setOnLongClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); managePages(); true } }
+        if (firstHomeBuild) { firstHomeBuild = false; val h = homeIndex(); if (h != 0) pager.post { pager.snapTo(h, false) } }
         homeBox.addView(indicator, LinearLayout.LayoutParams(-1, Theme.dpi(20)))
         if (prefs.searchBar) homeBox.addView(searchPill(), LinearLayout.LayoutParams(-1, Theme.dpi(52)).apply { setMargins(Theme.dpi(8), Theme.dpi(4), Theme.dpi(8), Theme.dpi(8)) })
         if (prefs.recentHome) homeRecents = me.khanamir.lifeos.drawer.RecentStrip(this, this, onWallpaper = true).also {
@@ -666,6 +669,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
             .item("Organise into folders", "by category", glyph = Glyphs.FOLDER) { smartGroup() }
             .item("Lock layout", glyph = Glyphs.LOCK) { prefs.locked = true; Snack.show(root, "Layout locked. Long-press empty space to unlock.") }
             .apply { if (prefs.homeMode == 0) {
+                item("Pages", "Move, remove or pick the page Home opens", glyph = Glyphs.GRID) { managePages() }
                 item("Add page", glyph = Glyphs.PLUS) { addPage(); pager.snapTo(layout.pages.size - 1) }
                 item("Weekly review", "Focus, habits, screen time, jobs, notes", glyph = Glyphs.LIST) { me.khanamir.lifeos.widgets.Moments.weekly(root) }
                 item("Add dashboard page", "Motivation, screen time, time gone, phone, habits, notes", glyph = Glyphs.WIDGETS) { addDashboard() }
@@ -677,6 +681,45 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
             .item("Config", glyph = Glyphs.GEAR) { openConfig(null) }
             .show()
     }
+
+    // Pages overview ----------------------------------------------------------------------
+    private var pagesView: PagesOverview? = null
+    private var firstHomeBuild = true
+    private fun homeIndex() = prefs.homePage.coerceIn(0, (layout.pages.size - 1).coerceAtLeast(0))
+
+    /** A small picture of a home page, for the overview. */
+    private fun pageThumb(i: Int): android.graphics.Bitmap? = try {
+        val v = pager.page(i)
+        if (v == null || v.width == 0 || v.height == 0) null else {
+            val s = 0.34f
+            android.graphics.Bitmap.createBitmap((v.width * s).toInt().coerceAtLeast(1), (v.height * s).toInt().coerceAtLeast(1), android.graphics.Bitmap.Config.ARGB_8888).also { b ->
+                val c = android.graphics.Canvas(b); c.scale(s, s); v.draw(c) }
+        }
+    } catch (e: Throwable) { null }
+
+    /** Move, remove and choose the home page. Opens from the home menu or a long-press on the page dots. */
+    private fun managePages() {
+        if (prefs.homeMode != 0 || pagesView != null) return
+        if (prefs.locked) { Snack.show(root, "The layout is locked. Long-press empty space to unlock"); return }
+        val v = PagesOverview(this, layout.pages.indices.map { pageThumb(it) }, homeIndex(), layout.pages.map { it.size },
+            onDone = { order, home ->
+                val gone = layout.pages.indices.filter { it !in order }
+                gone.forEach { idx -> layout.pages[idx].filter { it.type == Item.TYPE_HOSTED }.forEach { try { widgetHost.deleteAppWidgetId(it.widgetId) } catch (_: Exception) {} } }
+                val changed = gone.isNotEmpty() || order != layout.pages.indices.toList() || home != homeIndex()
+                val newPages = order.map { layout.pages[it] }
+                layout.pages.clear(); layout.pages.addAll(newPages)
+                if (layout.pages.isEmpty()) layout.pages.add(mutableListOf())
+                prefs.homePage = home
+                closePages()
+                if (changed) { commit(); Snack.show(root, "Pages arranged") }
+            },
+            onOpen = { pos -> pager.post { pager.snapTo(pos.coerceIn(0, layout.pages.size - 1)) } },
+            onAdd = { addPage(); pager.post { pager.snapTo(layout.pages.size - 1, false); pager.postDelayed({ managePages() }, 250) } },
+            onCancel = { closePages() })
+        root.addView(v, FrameLayout.LayoutParams(-1, -1)); pagesView = v
+        v.alpha = 0f; v.animate().alpha(1f).setDuration(Theme.ENTER).setInterpolator(Theme.EASE).start()
+    }
+    private fun closePages() { pagesView?.let { root.removeView(it) }; pagesView = null }
 
     /** A ready-made page of LIFE.OS widgets, laid out for the current grid. */
     private fun addDashboard() {
@@ -844,7 +887,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
             Actions.CONFIG -> openConfig(null)
             Actions.VAULT -> authenticate("Open vault") { drawer.open(vaultMode = true) }
             Actions.EDIT -> homeMenu(pager.current.coerceIn(0, (layout.pages.size - 1).coerceAtLeast(0)))
-            Actions.FIRST_PAGE -> if (prefs.homeMode == 0) pager.snapTo(0)
+            Actions.FIRST_PAGE -> if (prefs.homeMode == 0) pager.snapTo(homeIndex())
             Actions.TOGGLE_STATUS -> { prefs.statusBar = if (prefs.statusBar == 0) 1 else 0; applyStatusBar(); buildHome() }
             Actions.FEED -> openFeed()
             Actions.LIBRARY -> openLibrary()

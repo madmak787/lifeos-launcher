@@ -514,10 +514,33 @@ class Dock(ctx: Context) : ViewGroup(ctx) {
         shown.forEachIndexed { k, v ->
             if (insertAt >= 0 && k == insertAt) pos++
             val x = (s + sw * pos).toInt(); pos++
+            slide(v, x)
             v.layout(x, paddingTop, x + v.measuredWidth, height - paddingBottom)
         }
         if (gapFor in kids.indices) kids[gapFor].let { v -> v.layout(v.left, paddingTop, v.left + v.measuredWidth, height - paddingBottom) }
     }
+    /**
+     * Icons glide to their new place instead of jumping: when making room for a drop, closing a gap, or when the
+     * dock is rebuilt after a drop (positions are remembered per app across rebuilds).
+     */
+    private fun slide(v: View, newX: Int) {
+        val key = ((v as? AppIconView)?.let { it.item?.id?.toString() ?: it.entry.key } ?: (v as? FolderIconView)?.item?.id?.toString()) ?: return
+        val old = lastX[key]
+        val known = lastX.isNotEmpty()
+        lastX[key] = newX
+        if (old == null) {
+            // Just dropped into the dock: it settles in instead of popping up.
+            if (known && v.getTag(R_SETTLED) == null) { v.setTag(R_SETTLED, true); v.scaleX = 0.7f; v.scaleY = 0.7f; v.alpha = 0f; v.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(220).setInterpolator(Theme.EASE).start() }
+            return
+        }
+        val from = old - newX + v.translationX.toInt()
+        if (from == 0) return
+        v.animate().cancel()
+        v.translationX = from.toFloat()
+        v.animate().translationX(0f).setDuration(220).setInterpolator(Theme.EASE).start()
+    }
+    companion object { private val lastX = HashMap<String, Int>(); private const val R_SETTLED = 0x7f0b0e01 }
+
     override fun onDraw(c: Canvas) {
         if (background) c.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), Theme.r(28f), Theme.r(28f), bg)
         val sw = slotWidth()
