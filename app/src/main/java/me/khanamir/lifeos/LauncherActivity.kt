@@ -202,7 +202,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
     }
 
     override fun onResume() {
-        super.onResume(); resumed = true
+        super.onResume(); resumed = true; idleArm()
         if (prefs.rev != rev) { recreate(); return }
         applyRotation(); lastOrientation = resources.configuration.orientation
         repo.reloadAsync()
@@ -215,7 +215,23 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         applyStatusBar(); refreshWidgets(); updateBadges(); drawer.refresh(); homeRecents?.refresh(); if (notif.isOpen) notif.refreshAll()
         guide?.refresh()
     }
-    override fun onPause() { super.onPause(); gamesPage?.left(); resumed = false; drag.cancel(); media.onPause(); living.running = false }
+    override fun onPause() { super.onPause(); idleH.removeCallbacks(idleRun); gamesPage?.left(); resumed = false; drag.cancel(); media.onPause(); living.running = false }
+
+    // Snake when home is left alone ------------------------------------------------------------
+    // While music (not a video) plays and nobody touches the home screen for the chosen time, the snake opens.
+    private val idleH = android.os.Handler(android.os.Looper.getMainLooper())
+    private val idleRun = Runnable { idleCheck() }
+    private fun idleArm(delay: Long = prefs.snakeIdle * 1000L) { idleH.removeCallbacks(idleRun); if (prefs.snakeIdle > 0 && resumed) idleH.postDelayed(idleRun, delay) }
+    private fun idleCheck() {
+        if (!resumed || prefs.snakeIdle <= 0) return
+        // Not while you're arranging things.
+        if (resizing != null || pagesView != null || guide != null) { idleArm(); return }
+        val on = try { getSystemService(android.os.PowerManager::class.java)?.isInteractive == true } catch (e: Exception) { false }
+        if (on && me.khanamir.lifeos.standby.PlayingNow.music(this)) {
+            try { startActivity(Intent(this, me.khanamir.lifeos.standby.StandbyActivity::class.java).putExtra(me.khanamir.lifeos.standby.StandbyActivity.SNAKE, true)) } catch (e: Exception) {}
+        } else idleArm(5000)   // keep an eye out: music may start while home stays untouched
+    }
+    override fun onUserInteraction() { super.onUserInteraction(); idleArm() }
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
         super.onRequestPermissionsResult(code, perms, res)

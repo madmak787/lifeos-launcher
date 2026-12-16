@@ -349,6 +349,9 @@ class SettingsActivity : Activity() {
         row("DJ lights", listOf("Off", "Full-screen flood", "Beams")[prefs.djMode.coerceIn(0, 2)], "Flood: the whole screen glows a new colour on each beat and fades out, with the visualizer faintly on top (at most three flashes a second). Beams: sweeping lights behind it") {
             choose("DJ lights", listOf("Off", "Full-screen flood", "Beams"), prefs.djMode.coerceIn(0, 2)) { prefs.djMode = it } }
         if (me.khanamir.lifeos.feed.News.available(this)) toggle("Lyrics on the visualizer", prefs.snakeLyrics, "Time-synced lyrics in bold rainbow letters. The song title and artist are looked up on lrclib.net") { prefs.snakeLyrics = it }
+        val idleOpts = listOf(0 to "Off", 15 to "After 15 seconds", 30 to "After 30 seconds", 60 to "After 1 minute", 120 to "After 2 minutes", 300 to "After 5 minutes")
+        row("Snake when home is left alone", idleOpts.firstOrNull { it.first == prefs.snakeIdle }?.second ?: "After ${prefs.snakeIdle} seconds", "While music plays (not videos) and the LIFE.OS home screen is on but untouched, the snake opens by itself. Touch to go back. Android doesn't let LIFE.OS see touches inside other apps, so this works on the home screen") {
+            choose("Snake when home is left alone", idleOpts.map { it.second }, idleOpts.indexOfFirst { it.first == prefs.snakeIdle }.coerceAtLeast(0)) { prefs.snakeIdle = idleOpts[it].first } }
         toggle("Snake in standby when music plays", prefs.snakeAuto, "Opening standby shows the snake instead of the clock while something plays") { prefs.snakeAuto = it }
         toggle("Snake as screen saver when music plays", prefs.snakeDream, "While charging, if you use LIFE.OS standby as Android's screen saver") { prefs.snakeDream = it }
         toggle("Clock and song name", prefs.snakeClock) { prefs.snakeClock = it }

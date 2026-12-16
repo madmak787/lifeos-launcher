@@ -169,6 +169,19 @@ object PlayingNow {
             ?: if (Player.playing) Player.current?.let { "${it.title} · ${it.artist}" } else null
     } catch (e: Exception) { if (Player.playing) Player.current?.title else null }
     fun any(ctx: Context) = Player.playing || title(ctx) != null
+    /**
+     * Music (or a podcast) is playing, not a video: apps tag their sound as music, speech or movie, and a video
+     * player tags it movie. LIFE.OS's own player always counts. If the phone reports no sound details, a playing
+     * media session counts.
+     */
+    fun music(ctx: Context): Boolean {
+        if (Player.playing) return true
+        if (title(ctx) == null) return false
+        val cfgs = try { ctx.getSystemService(android.media.AudioManager::class.java)?.activePlaybackConfigurations.orEmpty() } catch (e: Exception) { emptyList() }
+        val media = cfgs.filter { it.audioAttributes.usage == android.media.AudioAttributes.USAGE_MEDIA }
+        if (media.isEmpty()) return cfgs.isEmpty()
+        return media.any { it.audioAttributes.contentType != android.media.AudioAttributes.CONTENT_TYPE_MOVIE }
+    }
     /** Artwork of what's playing, if the app shares it. */
     fun art(ctx: Context): android.graphics.Bitmap? = try {
         val msm = ctx.getSystemService(MediaSessionManager::class.java)

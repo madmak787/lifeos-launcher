@@ -78,6 +78,9 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Snake when home is left alone (v2.32.4)
+While music plays (not videos) and the LIFE.OS home screen is on but untouched, the snake opens by itself after the time you choose: 15 or 30 seconds, 1, 2 or 5 minutes, or off (Settings → snake section, 30 seconds by default). Touch it to go back. Videos are told apart by how the playing app tags its sound (music, speech or movie). It works on the home screen, because Android doesn't let a launcher see touches inside other apps.
+
 ### Pages overview and smooth dock (v2.32.3)
 Long-press the page dots (or Home menu → Pages) to see every home page as a picture: drag one to move it, tap ★ to choose the page LIFE.OS opens on and the Home button returns to, tap the bin to remove a page, tap a page to go there. Nothing changes until Done. Dock icons now glide to make room and a newly dropped app settles in.
 

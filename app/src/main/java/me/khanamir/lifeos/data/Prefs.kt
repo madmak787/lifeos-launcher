@@ -91,6 +91,7 @@ class Prefs private constructor(ctx: Context) {
     var snakeLyrics by b("snakeLyrics", true) // synced lyrics on the visualizer
     var snakeDream by b("snakeDream", true)
     var snakeAuto by b("snakeAuto", true)
+    var snakeIdle by i("snakeIdle", 30)   // seconds untouched on home while music plays before the snake opens; 0 = off
     var snakeClock by b("snakeClock", true)
     var mediaSplit by f("mediaSplit", 0.52f)
     var mediaSwap by b("mediaSwap", false)
