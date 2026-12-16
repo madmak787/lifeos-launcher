@@ -32,6 +32,25 @@ object Roms {
     fun sav(ctx: Context, r: Rom) = File(saveDir(ctx), r.key + ".sav")
     fun state(ctx: Context, r: Rom) = File(saveDir(ctx), r.key + ".state")
     fun resume(ctx: Context, r: Rom) = File(saveDir(ctx), r.key + ".resume")
+    /** Screenshot of where you left off, shown on the games shelf. */
+    fun thumb(ctx: Context, r: Rom) = File(saveDir(ctx), r.key + ".png")
+
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("nes", Context.MODE_PRIVATE)
+    fun played(ctx: Context, r: Rom) = prefs(ctx).getLong("played_" + r.key, 0L)
+    fun markPlayed(ctx: Context, r: Rom) = prefs(ctx).edit().putLong("played_" + r.key, System.currentTimeMillis()).apply()
+    fun last(ctx: Context): Rom? = all(ctx).filter { played(ctx, it) > 0 }.maxByOrNull { played(ctx, it) }
+
+    /** Renames an added game; its saves, screenshot and play time move with it. */
+    fun rename(ctx: Context, r: Rom, name: String): Boolean {
+        val f = r.file ?: return false
+        val clean = name.replace(Regex("[\\/:*?\"<>|]"), " ").trim().take(60).ifBlank { return false }
+        val to = File(romDir(ctx), "$clean.nes"); if (to.exists()) return false
+        if (!f.renameTo(to)) return false
+        val nr = user(ctx).firstOrNull { it.file == to } ?: return true
+        listOf(sav(ctx, r) to sav(ctx, nr), state(ctx, r) to state(ctx, nr), resume(ctx, r) to resume(ctx, nr), thumb(ctx, r) to thumb(ctx, nr)).forEach { (a, b) -> if (a.exists()) a.renameTo(b) }
+        val t = played(ctx, r); if (t > 0) prefs(ctx).edit().putLong("played_" + nr.key, t).remove("played_" + r.key).apply()
+        return true
+    }
 
     fun user(ctx: Context): List<Rom> = (romDir(ctx).listFiles() ?: emptyArray()).filter { it.name.endsWith(".nes", true) }.sortedBy { it.name.lowercase() }
         .map { Rom("u_" + it.nameWithoutExtension.replace(Regex("[^A-Za-z0-9_-]"), "_"), it.nameWithoutExtension, null, it) }
@@ -51,7 +70,7 @@ object Roms {
         m to (m in Mapper.SUPPORTED)
     } catch (e: Exception) { null }
 
-    fun delete(ctx: Context, r: Rom) { r.file?.delete(); sav(ctx, r).delete(); state(ctx, r).delete(); resume(ctx, r).delete() }
+    fun delete(ctx: Context, r: Rom) { r.file?.delete(); sav(ctx, r).delete(); state(ctx, r).delete(); resume(ctx, r).delete(); thumb(ctx, r).delete(); prefs(ctx).edit().remove("played_" + r.key).apply() }
 
     class Imported(val added: List<String>, val failed: List<String>)
 

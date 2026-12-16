@@ -78,8 +78,16 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Play page becomes an NES shelf, new controller (v2.38)
+- **The Play page is now just NES games**: Continue (a screenshot of where you left off and a Play button), Add game, Help, a library of cards sorted by Recent or A–Z, search once you have more than 8. Long-press a game to start over, rename, delete or read its licence. Everything works offline; added games stay through updates.
+- **The other games and their categories are gone** (Puzzle, Arcade and the 8-bit games), along with their code.
+- **Controller**, laid out for each orientation:
+  - Portrait: picture on top, then a bar with Save, Load, Fast and Menu, then the D-pad on the left and A/B with Turbo A/B above them on the right, Select and Start at the bottom.
+  - Landscape: picture full height in the middle; Save/Load and Fast/Menu at the top of the side columns, D-pad and buttons in the middle, Select and Start at the bottom.
+  - Touch areas are larger than the drawn buttons, a finger keeps its button while it moves, and you can roll between A and B. Button size: Small, Medium or Large (menu). Turbo presses 15 times a second.
+
 ### NES player (v2.37)
-**All games → NES** plays NES game files right in LIFE.OS.
+The Play page plays NES game files right in LIFE.OS.
 - **Emulator written for LIFE.OS** in Kotlin (`app/src/main/java/me/khanamir/lifeos/nes`): 6502 CPU with the unofficial opcodes, dot-by-dot picture chip, all five sound channels, cartridge boards 0, 1, 2, 3, 4 (MMC3), 7 and 66. Checked against the standard test ROMs: nestest (all 8,991 instructions match), blargg's instr_test (all 16), instr_timing, ppu_vbl_nmi basics and NMI control, sprite hit, OAM read, APU length and IRQ, and MMC3 clocking and details.
 - **Add game file**: pick a .nes (or a .zip with .nes files inside) from your phone. Files that aren't NES games are refused; games on boards it can't play yet are marked.
 - **Playing**: on-screen D-pad, A, B (slide between them to press both), Select and Start, in portrait or landscape. Game controllers and keyboards work. The menu has save and load state, restart, sound and fast forward. Games' own saves are kept, and leaving remembers where you were.

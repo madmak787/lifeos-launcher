@@ -286,7 +286,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
             feed.isOpen -> feed.back()
             media.isOpen -> media.back()
             library.isOpen -> library.back()
-            gamesPage?.closeLibrary() == true -> {}
+            gamesPage?.back() == true -> {}
             listHome?.closePanels() == true -> {}
             else -> if (prefs.homeMode == 0) pager.snapTo(homeIndex())
         }
@@ -413,12 +413,12 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         updateBadges()
     }
 
-    private var gamesPage: me.khanamir.lifeos.games.GamesPage? = null
+    private var gamesPage: me.khanamir.lifeos.nesui.NesPage? = null
     private var buddyPage: me.khanamir.lifeos.buddy.BuddyPage? = null
     private fun extraPages(): List<View> {
         val out = ArrayList<View>()
         val safe = me.khanamir.lifeos.Rescue.safe(this)
-        if (prefs.gamesPage && !safe) { if (gamesPage == null) gamesPage = me.khanamir.lifeos.games.GamesPage(this) } else gamesPage = null
+        if (prefs.gamesPage && !safe) { if (gamesPage == null) gamesPage = me.khanamir.lifeos.nesui.NesPage(this) } else gamesPage = null
         if (prefs.buddyPage && !safe) { if (buddyPage == null) buddyPage = me.khanamir.lifeos.buddy.BuddyPage(this) } else buddyPage = null
         // Order from Settings → Extra pages.
         val order = prefs.extraOrder.split(",").map { it.trim() }.let { if ("games" in it && "buddy" in it) it else listOf("games", "buddy") }
@@ -978,8 +978,8 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
-            "NES player" to "All games → NES: play .nes game files, add your own, a free game included, help inside",
-            "8-bit games and a game list" to "Pixel Run, Run & Gun, Star Blaster and Mine Climb; All games opens every game by kind",
+            "Play page: NES games" to "Continue where you left off, add your own .nes games, sort and search; works offline",
+            "New game controller" to "Bigger buttons laid out for portrait and landscape, Turbo A/B, quick Save, Load and Fast, button sizes",
             "New Control Center" to "Connections block, tall brightness and volume sliders, wide or small tiles, stacked notifications with inline reply and swipe to snooze",
             "Discover stays fresh" to "Ranked by freshness, New marks for stories since your last visit, pull down to refresh",
             "Tech news" to "TechCrunch, The Verge, Gadgets 360 and Ars Technica in Discover (Feed settings → Sources)",

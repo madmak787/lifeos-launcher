@@ -60,6 +60,9 @@ class NesActivity : Activity() {
     @Volatile private var fast = false
     @Volatile private var sound = true
     @Volatile private var keyButtons = 0
+    /** Quick Save (1) or Load (2) asked from the bar; done by the game thread between frames. */
+    @Volatile private var quick = 0
+    private var frameNo = 0L
     private var thread: Thread? = null
     private var track: AudioTrack? = null
     private val audio = ShortArray(4096); private var audioN = 0
@@ -79,6 +82,7 @@ class NesActivity : Activity() {
         setContentView(root)
         immersive()
         sound = getSharedPreferences("nes", MODE_PRIVATE).getBoolean("sound", true)
+        view.scale = getSharedPreferences("nes", MODE_PRIVATE).getFloat("ctlScale", 1f)
         open(intent?.getStringExtra(EXTRA_KEY))
     }
 
@@ -102,6 +106,7 @@ class NesActivity : Activity() {
             n.apu.sink = { s -> if (audioN < audio.size) audio[audioN++] = (s * 26000f).toInt().coerceIn(-32768, 32767).toShort() }
             nes = n
             view.title = r.title
+            Roms.markPlayed(this, r)
         } catch (e: Exception) { fail(e.message ?: "This game file couldn't be opened") }
     }
 
@@ -138,7 +143,15 @@ class NesActivity : Activity() {
             val out = ShortArray(2048)
             while (running) {
                 if (paused) { try { Thread.sleep(16) } catch (_: InterruptedException) {}; next = System.nanoTime(); continue }
-                n.pad1.buttons = view.buttons or keyButtons
+                // Turbo: pressed for 2 frames, released for 2 (15 presses a second)
+                frameNo++
+                n.pad1.buttons = view.buttons or keyButtons or (if ((frameNo / 2) % 2 == 0L) view.turbo else 0)
+                when (quick) {
+                    1 -> { quick = 0; val r = rom; val ok = r != null && try { Roms.state(this, r).writeBytes(n.saveState()); true } catch (e: Exception) { false }; runOnUiThread { Toast.makeText(this, if (ok) "Saved" else "Couldn't save", Toast.LENGTH_SHORT).show() } }
+                    2 -> { quick = 0; val r = rom; val f = r?.let { Roms.state(this, it) }
+                        val msg = if (f == null || !f.exists()) "Nothing saved yet · tap Save first" else try { n.loadState(f.readBytes()); "Loaded" } catch (e: Exception) { "That save is from an older version" }
+                        runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() } }
+                }
                 audioN = 0
                 val frames = if (fast) 3 else 1
                 try { repeat(frames) { n.runFrame() } } catch (e: Exception) { me.khanamir.lifeos.data.Diag.caught("nes", e); running = false; break }
@@ -172,13 +185,18 @@ class NesActivity : Activity() {
         val n = nes ?: return; val r = rom ?: return
         try { if (n.hasBattery) Roms.sav(this, r).writeBytes(n.sram()) } catch (_: Exception) {}
         try { Roms.resume(this, r).writeBytes(n.saveState()) } catch (_: Exception) {}
+        // Screenshot for the games shelf
+        try {
+            val b = Bitmap.createBitmap(256, 240, Bitmap.Config.ARGB_8888); b.setPixels(n.ppu.screen, 0, 256, 0, 0, 256, 240)
+            java.io.FileOutputStream(Roms.thumb(this, r)).use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        } catch (_: Exception) {}
     }
 
     override fun onResume() { super.onResume(); if (intent?.action != ACTION_IMPORT) { immersive(); if (menu == null) paused = false; start() } }
     override fun onPause() { super.onPause(); stop(); persist() }
     override fun onDestroy() { super.onDestroy(); stop(); track?.release(); track = null }
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) immersive() }
-    override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); view.requestLayout(); view.invalidate() }
+    override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); if (::view.isInitialized) { view.requestLayout(); view.invalidate() } }
 
     @Suppress("DEPRECATION")
     private fun immersive() {
@@ -206,12 +224,28 @@ class NesActivity : Activity() {
         item("Save state") { nes?.let { try { Roms.state(this, r).writeBytes(it.saveState()); Toast.makeText(this, "Saved", Toast.LENGTH_SHORT).show() } catch (e: Exception) { Toast.makeText(this, "Couldn't save", Toast.LENGTH_SHORT).show() } }; closeMenu() }
         if (Roms.state(this, r).exists()) item("Load state") { nes?.let { try { it.loadState(Roms.state(this, r).readBytes()); Toast.makeText(this, "Loaded", Toast.LENGTH_SHORT).show() } catch (e: Exception) { Toast.makeText(this, "That save is from an older version", Toast.LENGTH_SHORT).show() } }; closeMenu() }
         item("Restart") { Roms.resume(this, r).delete(); nes?.reset(); closeMenu() }
+        item("Help") { closeMenu(); paused = true; showHelp() }
         item("Sound: " + if (sound) "on" else "off") { sound = !sound; getSharedPreferences("nes", MODE_PRIVATE).edit().putBoolean("sound", sound).apply(); track?.setVolume(if (sound) 1f else 0f); closeMenu(); openMenu() }
-        item("Fast forward: " + if (fast) "on" else "off") { fast = !fast; closeMenu() }
+        item("Fast forward: " + if (fast) "on" else "off") { fast = !fast; view.invalidate(); closeMenu() }
+        val sizes = listOf(0.85f to "Small", 1f to "Medium", 1.15f to "Large")
+        item("Button size: " + (sizes.firstOrNull { abs(it.first - view.scale) < 0.01f }?.second ?: "Medium")) {
+            val i = sizes.indexOfFirst { abs(it.first - view.scale) < 0.01f }.let { if (it < 0) 1 else it }
+            view.scale = sizes[(i + 1) % sizes.size].first; getSharedPreferences("nes", MODE_PRIVATE).edit().putFloat("ctlScale", view.scale).apply()
+            view.layout(); closeMenu(); openMenu()
+        }
         item("Quit") { closeMenu(); finish() }
         dim.addView(card, FrameLayout.LayoutParams(Theme.dpi(300), -2, Gravity.CENTER))
         root.addView(dim, FrameLayout.LayoutParams(-1, -1))
         menu = dim
+    }
+    private fun showHelp() {
+        val host = FrameLayout(this)
+        root.addView(host, FrameLayout.LayoutParams(-1, -1))
+        NesPage.help(this, host)
+        // When the sheet closes, take the host away and carry on.
+        host.viewTreeObserver.addOnGlobalLayoutListener(object : android.view.ViewTreeObserver.OnGlobalLayoutListener {
+            override fun onGlobalLayout() { if (host.childCount == 0) { host.viewTreeObserver.removeOnGlobalLayoutListener(this); root.removeView(host); paused = false; immersive() } }
+        })
     }
     private fun closeMenu() { menu?.let { root.removeView(it) }; menu = null; paused = false; immersive() }
 
@@ -270,8 +304,16 @@ class NesActivity : Activity() {
     }
 
     // ---- Screen and on-screen controller ----
+    /**
+     * Game picture plus controls. Portrait: picture on top, then a bar (Save, Load, Fast, Menu), then D-pad on the
+     * left and A/B with Turbo above them on the right, Select/Start centred below. Landscape: picture full height
+     * in the middle, controls in the side columns. Touch areas are larger than the drawn buttons; a finger keeps
+     * its control while it moves, and can roll between A and B.
+     */
     inner class NesView(ctx: Context) : View(ctx) {
         @Volatile var buttons = 0
+        /** A/B held on the turbo buttons: the thread presses and releases them rapidly. */
+        @Volatile var turbo = 0
         var title = ""
         private val bmp = Bitmap.createBitmap(256, 240, Bitmap.Config.ARGB_8888)
         private val px = Paint().apply { isFilterBitmap = false }
@@ -279,66 +321,95 @@ class NesActivity : Activity() {
         private val ink = Paint(Paint.ANTI_ALIAS_FLAG)
         private val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Type.semibold }
         private val path = Path()
-        // Controls (centres and radii in pixels)
         private var dpX = 0f; private var dpY = 0f; private var dpR = 0f
         private var aX = 0f; private var aY = 0f; private var bX = 0f; private var bY = 0f; private var btnR = 0f
-        private val selR = RectF(); private val startR = RectF(); private val menuR = RectF()
-        private val owner = HashMap<Int, Int>()    // pointer → control (1 dpad, 2 A, 3 B, 4 select, 5 start, 6 menu)
-        private var dpBits = 0
+        private var taX = 0f; private var taY = 0f; private var tbX = 0f; private var tbY = 0f; private var tR = 0f
+        private val selR = RectF(); private val startR = RectF()
+        private val bar = Array(4) { RectF() }          // Save, Load, Fast, Menu
+        private val barLabel = arrayOf("Save", "Load", "Fast", "Menu")
+        private val owner = HashMap<Int, Int>()          // pointer → 1 dpad, 2 A, 3 B, 4 select, 5 start, 7 turbo A, 8 turbo B
+        private var land = false
+        var scale = 1f
 
-        override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
-            val land = w > h
-            val aspect = 256f * 8f / 7f / 240f     // NES pixels are a little wider than tall
+        override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) = layout(w, h)
+
+        fun layout(w: Int = width, h: Int = height) {
+            if (w == 0 || h == 0) return
+            land = w > h
+            val aspect = 256f * 8f / 7f / 240f
+            val k = scale
             if (land) {
-                val gh = h.toFloat(); val gw = gh * aspect
-                dst.set((w - gw) / 2, 0f, (w + gw) / 2, gh)
-                val side = ((w - gw) / 2).coerceAtLeast(Theme.dp(150))
-                dpR = minOf(side * 0.36f, Theme.dp(74)); dpX = side / 2; dpY = h * 0.62f
-                btnR = minOf(side * 0.17f, Theme.dp(38)); aX = w - side * 0.28f; aY = h * 0.56f; bX = w - side * 0.68f; bY = h * 0.70f
-                val sw = Theme.dp(64); val sh = Theme.dp(28)
-                selR.set(dpX - sw / 2, h - Theme.dp(14) - sh, dpX + sw / 2, h - Theme.dp(14)); startR.set(w - side / 2 - sw / 2, h - Theme.dp(14) - sh, w - side / 2 + sw / 2, h - Theme.dp(14))
-                menuR.set(w - Theme.dp(64), Theme.dp(14), w - Theme.dp(14), Theme.dp(46))
+                val gh = h.toFloat(); var gw = gh * aspect
+                var side = (w - gw) / 2
+                if (side < Theme.dp(170)) { side = Theme.dp(170); gw = (w - 2 * side).coerceAtLeast(w * 0.5f) }
+                val gh2 = minOf(gh, gw / aspect); dst.set((w - gw) / 2, (h - gh2) / 2, (w + gw) / 2, (h + gh2) / 2)
+                // Bar: Save/Load at the top of the left column, Fast/Menu at the top of the right
+                val bw = minOf(side * 0.42f, Theme.dp(84)); val bh = Theme.dp(38); val by = Theme.dp(18)
+                bar[0].set(side / 2 - bw - Theme.dp(4), by, side / 2 - Theme.dp(4), by + bh); bar[1].set(side / 2 + Theme.dp(4), by, side / 2 + bw + Theme.dp(4), by + bh)
+                bar[2].set(w - side / 2 - bw - Theme.dp(4), by, w - side / 2 - Theme.dp(4), by + bh); bar[3].set(w - side / 2 + Theme.dp(4), by, w - side / 2 + bw + Theme.dp(4), by + bh)
+                dpR = minOf(side * 0.40f, h * 0.25f, Theme.dp(100)) * k; dpX = side / 2; dpY = h * 0.56f
+                btnR = minOf(side * 0.16f, h * 0.10f, Theme.dp(46)) * k
+                aX = w - side * 0.26f; aY = h * 0.56f; bX = w - side * 0.70f; bY = h * 0.66f
+                tR = btnR * 0.64f; taX = aX; taY = aY - btnR * 1.85f; tbX = bX; tbY = bY - btnR * 1.85f
+                val sw = minOf(side * 0.5f, Theme.dp(92)); val sh = Theme.dp(36); val sy = h - Theme.dp(20) - sh
+                selR.set(side / 2 - sw / 2, sy, side / 2 + sw / 2, sy + sh); startR.set(w - side / 2 - sw / 2, sy, w - side / 2 + sw / 2, sy + sh)
             } else {
-                val top = Theme.dp(36); val gw = w.toFloat(); val gh = gw / aspect
+                val top = Theme.dp(30); val gw = w.toFloat(); val gh = gw / aspect
                 dst.set(0f, top, gw, top + gh)
-                val area = h - dst.bottom
-                dpR = minOf(w * 0.2f, area * 0.28f, Theme.dp(84)); dpX = Theme.dp(26) + dpR; dpY = dst.bottom + area * 0.42f
-                btnR = minOf(w * 0.1f, Theme.dp(42)); aX = w - Theme.dp(26) - btnR; aY = dpY - btnR * 0.6f; bX = aX - btnR * 2.4f; bY = dpY + btnR * 0.6f
-                val sw = Theme.dp(72); val sh = Theme.dp(30); val sy = dst.bottom + area * 0.82f
+                val bh = Theme.dp(40); val by = dst.bottom + Theme.dp(12); val gap = Theme.dp(8); val bw = (w - Theme.dp(32) - gap * 3) / 4f
+                for (i in 0 until 4) { val x = Theme.dp(16) + i * (bw + gap); bar[i].set(x, by, x + bw, by + bh) }
+                val areaTop = by + bh + Theme.dp(8); val sh = Theme.dp(38)
+                val areaBottom = h - Theme.dp(24) - sh - Theme.dp(14)
+                val area = (areaBottom - areaTop).coerceAtLeast(Theme.dp(160))
+                val cy = areaTop + area * 0.52f
+                dpR = minOf(w * 0.18f, area * 0.38f, Theme.dp(92)) * k; dpX = Theme.dp(22) + dpR; dpY = cy
+                btnR = minOf(w * 0.095f, area * 0.16f, Theme.dp(44)) * k
+                aX = w - Theme.dp(22) - btnR; aY = cy + btnR * 0.15f; bX = aX - btnR * 2.2f; bY = cy + btnR * 0.95f
+                tR = btnR * 0.64f; taX = aX; taY = aY - btnR * 1.9f; tbX = bX; tbY = bY - btnR * 1.9f
+                val sw = Theme.dp(96); val sy = h - Theme.dp(24) - sh
                 selR.set(w / 2f - sw - Theme.dp(8), sy, w / 2f - Theme.dp(8), sy + sh); startR.set(w / 2f + Theme.dp(8), sy, w / 2f + sw + Theme.dp(8), sy + sh)
-                menuR.set(w - Theme.dp(78), dst.bottom + Theme.dp(10), w - Theme.dp(16), dst.bottom + Theme.dp(40))
             }
+            invalidate()
         }
 
         override fun onDraw(c: Canvas) {
             synchronized(lock) { bmp.setPixels(pixels, 0, 256, 0, 0, 256, 240) }
             c.drawBitmap(bmp, null, dst, px)
-            val land = width > height
-            if (!land) { txt.color = 0xFF8C8FA8.toInt(); txt.textSize = Theme.dp(13); txt.textAlign = Paint.Align.LEFT; c.drawText(title, Theme.dp(16), Theme.dp(24), txt); txt.textAlign = Paint.Align.CENTER }
-            val idle = if (land) 0x40FFFFFF else 0x30FFFFFF; val on = 0x90FFFFFF.toInt()
-            // D-pad: a rounded cross; pressed arms light up
-            val arm = dpR * 0.36f
+            val idle = 0x33FFFFFF; val on = 0x99FFFFFF.toInt(); val label = 0xDDFFFFFF.toInt(); val dark = 0xFF14152A.toInt()
+            // Bar
+            for (i in 0 until 4) {
+                val r = bar[i]; val lit = i == 2 && fast
+                ink.color = if (lit) on else 0x26FFFFFF; c.drawRoundRect(r, r.height() / 2, r.height() / 2, ink)
+                txt.color = if (lit) dark else label; txt.textSize = Theme.dp(14)
+                val f = txt.fontMetrics; c.drawText(if (i == 2) (if (fast) "Fast ×3" else "Fast") else barLabel[i], r.centerX(), r.centerY() - (f.ascent + f.descent) / 2, txt)
+            }
+            // D-pad: a rounded cross with arrows; pressed arms light up
+            val arm = dpR * 0.37f; val rr = arm * 0.45f
             ink.color = idle
-            c.drawRoundRect(dpX - dpR, dpY - arm, dpX + dpR, dpY + arm, arm * 0.5f, arm * 0.5f, ink)
-            c.drawRoundRect(dpX - arm, dpY - dpR, dpX + arm, dpY + dpR, arm * 0.5f, arm * 0.5f, ink)
+            c.drawRoundRect(dpX - dpR, dpY - arm, dpX + dpR, dpY + arm, rr, rr, ink); c.drawRoundRect(dpX - arm, dpY - dpR, dpX + arm, dpY + dpR, rr, rr, ink)
             ink.color = on
-            if (buttons and Pad.UP != 0) c.drawRoundRect(dpX - arm, dpY - dpR, dpX + arm, dpY - arm, arm * 0.5f, arm * 0.5f, ink)
-            if (buttons and Pad.DOWN != 0) c.drawRoundRect(dpX - arm, dpY + arm, dpX + arm, dpY + dpR, arm * 0.5f, arm * 0.5f, ink)
-            if (buttons and Pad.LEFT != 0) c.drawRoundRect(dpX - dpR, dpY - arm, dpX - arm, dpY + arm, arm * 0.5f, arm * 0.5f, ink)
-            if (buttons and Pad.RIGHT != 0) c.drawRoundRect(dpX + arm, dpY - arm, dpX + dpR, dpY + arm, arm * 0.5f, arm * 0.5f, ink)
-            ink.color = 0x60000000; for (k in 0..3) { val a = k * Math.PI / 2; tri(c, (dpX + Math.cos(a) * dpR * 0.68f).toFloat(), (dpY - Math.sin(a) * dpR * 0.68f).toFloat(), arm * 0.42f, a) }
-            fun round(x: Float, y: Float, label: String, pressed: Boolean) {
-                ink.color = if (pressed) on else idle; c.drawCircle(x, y, btnR, ink)
-                txt.color = if (pressed) 0xFF1B1B2F.toInt() else 0xCCFFFFFF.toInt(); txt.textSize = btnR * 0.7f
-                val f = txt.fontMetrics; c.drawText(label, x, y - (f.ascent + f.descent) / 2, txt)
+            if (buttons and Pad.UP != 0) c.drawRoundRect(dpX - arm, dpY - dpR, dpX + arm, dpY - arm * 0.6f, rr, rr, ink)
+            if (buttons and Pad.DOWN != 0) c.drawRoundRect(dpX - arm, dpY + arm * 0.6f, dpX + arm, dpY + dpR, rr, rr, ink)
+            if (buttons and Pad.LEFT != 0) c.drawRoundRect(dpX - dpR, dpY - arm, dpX - arm * 0.6f, dpY + arm, rr, rr, ink)
+            if (buttons and Pad.RIGHT != 0) c.drawRoundRect(dpX + arm * 0.6f, dpY - arm, dpX + dpR, dpY + arm, rr, rr, ink)
+            for (k in 0..3) {
+                val bit = intArrayOf(Pad.RIGHT, Pad.UP, Pad.LEFT, Pad.DOWN)[k]
+                ink.color = if (buttons and bit != 0) dark else 0x99FFFFFF.toInt()
+                val a = k * Math.PI / 2; tri(c, (dpX + Math.cos(a) * dpR * 0.68f).toFloat(), (dpY - Math.sin(a) * dpR * 0.68f).toFloat(), arm * 0.40f, a)
             }
-            round(bX, bY, "B", buttons and Pad.B != 0); round(aX, aY, "A", buttons and Pad.A != 0)
-            fun pill(r: RectF, label: String, pressed: Boolean) {
+            fun round(x: Float, y: Float, r: Float, l: String, pressed: Boolean, size: Float) {
+                ink.color = if (pressed) on else idle; c.drawCircle(x, y, r, ink)
+                txt.color = if (pressed) dark else label; txt.textSize = size
+                val f = txt.fontMetrics; c.drawText(l, x, y - (f.ascent + f.descent) / 2, txt)
+            }
+            round(tbX, tbY, tR, "TB", turbo and Pad.B != 0, tR * 0.62f); round(taX, taY, tR, "TA", turbo and Pad.A != 0, tR * 0.62f)
+            round(bX, bY, btnR, "B", buttons and Pad.B != 0, btnR * 0.72f); round(aX, aY, btnR, "A", buttons and Pad.A != 0, btnR * 0.72f)
+            fun pill(r: RectF, l: String, pressed: Boolean) {
                 ink.color = if (pressed) on else idle; c.drawRoundRect(r, r.height() / 2, r.height() / 2, ink)
-                txt.color = if (pressed) 0xFF1B1B2F.toInt() else 0xCCFFFFFF.toInt(); txt.textSize = r.height() * 0.42f
-                val f = txt.fontMetrics; c.drawText(label, r.centerX(), r.centerY() - (f.ascent + f.descent) / 2, txt)
+                txt.color = if (pressed) dark else label; txt.textSize = Theme.dp(13)
+                val f = txt.fontMetrics; c.drawText(l, r.centerX(), r.centerY() - (f.ascent + f.descent) / 2, txt)
             }
-            pill(selR, "SELECT", buttons and Pad.SELECT != 0); pill(startR, "START", buttons and Pad.START != 0); pill(menuR, "MENU", false)
+            pill(selR, "SELECT", buttons and Pad.SELECT != 0); pill(startR, "START", buttons and Pad.START != 0)
         }
         private fun tri(c: Canvas, x: Float, y: Float, s: Float, ang: Double) {
             path.reset()
@@ -347,55 +418,61 @@ class NesActivity : Activity() {
             c.drawPath(path, ink)
         }
 
+        private fun near(x: Float, y: Float, cx: Float, cy: Float, r: Float) = hypot(x - cx, y - cy) < r
         private fun target(x: Float, y: Float): Int {
-            if (hypot(x - dpX, y - dpY) < dpR * 1.35f) return 1
-            val da = hypot(x - aX, y - aY); val db = hypot(x - bX, y - bY)
-            if (minOf(da, db) < btnR * 1.45f) return if (da < db) 2 else 3
-            if (selR.contains(x, y) || hypot(x - selR.centerX(), y - selR.centerY()) < Theme.dp(34)) return 4
-            if (startR.contains(x, y) || hypot(x - startR.centerX(), y - startR.centerY()) < Theme.dp(34)) return 5
-            if (menuR.contains(x, y)) return 6
+            for (i in 0 until 4) { val r = RectF(bar[i]); r.inset(-Theme.dp(4), -Theme.dp(8)); if (r.contains(x, y)) return 10 + i }
+            val rr = RectF(selR); rr.inset(-Theme.dp(10), -Theme.dp(12)); if (rr.contains(x, y)) return 4
+            rr.set(startR); rr.inset(-Theme.dp(10), -Theme.dp(12)); if (rr.contains(x, y)) return 5
+            // Nearest action button, with generous reach
+            val cands = listOf(Triple(2, hypot(x - aX, y - aY), btnR * 1.5f), Triple(3, hypot(x - bX, y - bY), btnR * 1.5f), Triple(7, hypot(x - taX, y - taY), tR * 1.5f), Triple(8, hypot(x - tbX, y - tbY), tR * 1.5f))
+            cands.filter { it.second < it.third }.minByOrNull { it.second / it.third }?.let { return it.first }
+            // The D-pad takes anything on its side near it
+            if (near(x, y, dpX, dpY, dpR * 1.6f)) return 1
             return 0
         }
         private fun dpad(x: Float, y: Float): Int {
             val dx = x - dpX; val dy = y - dpY
-            if (hypot(dx, dy) < dpR * 0.18f) return 0
+            if (hypot(dx, dy) < dpR * 0.16f) return 0
             val a = Math.toDegrees(atan2(-dy.toDouble(), dx.toDouble())).let { if (it < 0) it + 360 else it }
             var b = 0
-            if (a < 67.5 || a > 292.5) b = b or Pad.RIGHT
-            if (a in 22.5..157.5) b = b or Pad.UP
-            if (a in 112.5..247.5) b = b or Pad.LEFT
-            if (a in 202.5..337.5) b = b or Pad.DOWN
+            if (a < 60 || a > 300) b = b or Pad.RIGHT
+            if (a in 30.0..150.0) b = b or Pad.UP
+            if (a in 120.0..240.0) b = b or Pad.LEFT
+            if (a in 210.0..330.0) b = b or Pad.DOWN
             return b
         }
         private fun recompute(e: MotionEvent) {
-            var b = 0; dpBits = 0
+            var b = 0; var t = 0
             for (i in 0 until e.pointerCount) {
-                val id = e.getPointerId(i)
                 if (e.actionMasked == MotionEvent.ACTION_POINTER_UP && i == e.actionIndex) continue
                 if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) continue
-                var t = owner[id] ?: continue
-                // A finger can roll between A and B (both when between them, like pressing both).
-                if (t == 2 || t == 3) {
-                    val x = e.getX(i); val y = e.getY(i)
+                var o = owner[e.getPointerId(i)] ?: continue
+                val x = e.getX(i); val y = e.getY(i)
+                if (o == 2 || o == 3) {
                     val da = hypot(x - aX, y - aY); val db = hypot(x - bX, y - bY)
-                    if (da < btnR * 1.45f && db < btnR * 1.45f && abs(da - db) < btnR * 0.5f) { b = b or Pad.A or Pad.B; continue }
-                    if (da < btnR * 1.6f || db < btnR * 1.6f) t = if (da < db) 2 else 3
+                    if (da < btnR * 1.5f && db < btnR * 1.5f && abs(da - db) < btnR * 0.55f) { b = b or Pad.A or Pad.B; continue }
+                    if (da < btnR * 1.8f || db < btnR * 1.8f) o = if (da < db) 2 else 3
                 }
-                when (t) { 1 -> { val d = dpad(e.getX(i), e.getY(i)); dpBits = d; b = b or d }; 2 -> b = b or Pad.A; 3 -> b = b or Pad.B; 4 -> b = b or Pad.SELECT; 5 -> b = b or Pad.START }
+                when (o) { 1 -> b = b or dpad(x, y); 2 -> b = b or Pad.A; 3 -> b = b or Pad.B; 4 -> b = b or Pad.SELECT; 5 -> b = b or Pad.START; 7 -> t = t or Pad.A; 8 -> t = t or Pad.B }
             }
-            if (b and buttons.inv() != 0) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-            if (b != buttons) { buttons = b; invalidate() }
+            if ((b and buttons.inv()) != 0 || (t and turbo.inv()) != 0) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            if (b != buttons || t != turbo) { buttons = b; turbo = t; invalidate() }
         }
 
         override fun onTouchEvent(e: MotionEvent): Boolean {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
-                    val i = e.actionIndex; val t = target(e.getX(i), e.getY(i))
-                    if (t == 6) { openMenu(); return true }
-                    if (t != 0) owner[e.getPointerId(i)] = t
+                    val i = e.actionIndex; val tg = target(e.getX(i), e.getY(i))
+                    when (tg) {
+                        10 -> { performHapticFeedback(HapticFeedbackConstants.CONFIRM); quick = 1; return true }
+                        11 -> { performHapticFeedback(HapticFeedbackConstants.CONFIRM); quick = 2; return true }
+                        12 -> { fast = !fast; performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); invalidate(); return true }
+                        13 -> { openMenu(); return true }
+                    }
+                    if (tg != 0) owner[e.getPointerId(i)] = tg
                 }
                 MotionEvent.ACTION_POINTER_UP -> { recompute(e); owner.remove(e.getPointerId(e.actionIndex)); return true }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { owner.clear(); buttons = 0; invalidate(); return true }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { owner.clear(); buttons = 0; turbo = 0; invalidate(); return true }
             }
             recompute(e)
             return true
