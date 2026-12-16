@@ -976,11 +976,11 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
-            "Life Text" to "Messages sorted for you, in the separate Messages download (see Settings → Messages)",
-            "Life Call" to "Calls and keypad on one screen, search on top; your caller clips on the call screen",
-            "Spam and telemarketers" to "Allow, warn, silence or block, per kind of call: 140 series, international, private, unknown, your list",
-            "Pompom" to "Transparent page: just the panda and his shadow",
-            "Caller screen" to "Your clips, random or per contact, now also on the LIFE.OS call screen",
+            "Discover stays fresh" to "Ranked by freshness, New marks for stories since your last visit, pull down to refresh",
+            "Tech news" to "TechCrunch, The Verge, Gadgets 360 and Ars Technica in Discover (Feed settings → Sources)",
+            "Seven new games" to "2048, Mines, Memory, Lights out, Slide puzzle, Brick breaker and Hop",
+            "Pompom" to "Throw him off the top of the screen; his shadow now shows on dark wallpapers",
+            "Life Call and Life Text" to "Your dialer and messages, with spam and telemarketer controls",
         ).forEach { (t, d) -> s.item(t, d) {} }
         s.button("Setup guide") { Sheet.back(root); openGuide() }.button("Got it", primary = true) { Sheet.back(root) }.show()
     }

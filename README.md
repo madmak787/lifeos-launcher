@@ -78,6 +78,14 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Discover stays fresh (v2.34)
+Discover used to show the same stories for days, because it asked for slow lists (dev.to's top of the week, GitHub's most-starred repos of the week) and sorted by points. Now:
+- **Fresher sources**: dev.to rising and today's top (plus the last two days per tag), GitHub repos made in the last two days, Lobsters' newest alongside its hottest, and a new **Tech news** source read from the public feeds of TechCrunch, The Verge, Gadgets 360 and Ars Technica (each can fail on its own).
+- **Ranked by freshness**: like Hacker News, interest divided by age, with points compared only within each source so GitHub stars don't outweigh everything.
+- **New to you**: stories that arrived since your last visit are marked New, counted in the header and gathered under a New chip. Stories you saw before sink; opened ones grey out and sink further. This history stays on the phone and is pruned after 21 days.
+- **Refreshing**: pull down to refresh; Discover fetches again whenever the list is over 10 minutes old. If new stories arrive while you're scrolled down, a "new stories" pill offers them instead of moving the list under your finger. A source that fails keeps its last stories.
+- **Top stories** shows real pictures only (GitHub previews are text cards), at most two per source.
+
 ### Seven new games and Pompom fixes (v2.33)
 **New games**: 2048 (swipe, reach the target tile), Mines (tap to open, hold to flag; the first tap is always safe), Memory (find the pairs within the moves), Lights out (always solvable, with a hint), Slide puzzle (3×3 up to 5×5, always solvable), Brick breaker (drag the paddle; tougher bricks later) and Hop (tap to flap through the gaps). 18 games in all, each with levels that get harder; the header shows your best level. Their rules are tested in CI.
 

@@ -250,7 +250,7 @@ class SettingsActivity : Activity() {
                 me.khanamir.lifeos.widgets.Utility.scheduleAlerts(this)
             }
             toggle("News feed", prefs.feedOn) { prefs.feedOn = it }
-            row("dev.to tags", prefs.feedTags, "Comma separated; the first four are fetched") {
+            row("dev.to tags", prefs.feedTags, "Comma separated; the first five are fetched") {
                 Sheet(root).title("dev.to tags").input("react, nextjs, laravel", prefs.feedTags) { prefs.feedTags = it; changed() }.show() }
             toggle("World trends in Trending", prefs.trendsWorld, "Google's trending searches and Wikipedia's news and most-read, below the tech trends") { prefs.trendsWorld = it }
             row("Trending country", prefs.trendsGeo, "Two-letter code for Google's trending searches: IN, AE, US, GB…") {

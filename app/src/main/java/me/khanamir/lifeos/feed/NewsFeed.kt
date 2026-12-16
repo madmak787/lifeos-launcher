@@ -58,10 +58,21 @@ class Story(
     }
 }
 
-/** Lists come only from these four public APIs, and only while the feed is open. No account, no identifiers. */
+/** Lists come only from these public APIs and feeds, and only while the feed is open. No account, no identifiers. */
 object News {
-    val HOSTS = setOf("dev.to", "hn.algolia.com", "api.github.com", "lobste.rs", "www.reddit.com")
-    val SOURCES = linkedMapOf("devto" to "dev.to", "hn" to "Hacker News", "github" to "GitHub", "lobsters" to "Lobsters", "reddit" to "Reddit")
+    /** Tech news outlets read from their public RSS/Atom feeds. Each one fails on its own without hiding the rest. */
+    val TECH = linkedMapOf(
+        "TechCrunch" to "https://techcrunch.com/feed/",
+        "The Verge" to "https://www.theverge.com/rss/index.xml",
+        "Gadgets 360" to "https://feeds.feedburner.com/gadgets360-latest",
+        "Ars Technica" to "https://feeds.arstechnica.com/arstechnica/index",
+    )
+    val HOSTS = setOf("dev.to", "hn.algolia.com", "api.github.com", "lobste.rs", "www.reddit.com") + TECH.values.map { java.net.URL(it).host }
+    val SOURCES = linkedMapOf("devto" to "dev.to", "hn" to "Hacker News", "github" to "GitHub", "lobsters" to "Lobsters", "reddit" to "Reddit", "tech" to "Tech news")
+    /** Reuse a recent list for this long; after that, opening Discover fetches again. */
+    const val FRESH_FOR = 10 * 60_000L
+    /** How many stories the last fetch brought that this phone hadn't shown before. */
+    @Volatile var added = 0; private set
 
     private val exec = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
@@ -82,26 +93,44 @@ object News {
 
     fun refresh(ctx: Context, force: Boolean, done: () -> Unit) {
         if (!available(ctx) || loading) return
-        if (!force && System.currentTimeMillis() - fetchedAt < 30 * 60_000L && stories.isNotEmpty()) return
+        if (!force && System.currentTimeMillis() - fetchedAt < FRESH_FOR && stories.isNotEmpty()) return
         loading = true; error = null
         val p = Prefs.get(ctx)
+        if (!p.feedTechAdded) { p.feedTechAdded = true; p.feedSources = p.feedSources + "tech" }   // new source, on once for everyone
         val on = p.feedSources; val tags = p.feedTags.split(",").map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        val before = stories
         exec.execute {
-            val out = ArrayList<List<Story>>(); var failures = 0
-            if ("devto" in on) try { out.add(devto(tags)) } catch (e: Exception) { failures++ }
-            if ("hn" in on) try { out.add(hn()) } catch (e: Exception) { failures++ }
-            if ("github" in on) try { out.add(github()) } catch (e: Exception) { failures++ }
-            if ("lobsters" in on) try { out.add(lobsters()) } catch (e: Exception) { failures++ }
-            if ("reddit" in on) try { out.add(reddit(p.feedSubs)) } catch (e: Exception) { failures++ }
+            val out = ArrayList<List<Story>>(); val failed = HashSet<String>()
+            fun take(key: String, name: String, f: () -> List<Story>) {
+                if (key !in on) return
+                try { out.add(f()) } catch (e: Exception) { failed.add(name) }
+            }
+            take("devto", "dev.to") { devto(tags) }
+            take("hn", "Hacker News") { hn() }
+            take("github", "GitHub") { github() }
+            take("lobsters", "Lobsters") { lobsters() }
+            take("reddit", "Reddit") { reddit(p.feedSubs) }
+            take("tech", "Tech news") { tech() }
+            // A source that failed this time keeps its last stories (up to 3 days old) instead of vanishing.
+            val now = System.currentTimeMillis()
+            val kept = HashSet<String>()
+            failed.forEach { name -> before.filter { it.source == name && (it.time == 0L || now - it.time < 3 * 86_400_000L) }.takeIf { it.isNotEmpty() }?.let { out.add(it); kept.add(name) } }
             val mixed = ArrayList<Story>(); val seen = HashSet<String>(); var i = 0
-            while (out.any { i < it.size }) { out.forEach { l -> l.getOrNull(i)?.let { if (seen.add(it.url)) mixed.add(it) } }; i++ }
+            while (out.any { i < it.size }) { out.forEach { l -> l.getOrNull(i)?.let { if (it.title.isNotBlank() && seen.add(it.url)) mixed.add(it) } }; i++ }
             main.post {
                 loading = false
                 if (mixed.isNotEmpty()) {
                     stories = mixed; fetchedAt = System.currentTimeMillis()
+                    added = Seen.note(ctx, mixed, fetchedAt)
                     try { cacheFile(ctx).writeText(JSONObject().put("at", fetchedAt).put("items", JSONArray(mixed.map { it.json() })).toString()) } catch (_: Exception) {}
+                } else added = 0
+                error = when {
+                    mixed.isEmpty() && failed.isNotEmpty() -> "Couldn't reach the news sources. Check your connection."
+                    kept.isNotEmpty() -> "Couldn't refresh " + kept.joinToString(", ") + "; showing their last stories." +
+                        (failed - kept).takeIf { it.isNotEmpty() }?.let { " Couldn't reach " + it.joinToString(", ") + "." }.orEmpty()
+                    failed.isNotEmpty() -> "Couldn't reach " + failed.joinToString(", ") + "."
+                    else -> null
                 }
-                error = if (failures > 0 && mixed.isEmpty()) "Couldn't reach the news sources. Check your connection." else null
                 done()
             }
         }
@@ -113,11 +142,12 @@ object News {
     }
     private fun ts(iso: String?): Long = try { Instant.parse(iso).toEpochMilli() } catch (e: Exception) { 0L }
 
+    /** Rising and today's top site-wide, plus the top of the last two days for each of the first five tags. */
     private fun devto(tags: List<String>): List<Story> {
         val lists = ArrayList<List<Story>>()
-        for (t in (if (tags.isEmpty()) listOf("") else tags.take(5))) {
-            val q = if (t.isEmpty()) "top=3&per_page=15" else "tag=${URLEncoder.encode(t, "UTF-8")}&top=7&per_page=8"
-            val a = JSONArray(get("https://dev.to/api/articles?$q"))
+        val queries = listOf("state=rising&per_page=10", "top=1&per_page=10") + tags.take(5).map { "tag=${URLEncoder.encode(it, "UTF-8")}&top=2&per_page=6" }
+        for (q in queries) {
+            val a = try { JSONArray(get("https://dev.to/api/articles?$q")) } catch (e: Exception) { if (lists.isEmpty() && q == queries.last()) throw e; continue }
             lists.add(List(a.length()) { i ->
                 val o = a.getJSONObject(i)
                 val tl = o.opt("tag_list"); val tg = when (tl) { is JSONArray -> List(tl.length()) { tl.getString(it) }; is String -> tl.split(",").map { it.trim() }; else -> emptyList() }
@@ -128,7 +158,8 @@ object News {
         }
         val seen = HashSet<String>(); val out = ArrayList<Story>(); var i = 0
         while (lists.any { i < it.size }) { lists.forEach { l -> l.getOrNull(i)?.let { if (seen.add(it.url)) out.add(it) } }; i++ }
-        return out.take(30)
+        if (out.isEmpty()) throw IllegalStateException("dev.to returned nothing")
+        return out.take(36)
     }
 
     private fun hn(): List<Story> {
@@ -141,8 +172,9 @@ object News {
     }
 
     private fun github(): List<Story> {
-        val since = LocalDate.now().minusDays(7).toString()
-        val a = JSONObject(get("https://api.github.com/search/repositories?q=created:%3E$since&sort=stars&order=desc&per_page=15")).getJSONArray("items")
+        // Repositories made in the last two days that are picking up stars: changes every day, unlike a weekly list.
+        val since = LocalDate.now().minusDays(2).toString()
+        val a = JSONObject(get("https://api.github.com/search/repositories?q=created:%3E$since+stars:%3E5&sort=stars&order=desc&per_page=15")).getJSONArray("items")
         return List(a.length()) { i ->
             val o = a.getJSONObject(i); val full = o.optString("full_name")
             Story("GitHub", full, full, o.optString("html_url"), o.optJSONObject("owner")?.optString("login") ?: "", "https://opengraph.githubassets.com/1/$full",
@@ -167,21 +199,45 @@ object News {
         return out.take(25)
     }
 
+    /** Hottest plus the newest that already have a few votes. */
     private fun lobsters(): List<Story> {
-        val a = JSONArray(get("https://lobste.rs/hottest.json"))
-        return List(minOf(a.length(), 18)) { i ->
-            val o = a.getJSONObject(i); val tg = o.optJSONArray("tags") ?: JSONArray()
-            val u = o.opt("submitter_user"); val by = if (u is JSONObject) u.optString("username") else u?.toString() ?: ""
-            Story("Lobsters", o.optString("short_id"), o.optString("title"), o.optString("url").ifBlank { o.optString("comments_url") }, by, null,
-                "", List(tg.length()) { tg.getString(it) }, ts(o.optString("created_at")), o.optInt("score"), o.optInt("comment_count"), 0)
+        fun list(path: String, n: Int, min: Int): List<Story> {
+            val a = JSONArray(get("https://lobste.rs/$path"))
+            return (0 until a.length()).map { i ->
+                val o = a.getJSONObject(i); val tg = o.optJSONArray("tags") ?: JSONArray()
+                val u = o.opt("submitter_user"); val by = if (u is JSONObject) u.optString("username") else u?.toString() ?: ""
+                Story("Lobsters", o.optString("short_id"), o.optString("title"), o.optString("url").ifBlank { o.optString("comments_url") }, by, null,
+                    "", List(tg.length()) { tg.getString(it) }, ts(o.optString("created_at")), o.optInt("score"), o.optInt("comment_count"), 0)
+            }.filter { it.points >= min }.take(n)
         }
+        val hot = list("hottest.json", 16, 0)
+        val fresh = try { list("newest.json", 6, 3) } catch (e: Exception) { emptyList() }
+        return (hot + fresh).distinctBy { it.url }
+    }
+
+    /** Tech news from the outlets' own feeds; author shows the outlet. Fails only if every outlet fails. */
+    private fun tech(): List<Story> {
+        val lists = ArrayList<List<Story>>()
+        TECH.forEach { (name, url) ->
+            try {
+                require(java.net.URL(url).host in HOSTS)
+                val xml = String(Net.get(url, accept = "application/rss+xml, application/atom+xml, application/xml, text/xml", follow = true, maxBytes = 3_000_000))
+                lists.add(Rss.parse(xml, 10).filter { it.link.startsWith("https://") }.map { r ->
+                    Story("Tech news", r.link, r.title, r.link, name, r.image, r.desc, r.tags, r.time, 0, 0, 0)
+                })
+            } catch (_: Exception) {}
+        }
+        if (lists.isEmpty()) throw IllegalStateException("no tech feed reachable")
+        val out = ArrayList<Story>(); var i = 0
+        while (lists.any { i < it.size }) { lists.forEach { l -> l.getOrNull(i)?.let { out.add(it) } }; i++ }
+        return out
     }
 }
 
 /** Source badge colours, used only to tell sources apart. */
 object SourceArt {
-    fun color(s: String) = when (s) { "dev.to" -> 0xFF3B49DF.toInt(); "Hacker News" -> 0xFFFF6600.toInt(); "GitHub" -> 0xFF8B949E.toInt(); "Reddit" -> 0xFFFF4500.toInt(); else -> 0xFFAC130D.toInt() }
-    fun short(s: String) = when (s) { "dev.to" -> "DEV"; "Hacker News" -> "Y"; "GitHub" -> "GH"; "Reddit" -> "R"; else -> "L" }
+    fun color(s: String) = when (s) { "dev.to" -> 0xFF3B49DF.toInt(); "Hacker News" -> 0xFFFF6600.toInt(); "GitHub" -> 0xFF8B949E.toInt(); "Reddit" -> 0xFFFF4500.toInt(); "Tech news" -> 0xFF0E8A7E.toInt(); else -> 0xFFAC130D.toInt() }
+    fun short(s: String) = when (s) { "dev.to" -> "DEV"; "Hacker News" -> "Y"; "GitHub" -> "GH"; "Reddit" -> "R"; "Tech news" -> "TN"; else -> "L" }
     /** Typographic cover for stories without a picture: the site's domain on a tinted plate. */
     fun draw(c: Canvas, r: RectF, s: Story) {
         val base = color(s.source)
@@ -198,6 +254,8 @@ object SourceArt {
 /** Badge, source name, time and an optional menu button. */
 class SourceRow(ctx: Context, private val s: Story, private val big: Boolean = false, private val onWhite: Boolean = false) : View(ctx) {
     var onMore: (() -> Unit)? = null
+    /** Arrived since the last visit: shown as "· New" after the time. */
+    var isNew = false
     override fun onDraw(c: Canvas) {
         val p = Theme.p
         val r = Theme.dp(if (big) 16 else 14); val cy = height / 2f
@@ -207,9 +265,10 @@ class SourceRow(ctx: Context, private val s: Story, private val big: Boolean = f
         val name = Theme.text(if (onWhite) 0xFFFFFFFF.toInt() else p.text1, if (big) 16f else 15f, Type.semibold)
         val time = Theme.text(if (onWhite) 0xCCFFFFFF.toInt() else p.text3, 13f)
         val x = r * 2 + Theme.dp(10)
-        c.drawText(s.source, x, cy - Theme.dp(2), name)
-        val ago = if (s.time > 0) DateUtils.getRelativeTimeSpanString(s.time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString() else ""
+        c.drawText(if (s.source == "Tech news" && s.author.isNotBlank()) s.author else s.source, x, cy - Theme.dp(2), name)
+        val ago = if (s.time > 0) FeedPanel.ago(s.time) else ""
         c.drawText(ago, x, cy + Theme.dp(16), time)
+        if (isNew) c.drawText((if (ago.isEmpty()) "" else " · ") + "New", x + time.measureText(ago), cy + Theme.dp(16), Theme.text(if (onWhite) 0xFFFFFFFF.toInt() else p.accent, 13f, Type.semibold))
         if (onMore != null) Glyphs.draw(c, Glyphs.MORE, width - Theme.dp(16), cy, Theme.dp(20), if (onWhite) 0xFFFFFFFF.toInt() else p.text2)
     }
     init { setOnClickListener { onMore?.invoke() } }
@@ -221,7 +280,14 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
     private val p = Theme.p
     private val prefs = Prefs.get(ctx)
     private val content = LinearLayout(ctx)
-    private val scroll = ScrollView(ctx)
+    private val scroll = PullScroll(ctx)
+    private val pullDot = PullDot(ctx)
+    private val pill = TextView(ctx)
+    /** End of the previous visit; stories first fetched after it count as new. */
+    private var prevVisit = 0L
+    private var ranked: List<Story> = emptyList()
+    private var heroList: List<Story> = emptyList()
+    private var latestSub: TextView? = null
     private val searchBox = EditText(ctx)
     private var tab = 0          // 0 for you, 1 jobs, 2 saved, 3 search, 4 trending
     private var jobView: JobView? = null
@@ -239,6 +305,16 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
         scroll.addView(content); scroll.isVerticalScrollBarEnabled = false; scroll.overScrollMode = OVER_SCROLL_NEVER
         addView(scroll, LayoutParams(-1, -1))
         addView(nav, LayoutParams(Theme.dpi(330), Theme.dpi(64), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = Theme.dpi(20) })
+        addView(pullDot, LayoutParams(Theme.dpi(48), Theme.dpi(48), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+        Theme.style(pill, p.onAccent, 14f, Type.semibold); pill.gravity = Gravity.CENTER; pill.background = roundBg(p.accent, 20f)
+        pill.setPadding(Theme.dpi(18), 0, Theme.dpi(18), 0); pill.elevation = Theme.dp(6); pill.visibility = GONE
+        pill.setOnClickListener { applyPending(true) }
+        addView(pill, LayoutParams(-2, Theme.dpi(40), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+        // Pull down at the top to refresh whichever tab is showing.
+        scroll.onProgress = { pr -> pullDot.progress = pr }
+        scroll.onPull = { load(true) }
+        scroll.pullable = { (tab == 0 || tab == 1 || tab == 4) && reader == null && jobView == null }
+        scroll.setOnScrollChangeListener { _, _, y, _, _ -> if (pill.visibility == VISIBLE && y < Theme.dpi(40)) applyPending(false) }
         Theme.style(searchBox, p.text1, 16f); searchBox.setHintTextColor(p.text3); searchBox.hint = "Search stories"
         searchBox.background = roundBg(p.surface, 26f); searchBox.setPadding(Theme.dpi(20), 0, Theme.dpi(20), 0)
         searchBox.isSingleLine = true; searchBox.imeOptions = EditorInfo.IME_ACTION_SEARCH
@@ -257,6 +333,8 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
         topInset = top; bottomInset = bottom
         scroll.setPadding(0, top, 0, 0); scroll.clipToPadding = false
         (nav.layoutParams as LayoutParams).bottomMargin = bottom + Theme.dpi(16); nav.requestLayout()
+        (pullDot.layoutParams as LayoutParams).topMargin = top + Theme.dpi(6); pullDot.requestLayout()
+        (pill.layoutParams as LayoutParams).topMargin = top + Theme.dpi(12); pill.requestLayout()
         reader?.setInsets(top, bottom); jobView?.setInsets(top, bottom)
     }
 
@@ -273,6 +351,7 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
         isOpen = true; visibility = VISIBLE
         translationX = -resources.displayMetrics.widthPixels.toFloat()
         animate().translationX(0f).setDuration(Theme.ENTER + 40).setInterpolator(Theme.EASE).withLayer().start()
+        Seen.load(context); prevVisit = prefs.feedLastVisit
         News.loadCache(context); render(); load(false)
     }
 
@@ -292,12 +371,43 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
     fun close() {
         if (!isOpen) return
         reader?.close(); jobView?.close(); isOpen = false; hideKeyboard()
+        prefs.feedLastVisit = System.currentTimeMillis(); pill.visibility = GONE; pullDot.spinning = false
         animate().translationX(-width.toFloat()).setDuration(Theme.ENTER).setInterpolator(Theme.EASE).withEndAction { visibility = GONE; translationX = 0f }.start()
     }
 
     private fun load(force: Boolean) {
-        when (tab) { 1 -> Jobs.refresh(context, force) { if (isOpen) render() }; 4 -> Trends.refresh(context, force) { if (isOpen) render() }; else -> News.refresh(context, force) { if (isOpen) render() } }
+        when (tab) {
+            1 -> { Jobs.refresh(context, force) { pullDot.spinning = false; if (isOpen) render() }; pullDot.spinning = force }
+            4 -> { Trends.refresh(context, force) { pullDot.spinning = false; if (isOpen) render() }; pullDot.spinning = force }
+            else -> { News.refresh(context, force) { pullDot.spinning = false; onNews() }; pullDot.spinning = News.loading }
+        }
         render()
+    }
+
+    /** Fresh stories arrived. Near the top they show at once; further down a pill offers them, so the list never jumps under a finger. */
+    private fun onNews() {
+        if (!isOpen) return
+        if (tab == 0 && reader == null && scroll.scrollY > Theme.dpi(240)) {
+            if (News.added > 0) { pill.text = "↑  " + (if (News.added == 1) "1 new story" else "${News.added} new stories"); pill.visibility = VISIBLE }
+            latestSub?.text = if (News.added > 0) "${News.added} new waiting · updated just now" else "Updated just now"
+            return
+        }
+        render()
+    }
+
+    private fun applyPending(toTop: Boolean) {
+        pill.visibility = GONE
+        render(); if (toTop) scroll.smoothScrollTo(0, 0)
+    }
+
+    private fun seenBefore(s: Story) = prevVisit > 0 && Seen.firstSeen(s.url) in 1..prevVisit
+    private fun isNew(s: Story) = prevVisit > 0 && Seen.firstSeen(s.url) > prevVisit && !Seen.isRead(s.url)
+
+    /** Orders stories by freshness and interest, and picks the hero cards. */
+    private fun rank() {
+        val now = System.currentTimeMillis(); val pct = Rank.percentiles(News.stories)
+        ranked = News.stories.sortedByDescending { Rank.score(pct[it.url] ?: 0.5, it.time, now, seenBefore(it), Seen.isRead(it.url)) }
+        heroList = Rank.hero(ranked, { Seen.isRead(it.url) }).let { if (it.size >= 2) it else emptyList() }
     }
 
     private fun focusSearch() { searchBox.post { searchBox.requestFocus(); context.getSystemService(InputMethodManager::class.java)?.showSoftInput(searchBox, 0) } }
@@ -306,7 +416,7 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
     private val listHolder = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
 
     private fun render() {
-        content.removeAllViews(); nav.selected = tab
+        content.removeAllViews(); nav.selected = tab; latestSub = null
         // Header: date and title, round buttons
         val head = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(Theme.dpi(4), Theme.dpi(12), 0, Theme.dpi(8)) }
         val titles = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -328,6 +438,8 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
         }
         if (tab == 3) content.addView(searchBox, LinearLayout.LayoutParams(-1, Theme.dpi(52)).apply { topMargin = Theme.dpi(8); bottomMargin = Theme.dpi(8) })
         if (tab == 0) {
+            rank()
+            if (filter == "New" && ranked.none { isNew(it) }) filter = "All"
             content.addView(chips(), LinearLayout.LayoutParams(-1, Theme.dpi(52)))
             val st = when {
                 News.loading && News.stories.isEmpty() -> "Loading stories…"
@@ -335,9 +447,10 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
                 else -> null
             }
             if (st != null) content.addView(TextView(context).apply { Theme.style(this, p.text3, 14f); text = st; setPadding(Theme.dpi(4), Theme.dpi(24), 0, 0) })
+            else if (News.error != null) content.addView(TextView(context).apply { Theme.style(this, p.text3, 13f); text = News.error; setPadding(Theme.dpi(4), Theme.dpi(4), 0, 0) })
             val list = filtered()
             if (filter == "All" && list.isNotEmpty()) {
-                val top = list.filter { it.image != null }.sortedByDescending { it.points }.take(6)
+                val top = heroList
                 if (top.isNotEmpty()) {
                     content.addView(sectionTitle("Top stories", null))
                     val hs = HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; overScrollMode = OVER_SCROLL_NEVER; clipToPadding = false }
@@ -347,15 +460,20 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
                     hs.addView(row); content.addView(hs, LinearLayout.LayoutParams(-1, Theme.dpi(360)))
                 }
             }
-            if (News.fetchedAt > 0) content.addView(sectionTitle("Latest", "Updated " + DateUtils.getRelativeTimeSpanString(News.fetchedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS) + if (News.loading) " · refreshing" else ""))
+            if (News.fetchedAt > 0) {
+                val n = ranked.count { isNew(it) }
+                val upd = if (News.loading) "Refreshing…" else "Updated " + ago(News.fetchedAt)
+                content.addView(sectionTitle("Latest", if (n > 0) "$n new · $upd" else upd).also { latestSub = it.getChildAt(1) as? TextView })
+            }
         }
         content.addView(listHolder)
         renderList()
     }
 
-    private fun filtered(): List<Story> = News.stories.filter { s ->
+    private fun filtered(): List<Story> = ranked.filter { s ->
         when {
             filter == "All" -> true
+            filter == "New" -> isNew(s)
             filter.startsWith("#") -> s.tags.any { it.equals(filter.drop(1), true) } || s.title.contains(filter.drop(1), true)
             else -> s.source == filter
         }
@@ -366,14 +484,14 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
         val list = when (tab) {
             2 -> Saved.all(context)
             3 -> { val q = searchBox.text.toString().trim(); if (q.isEmpty()) emptyList() else (News.stories + Saved.all(context)).distinctBy { it.url }.filter { it.title.contains(q, true) || it.desc.contains(q, true) || it.tags.any { t -> t.contains(q, true) } } }
-            else -> filtered().let { l -> if (filter == "All") l.filterNot { s -> l.filter { it.image != null }.sortedByDescending { it.points }.take(6).contains(s) } else l }
+            else -> filtered().let { l -> if (filter == "All") { val h = heroList.map { it.url }.toSet(); l.filterNot { it.url in h } } else l }
         }
         if (list.isEmpty()) listHolder.addView(TextView(context).apply {
             Theme.style(this, p.text3, 15f); gravity = Gravity.CENTER; setPadding(0, Theme.dpi(48), 0, 0)
             text = when (tab) { 2 -> "Nothing saved yet. Tap the bookmark on any story to keep it, readable offline."; 3 -> if (searchBox.text.isBlank()) "Search titles, descriptions and tags" else "No stories match"; else -> "" }
         })
-        list.forEach { s -> listHolder.addView(StoryCard(context, s).apply {
-            setOnClickListener { read(s) }
+        list.forEach { s -> listHolder.addView(StoryCard(context, s, tab == 0 && isNew(s), Seen.isRead(s.url)).apply {
+            setOnClickListener { markRead(); read(s) }
             onSave = { renderListLater() }
             onMore = { more(s, this) }
         }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = Theme.dpi(12) }) }
@@ -390,7 +508,7 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
     }
 
     private fun read(s: Story) {
-        hideKeyboard()
+        hideKeyboard(); Seen.markRead(context, s.url)
         val r = ArticleView(context, s, { reader = null; if (tab == 2) renderList() }, startSafely)
         reader = r
         addView(r, LayoutParams(-1, -1)); r.setInsets(topInset, bottomInset)
@@ -406,11 +524,12 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
 
     private fun chips(): View {
         val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val names = (listOf("All") + News.SOURCES.filterKeys { it in prefs.feedSources }.values + prefs.feedTags.split(",").map { it.trim() }.filter { it.isNotEmpty() }.map { "#$it" }).let { if (filter !in it) it + filter else it }
+        val newCount = ranked.count { isNew(it) }
+        val names = (listOf("All") + (if (newCount > 0) listOf("New") else emptyList()) + News.SOURCES.filterKeys { it in prefs.feedSources }.values + prefs.feedTags.split(",").map { it.trim() }.filter { it.isNotEmpty() }.map { "#$it" }).let { if (filter !in it) it + filter else it }
         names.forEach { n ->
             val sel = n == filter
             row.addView(TextView(context).apply {
-                Theme.style(this, if (sel) p.onAccent else p.text1, 15f, Type.medium); text = n; gravity = Gravity.CENTER
+                Theme.style(this, if (sel) p.onAccent else p.text1, 15f, Type.medium); text = if (n == "New") "New · $newCount" else n; gravity = Gravity.CENTER
                 setPadding(Theme.dpi(18), 0, Theme.dpi(18), 0); background = roundBg(if (sel) p.accent else p.surface, 22f)
                 setOnClickListener { filter = n; render() }
             }, LinearLayout.LayoutParams(-2, Theme.dpi(42)).apply { rightMargin = Theme.dpi(8) })
@@ -433,7 +552,7 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
                 override fun onDraw(c: Canvas) {
                     val p = Theme.p
                     val pill = Theme.text(0xFFFFFFFF.toInt(), 13f, Type.medium)
-                    val date = if (s.time > 0) DateUtils.getRelativeTimeSpanString(s.time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString() else s.source
+                    val date = if (s.time > 0) ago(s.time) else s.source
                     val pw = pill.measureText(date) + Theme.dp(44)
                     c.drawRoundRect(Theme.dp(16), Theme.dp(16), Theme.dp(16) + pw, Theme.dp(52), Theme.dp(18), Theme.dp(18), Theme.fill(0x59000000))
                     Glyphs.draw(c, Glyphs.CLOCK, Theme.dp(34), Theme.dp(34), Theme.dp(16), 0xFFFFFFFF.toInt())
@@ -458,15 +577,18 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
     }
 
     /** Story card: source row, title, description, thumbnail, stats, bookmark. */
-    private class StoryCard(ctx: Context, val s: Story) : LinearLayout(ctx) {
+    private class StoryCard(ctx: Context, val s: Story, fresh: Boolean, read: Boolean) : LinearLayout(ctx) {
         var onSave: (() -> Unit)? = null
         var onMore: (() -> Unit)? = null
         private val p = Theme.p
+        private val sr = SourceRow(ctx, s).apply { isNew = fresh; onMore = { this@StoryCard.onMore?.invoke() } }
+        private val title = TextView(ctx)
+        /** Opened: the title greys out in place; the list re-sorts only on the next refresh, so nothing moves now. */
+        fun markRead() { title.setTextColor(p.text2); sr.isNew = false; sr.invalidate() }
         init {
             orientation = VERTICAL; background = roundBg(p.surface, 26f); setPadding(Theme.dpi(18), Theme.dpi(16), Theme.dpi(18), Theme.dpi(14)); isClickable = true
-            val sr = SourceRow(ctx, s).apply { onMore = { this@StoryCard.onMore?.invoke() } }
             addView(sr, LayoutParams(-1, Theme.dpi(44)))
-            addView(TextView(ctx).apply { Theme.style(this, p.text1, 18f, Type.semibold); text = s.title; setLineSpacing(Theme.dp(3), 1f); maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, Theme.dpi(10), 0, 0) })
+            addView(title.apply { Theme.style(this, if (read) p.text2 else p.text1, 18f, Type.semibold); text = s.title; setLineSpacing(Theme.dp(3), 1f); maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, Theme.dpi(10), 0, 0) })
             if (s.desc.isNotBlank()) addView(TextView(ctx).apply { Theme.style(this, p.text2, 15f); text = s.desc; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setLineSpacing(Theme.dp(2), 1f); setPadding(0, Theme.dpi(6), 0, 0) })
             if (s.image != null) {
                 val img = NetImage(ctx, 20f)
@@ -521,6 +643,9 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
     }
 
     companion object {
+        /** "just now" under a minute, then "5 minutes ago", "2 hours ago"… */
+        fun ago(t: Long): String { val d = System.currentTimeMillis() - t
+            return if (d in 0 until 60_000L) "just now" else DateUtils.getRelativeTimeSpanString(t, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString() }
         fun wrap(t: String, pt: Paint, w: Float, max: Int): List<String> {
             val out = ArrayList<String>(); var line = ""
             for (word in t.split(' ')) { val tr = if (line.isEmpty()) word else "$line $word"; if (pt.measureText(tr) > w && line.isNotEmpty()) { out.add(line); line = word } else line = tr }

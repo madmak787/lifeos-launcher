@@ -201,6 +201,9 @@ class Prefs private constructor(ctx: Context) {
     var feedSources: Set<String> get() = sp.getStringSet("feedSources", setOf("devto", "hn", "github", "lobsters", "reddit"))!!.toSet(); set(v) = put { putStringSet("feedSources", v) }
     var trendsGeo by s("trendsGeo", "IN")
     var trendsWorld by b("trendsWorld", true)
+    var feedTechAdded by b("feedTechAdded", false)
+    /** When Discover was last closed; stories first fetched after it are marked New. */
+    var feedLastVisit: Long get() = sp.getLong("feedLastVisit", 0L); set(v) = put { putLong("feedLastVisit", v) }
     var feedSubs by s("feedSubs", "programming, webdev, reactjs, nextjs, laravel, cscareerquestions")
     // Jobs
     var jobRole by s("jobRole", "full stack developer")
