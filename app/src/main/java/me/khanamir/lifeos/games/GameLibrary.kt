@@ -24,8 +24,6 @@ class GameLibrary(ctx: Context, startCat: String, private val current: String, p
     private var cat = startCat
     private val tabs = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
     private val grid = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-    /** Extra tabs added by other parts (the NES player adds its own). */
-    companion object { val extraTabs = LinkedHashMap<String, (Context, () -> Unit) -> View>() }
 
     init {
         setBackgroundColor(p.bg); isClickable = true
@@ -52,9 +50,9 @@ class GameLibrary(ctx: Context, startCat: String, private val current: String, p
 
     private fun render() {
         tabs.removeAllViews()
-        (listOf("All") + Games.CATS + extraTabs.keys).forEach { t ->
+        (listOf("All") + Games.CATS + "NES").forEach { t ->
             val on = t == cat
-            val n = when (t) { "All" -> Games.all.size; in Games.CATS -> Games.all.count { it.cat == t }; else -> -1 }
+            val n = when (t) { "All" -> Games.all.size; in Games.CATS -> Games.all.count { it.cat == t }; else -> me.khanamir.lifeos.nesui.Roms.all(context).size }
             tabs.addView(TextView(context).apply {
                 Theme.style(this, if (on) p.onAccent else p.text1, 14f, Type.medium); text = if (n >= 0) "$t · $n" else t; gravity = Gravity.CENTER
                 setPadding(Theme.dpi(16), 0, Theme.dpi(16), 0); background = roundBg(if (on) p.accent else p.surface, 18f)
@@ -62,7 +60,7 @@ class GameLibrary(ctx: Context, startCat: String, private val current: String, p
             }, LinearLayout.LayoutParams(-2, Theme.dpi(38)).apply { rightMargin = Theme.dpi(8) })
         }
         grid.removeAllViews()
-        extraTabs[cat]?.let { make -> grid.addView(make(context) { render() }, LinearLayout.LayoutParams(-1, -2)); return }
+        if (cat == "NES") { grid.addView(me.khanamir.lifeos.nesui.NesShelf(context, this), LinearLayout.LayoutParams(-1, -2)); return }
         val list = if (cat == "All") Games.all else Games.all.filter { it.cat == cat }
         list.chunked(2).forEach { pair ->
             val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }

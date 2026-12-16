@@ -142,6 +142,16 @@
             android:taskAffinity="me.khanamir.lifeos.standby"
             android:theme="@style/Theme.LifeOS.Standby" />
 
+        <!-- NES player: its own task so Home doesn't end the game; keeps your place when you leave. -->
+        <activity
+            android:name=".nesui.NesActivity"
+            android:exported="false"
+            android:label="LIFE.OS games"
+            android:launchMode="singleTask"
+            android:taskAffinity="me.khanamir.lifeos.nes"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode"
+            android:theme="@style/Theme.LifeOS.Standby" />
+
         <!-- Live wallpaper (home and lock screen): Settings → Live wallpaper -->
         <service
             android:name=".wallpaper.LifeWallpaper"

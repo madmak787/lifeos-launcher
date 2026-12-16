@@ -78,6 +78,15 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### NES player (v2.37)
+**All games → NES** plays NES game files right in LIFE.OS.
+- **Emulator written for LIFE.OS** in Kotlin (`app/src/main/java/me/khanamir/lifeos/nes`): 6502 CPU with the unofficial opcodes, dot-by-dot picture chip, all five sound channels, cartridge boards 0, 1, 2, 3, 4 (MMC3), 7 and 66. Checked against the standard test ROMs: nestest (all 8,991 instructions match), blargg's instr_test (all 16), instr_timing, ppu_vbl_nmi basics and NMI control, sprite hit, OAM read, APU length and IRQ, and MMC3 clocking and details.
+- **Add game file**: pick a .nes (or a .zip with .nes files inside) from your phone. Files that aren't NES games are refused; games on boards it can't play yet are marked.
+- **Playing**: on-screen D-pad, A, B (slide between them to press both), Select and Start, in portrait or landscape. Game controllers and keyboards work. The menu has save and load state, restart, sound and fast forward. Games' own saves are kept, and leaving remembers where you were.
+- **Help** in the NES tab: which files work, how to add them, where to find free games, controls and saves.
+- **Included game**: *Dushlan*, a falling-block puzzle. © 2016 Peter McQuillan, BSD licence; sound engine GGSound (Unlicense). Source: https://github.com/soiaf/Dushlan. Licence text: `app/src/main/assets/nes/LICENSE-dushlan.txt`.
+- LIFE.OS doesn't include or download commercial games (such as Mario or Contra). Only play files you have the right to use.
+
 ### 8-bit games and a game list (v2.36)
 - **All games** on the Play page opens the full list: pick a kind (Puzzle, Arcade, 8-bit), then a game. Each card shows its picture, your level and how to play. The chips under the title show the games of the kind you're in.
 - **Four original 8-bit games**, in our own pixel art with on-screen buttons (hold a direction and tap jump at the same time):

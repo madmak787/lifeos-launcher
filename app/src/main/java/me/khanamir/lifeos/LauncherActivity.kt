@@ -978,6 +978,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "NES player" to "All games → NES: play .nes game files, add your own, a free game included, help inside",
             "8-bit games and a game list" to "Pixel Run, Run & Gun, Star Blaster and Mine Climb; All games opens every game by kind",
             "New Control Center" to "Connections block, tall brightness and volume sliders, wide or small tiles, stacked notifications with inline reply and swipe to snooze",
             "Discover stays fresh" to "Ranked by freshness, New marks for stories since your last visit, pull down to refresh",
