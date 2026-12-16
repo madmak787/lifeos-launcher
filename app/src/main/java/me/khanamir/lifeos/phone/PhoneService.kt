@@ -49,15 +49,18 @@ class LifeInCallService : InCallService() {
     } catch (e: Exception) { false }
 }
 
-/** Asked by Android before an incoming call rings: blocks private, promotional (140) or unknown callers if you turned that on. */
+/** Asked by Android before an incoming call rings: blocks or silences it by your spam settings (phone/Spam.kt). */
 class LifeScreening : CallScreeningService() {
     override fun onScreenCall(d: Call.Details) {
         val r = CallResponse.Builder()
         try {
             if (d.callDirection == Call.Details.DIRECTION_INCOMING) {
                 val n = d.handle?.schemeSpecificPart
-                val why = Rules.verdict(this, n, d.handlePresentation)
-                if (why != null) { r.setDisallowCall(true).setRejectCall(true).setSkipNotification(true).setSkipCallLog(false); Rules.logBlocked(this, n, why) }
+                val v = Spam.check(this, n, d.handlePresentation)
+                when (v?.action) {
+                    Spam.BLOCK -> { r.setDisallowCall(true).setRejectCall(true).setSkipNotification(true).setSkipCallLog(false); Spam.log(this, n, v) }
+                    Spam.SILENCE -> { r.setSilenceCall(true); Spam.log(this, n, v) }
+                }
             }
         } catch (e: Throwable) { Diag.caught("screening", e) }
         try { respondToCall(d, r.build()) } catch (e: Throwable) {}
@@ -97,7 +100,8 @@ object CallNotify {
             val person = android.app.Person.Builder().setName(name).setImportant(true).build()
             val b: Notification.Builder
             if (ring != null) {
-                b = Notification.Builder(ctx, CH_IN).setContentTitle(name).setContentText((if (fg != null) "Waiting call" else "Incoming call") + sim)
+                val spam = Spam.check(ctx, n, c.details.handlePresentation)?.takeIf { it.action != Spam.ALLOW }?.let { " · Likely spam" } ?: ""
+                b = Notification.Builder(ctx, CH_IN).setContentTitle(name).setContentText((if (fg != null) "Waiting call" else "Incoming call") + sim + spam)
                     .setFullScreenIntent(screen(ctx, 11), true).setContentIntent(screen(ctx, 12))
                 val answer = screen(ctx, 13, InCallActivity.ACT_ANSWER); val decline = action(ctx, ACT_DECLINE, 14)
                 if (Build.VERSION.SDK_INT >= 31) b.setStyle(Notification.CallStyle.forIncomingCall(person, decline, answer))

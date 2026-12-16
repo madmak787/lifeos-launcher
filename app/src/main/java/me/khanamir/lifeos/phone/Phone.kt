@@ -110,9 +110,13 @@ object CallCenter {
         calls.add(call); call.registerCallback(cb)
         if (stateOf(call) == Call.STATE_RINGING) {
             silenced = false
-            // Rules double-check, for phones where Android doesn't ask LIFE.OS to screen the call first.
-            val why = Rules.verdict(svc, number(call), call.details.handlePresentation)
-            if (why != null && calls.count { it.parent == null } == 1) { Rules.logBlocked(svc, number(call), why); call.reject(false, null); return }
+            // Spam settings again, for phones where Android doesn't ask LIFE.OS to screen the call before it rings.
+            val v = Spam.check(svc, number(call), call.details.handlePresentation)
+            if (v != null && v.action == Spam.BLOCK && calls.count { it.parent == null } == 1) { Spam.log(svc, number(call), v); call.reject(false, null); return }
+            if (v != null && v.action == Spam.SILENCE) {
+                @Suppress("MissingPermission") try { svc.getSystemService(TelecomManager::class.java)?.silenceRinger() } catch (e: Exception) {}
+                silenced = true
+            }
         }
         CallNotify.update(svc)
         val ring = stateOf(call) == Call.STATE_RINGING
@@ -321,22 +325,6 @@ object Rules {
     }
     fun isService(n: String?): Boolean { val d = n.orEmpty().filter { it.isDigit() }.takeLast(10); return d.length == 10 && (d.startsWith("1600") || d.startsWith("1601")) }
 
-    /** Why this incoming call should be blocked, or null to let it ring. */
-    fun verdict(ctx: Context, number: String?, presentation: Int): String? {
-        val p = Prefs.get(ctx)
-        if (isService(number)) return null
-        val hidden = number.isNullOrBlank() || presentation != TelecomManager.PRESENTATION_ALLOWED
-        if (p.phoneBlockHidden && hidden) return "Private number"
-        if (hidden) return null
-        if (p.phoneBlockPromo && isPromo(number)) return "Promotional (140)"
-        // Without contacts access everyone would look unknown, so the rule only applies when names can be read.
-        if (p.phoneBlockUnknown && PhoneRole.has(ctx, Manifest.permission.READ_CONTACTS) && PhoneBook.lookup(ctx, number) == null && CallLooks.forNumber(ctx, number) == null) return "Not in contacts"
-        return null
-    }
-    fun logBlocked(ctx: Context, number: String?, why: String) {
-        val p = Prefs.get(ctx); p.phoneBlockedCount = p.phoneBlockedCount + 1
-        val o = p.json("phoneBlockedLast"); o.put("n", number ?: ""); o.put("w", why); o.put("t", System.currentTimeMillis()); p.setJson("phoneBlockedLast", o)
-    }
 }
 
 /** Contacts and call history, read on a background thread. */

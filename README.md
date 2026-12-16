@@ -77,6 +77,17 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Spam and telemarketers (v2.31)
+Settings → Spam and telemarketers. Choose what happens to each kind of call: **allow**, **show a warning** ("Likely spam" on the call screen and notification), **ring silently** (it shows, without sound or vibration) or **block** (never rings; listed in recents as blocked).
+- **Private numbers**: callers who hide their number.
+- **Promotional calls (140…)**: India's 140 series, used by registered telemarketers.
+- **Your spam list**: numbers you mark as spam from their details in Recents (or add by hand).
+- **Number patterns**: your own prefixes, like `+92` (a country) or `1409` (a series).
+- **International numbers**: calls from other countries, a common trick for missed-call fraud.
+- **Not in your contacts**: anyone you haven't saved, optionally except people you called in the last 90 days.
+
+One tap sets a recommended mix; "Filtered calls" lists what was blocked or silenced and why. Your saved contacts are never filtered, and neither are India's 1600 / 1601 numbers (banks, government and service calls), which TRAI doesn't allow apps to filter. Everything is decided on the phone from the number alone. To stop telemarketers at the source too, one tap opens a BLOCK PROMO text to 1909 (TRAI's Do Not Disturb).
+
 ### LIFE.OS Phone (v2.30)
 A full phone app built into LIFE.OS. Make it your default phone app (Settings → Phone, or the card in the app; Android asks you, and you can switch back any time in Settings → Apps → Default apps) and every call uses it. Until then nothing changes: your phone's own app handles calls, and the optional caller screen keeps working over it. If LIFE.OS ever failed while a call was connecting, Android hands the call to the phone's own app by itself, so you can't lose a call.
 
@@ -87,7 +98,7 @@ A full phone app built into LIFE.OS. Make it your default phone app (Settings �
 - **Recents**: grouped by day, repeated calls folded into one row, filters (missed, contacts, unknown), SIM tag, red for missed. Tap for details: call (or with the other SIM), message, WhatsApp, note, caller clip, SIM for this number, copy, block, delete, recent history.
 - **Contacts and favourites**: A–Z with a fast scroller, starred favourites, who you call most, speed dial.
 - **Two SIMs**: ask each time, a default SIM, or a SIM per number.
-- **Blocking**: Android's own block list (kept if you change phone apps), plus optional rules: private numbers, numbers not in your contacts, promotional 140-series calls. Bank and government service calls (1600 / 1601) are never touched; TRAI doesn't allow apps to tag or block them.
+- **Blocking**: Android's own block list, kept if you change phone apps.
 - **Missed calls**: notification with Call back and Message.
 - From the keypad, Android's hidden test codes (`*#*#…#*#*`) and USSD codes like `*123#` work as in the built-in dialer.
 

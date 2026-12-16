@@ -556,12 +556,34 @@ class SettingsActivity : Activity() {
         row("Quick replies", "${me.khanamir.lifeos.phone.Replies.list(this).size}", "Decline a call with a text; Android sends it for you") {
             Sheet(root).title("Quick replies", "One per line. Leave empty for the built-in ones.")
                 .input("Replies", me.khanamir.lifeos.phone.Replies.list(this).joinToString("\n"), multiline = true) { t -> prefs.phoneReplies = t.trim(); changed() }.show() }
-        toggle("Block private numbers", prefs.phoneBlockHidden, "Calls that hide their number") { prefs.phoneBlockHidden = it }
-        toggle("Block numbers not in your contacts", prefs.phoneBlockUnknown, "Anyone you haven't saved (or given a caller clip) goes straight to your recents as blocked") { prefs.phoneBlockUnknown = it }
-        toggle("Block promotional calls (140…)", prefs.phoneBlockPromo, "India's 140 series is for registered telemarketing. Bank and government service calls (1600 / 1601) are never blocked") { prefs.phoneBlockPromo = it }
-        row("Blocked numbers", if (def) "${me.khanamir.lifeos.phone.Blocks.list(this).size}" else "When default", (if (prefs.phoneBlockedCount > 0) "${prefs.phoneBlockedCount} calls blocked by these rules so far. " else "") + "Android's own block list, kept if you switch phone apps") {
+        row("Blocked numbers", if (def) "${me.khanamir.lifeos.phone.Blocks.list(this).size}" else "When default", "Numbers you blocked one by one. Android's own list, kept if you switch phone apps") {
             if (me.khanamir.lifeos.phone.Blocks.can(this)) me.khanamir.lifeos.phone.blockedSheet(root) { changed() } else Snack.show(root, "Make LIFE.OS your phone app to manage blocked numbers") }
-        if (!def) row("Rules need the default", null, "Blocking and the LIFE.OS call screen work once LIFE.OS is your phone app", onTap = null)
+        spam(def)
+    }
+
+    /** Spam and telemarketers: one action per category. */
+    private fun spam(def: Boolean) {
+        val S = me.khanamir.lifeos.phone.Spam
+        section("Spam and telemarketers", key = "spam", note = "Choose what happens to each kind of call: allow, show a warning, ring silently or block. Your saved contacts are never filtered, and neither are India's 1600 / 1601 numbers (banks, government and service calls), which TRAI doesn't allow apps to filter. Decided on your phone from the number alone; nothing is looked up online." + if (!def) " Works once LIFE.OS is your phone app." else "")
+        row("Recommended setup", null, "Block 140 telemarketers, your spam list and your number patterns; warn about international calls; silence private numbers") {
+            S.recommended(this); changed(); Snack.show(root, "Spam protection set") }
+        S.CATS.forEach { c ->
+            val a = S.action(this, c)
+            row(c.name, S.ACTIONS[a], c.detail) {
+                val s = Sheet(root).title(c.name, c.detail)
+                S.ACTIONS.forEachIndexed { i, n -> s.item(n, S.ACTION_DETAIL[i], checked = i == a) { S.setAction(this, c, i); changed() } }
+                if (c == S.PROMO) s.item("Also stop them at the source", "Texts BLOCK PROMO to 1909 (free): your operator stops promotional calls and texts, but not bank or service ones", glyph = Glyphs.TEXT) { me.khanamir.lifeos.phone.Dial.sms(this, "1909", "BLOCK PROMO") }
+                s.show()
+            }
+        }
+        toggle("Allow unknown numbers you've called", S.exemptCalled(this), "For \"Not in your contacts\": anyone you called in the last 90 days rings normally") { S.setExemptCalled(this, it) }
+        row("Your spam list", "${S.reported(this).size}", "Mark numbers as spam from their details in Phone → Recents") { S.listSheet(root) { changed() } }
+        row("Number patterns", S.patterns(this).size.let { if (it == 0) "None" else "$it" }, S.patterns(this).take(4).joinToString(", ").ifEmpty { "Prefixes like +92 (a country) or 1409 (a series)" }) {
+            Sheet(root).title("Number patterns", "One prefix per line. +92 or 0092 = numbers from that country; 1409 = numbers starting 1409 (with or without +91 / 0). What happens to them is set under \"Number patterns\".")
+                .input("Prefixes", S.patterns(this).joinToString("\n"), multiline = true) { t -> S.setPatterns(this, t); changed() }.show() }
+        row("Stop telemarketers at the source", "1909", "Opens your messages app with BLOCK PROMO to 1909 (TRAI's Do Not Disturb, free). Your operator then stops promotional calls and texts, but not bank or service ones") {
+            me.khanamir.lifeos.phone.Dial.sms(this, "1909", "BLOCK PROMO") }
+        row("Filtered calls", if (prefs.phoneBlockedCount > 0) "${prefs.phoneBlockedCount} so far" else "None yet", "What was blocked or silenced, and why") { S.logSheet(root) }
     }
 
     // Caller screen ---------------------------------------------------------------------------

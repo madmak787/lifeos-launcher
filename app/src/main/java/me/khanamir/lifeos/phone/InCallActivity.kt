@@ -291,7 +291,9 @@ class InCallActivity : Activity() {
         avatar.set(if (who != null || own != null) name else null, who?.photo)
         chips.removeAllViews()
         Notes.get(this, n)?.let { chips.addView(chip("Note: $it")) }
-        if (Rules.isPromo(n)) chips.addView(chip("140 series · promotional call"))
+        val spam = if (conf) null else Spam.check(this, n, c.details.handlePresentation)
+        if (spam != null) chips.addView(chip("Likely spam · " + spam.cat.name).apply { background = roundBg(0x66B3261E, 14f, 0x55FF8A80) })
+        else if (Rules.isPromo(n)) chips.addView(chip("140 series · promotional call"))
         if (who == null && !n.isNullOrBlank()) PhoneBook.log.firstOrNull { it.key == CallLooks.key(n) }?.let { chips.addView(chip("Called before · " + When.short(it.date))) }
     }
 

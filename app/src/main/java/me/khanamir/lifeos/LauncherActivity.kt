@@ -915,7 +915,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         listOf(
             "LIFE.OS Phone" to "A full phone app with your caller clips: make it your default in Settings → Phone",
             "Smart keypad" to "Finds people as you type, speed dial, two-SIM choice",
-            "Blocking and notes" to "Private, unknown or 140-series promotional calls; a note that shows when they call",
+            "Spam and telemarketers" to "Allow, warn, silence or block, per kind of call: 140 series, international, private, unknown, your list",
             "Pompom" to "Transparent page: just the panda and his shadow",
             "Caller screen" to "Your clips, random or per contact, now also on the LIFE.OS call screen",
         ).forEach { (t, d) -> s.item(t, d) {} }

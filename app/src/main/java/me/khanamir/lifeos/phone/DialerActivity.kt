@@ -470,6 +470,11 @@ class DialerActivity : Activity() {
             t.show()
         }
         s.item("Copy number", glyph = Glyphs.SHARE) { Dial.copy(this, root, number) }
+        if (who == null) {
+            val rep = Spam.isReported(this, number)
+            s.item(if (rep) "Not spam" else "Mark as spam", if (rep) "Take it off your spam list" else "Adds it to your spam list (Settings → Spam and telemarketers)", glyph = Glyphs.INFO) {
+                Spam.report(this, number, !rep); Snack.show(root, if (rep) "Removed from your spam list" else "Marked as spam", if (rep) null else "Undo") { Spam.report(this, number, false); load() }; load() }
+        }
         if (Blocks.can(this)) {
             val blocked = Blocks.isBlocked(this, number)
             s.item(if (blocked) "Unblock" else "Block", if (blocked) "Calls and texts from this number reach you again" else "No calls or texts from this number", danger = !blocked, glyph = Glyphs.LOCK) {
@@ -647,7 +652,8 @@ class RowView(ctx: Context) : LinearLayout(ctx) {
         icon.col = if (e.missed || e.type == CallLog.Calls.BLOCKED_TYPE) p.danger else p.text2
         icon.invalidate()
         val kind = when (e.type) { CallLog.Calls.REJECTED_TYPE -> "Declined"; CallLog.Calls.BLOCKED_TYPE -> "Blocked"; else -> null }
-        sub.text = listOfNotNull(kind, if (e.name != null) e.label ?: e.number else if (Rules.isPromo(e.number)) "140 · promotional" else null, sim, When.short(e.date)).joinToString(" · ")
+        val tag = if (e.name != null) e.label ?: e.number else if (Spam.isReported(context, e.number)) "Spam" else if (Rules.isPromo(e.number)) "140 · promotional" else null
+        sub.text = listOfNotNull(kind, tag, sim, When.short(e.date)).joinToString(" · ")
         glyphV.visibility = View.GONE; av.visibility = View.VISIBLE
         av.set(e.name, e.photo)
         callB.visibility = if (e.number.isBlank()) View.INVISIBLE else View.VISIBLE; callB.setOnClickListener { call() }
