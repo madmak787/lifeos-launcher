@@ -78,6 +78,17 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Characters act out real little stories (v2.43.1)
+The scenes used to pick lines at random, so conversations jumped between topics, thought bubbles cut in, and characters lay down at odd moments. Now each scene is a scripted episode with a beginning, a middle and an end. Lines take turns, each waits for the reply, only one character talks at a time, and actions match the words:
+- **Jokes** with a proper set-up ("Want to hear a joke?" → "Go on…" → the question → "Why? 🤔" → the punchline → a laugh or a groan).
+- **Challenge**: "Bet I'm stronger than you 💪" → "Prove it!" → a hit and an "Oof!" → "My turn!" → a hit back → "Okay, okay… a tie? 🤝".
+- **Magic trick** (Mage): "Abracadabra…" turns the other into a frog 🐸 for a second.
+- **Race**, **tag**, **show-and-tell a new move**, **"I'm hungry"** that ends in pizza, **"Have you seen my sword?"** (it's right behind you), **"You're in my spot!"** that ends in "Friends? 🤝", **"What time is it?"** with the real time, and **a secret** about the phone's owner.
+- **Character episodes**: the robots scan and compare batteries, then dance; Bones tells a skeleton joke; the Barbarian is told to use his inside voice; the fox gets petted and plays chase.
+- **Time of day**: stargazing and **bedtime** at night (they say good night and lie down together), stretching and "Good morning! ☀️" in the morning, and a dance together when music plays.
+- Episodes fit who's in them and aren't repeated until nine others have played.
+- With company on the page, characters no longer flop down at random or think out loud between scenes; they idle and stroll without walking through each other. Speech bubbles sit over the speaker's own head, so it's clear who's talking.
+
 ### Characters talk, play-fight and show off together (v2.43)
 With two or more characters on the page, every few seconds two of them walk up to each other, turn to face each other and act out a little scene:
 - **Chats** with speech bubbles: a "typing" bubble first, then the words appear as they're said, with waves, nods and shrugs. Lines suit each character (Robo beeps, the Mage threatens frogs, Bones has bone jokes), the time of day and what's playing.

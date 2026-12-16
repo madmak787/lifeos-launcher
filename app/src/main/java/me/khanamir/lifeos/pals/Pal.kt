@@ -35,6 +35,8 @@ class Pal(val def: PalDef, var x: Float, private val rnd: Random) {
     val events = ArrayList<String>()
     /** Set by the page: someone to greet now. */
     var greet: Pal? = null
+    /** True when other characters share the page (set by the [Stage]). */
+    var social = false
     /** The scene this character is acting in (see [Stage]); while set, it doesn't wander off on its own. */
     var scene: Any? = null
     /** What it's saying right now, shown in a speech bubble. */
@@ -116,6 +118,16 @@ class Pal(val def: PalDef, var x: Float, private val rnd: Random) {
 
     private fun decide(t: Float, others: List<Pal>, music: Boolean, night: Boolean) {
         val r = rnd.nextFloat()
+        // With company on the page the stage runs the story: between scenes a character just idles, strolls a
+        // little (staying clear of the others) or does a small move, and never flops down at random.
+        if (social) {
+            when {
+                r < 0.35f -> walkTo(t, freeSpot(others), run = false)
+                r < 0.50f && def.moves.isNotEmpty() -> move(t, pickMove("self"), quiet = true, loops = 1f)
+                else -> idle(t, 2f + rnd.nextFloat() * 3f)
+            }
+            return
+        }
         if (music && def.has("dance") && r < 0.5f) { move(t, "dance"); return }
         when {
             night && r < 0.35f && def.has("liedown") -> lieDown(t)
@@ -133,9 +145,11 @@ class Pal(val def: PalDef, var x: Float, private val rnd: Random) {
         val half = stand * 0.4f
         repeat(8) {
             val c = half + rnd.nextFloat() * (width - 2 * half)
-            if (others.none { it !== this && abs(it.x - c) < stand * 0.7f } && abs(c - x) > stand * 0.4f) return c
+            // Clear of the others, and not walking through anyone on the way.
+            val clear = others.none { it !== this && (abs(it.x - c) < stand * 0.9f || (it.x - x) * (it.x - c) < 0) }
+            if (clear && abs(c - x) > stand * 0.4f) return c
         }
-        return (half + rnd.nextFloat() * (width - 2 * half))
+        return if (social) x else (half + rnd.nextFloat() * (width - 2 * half))
     }
 
     fun walkTo(t: Float, tx: Float, run: Boolean) {

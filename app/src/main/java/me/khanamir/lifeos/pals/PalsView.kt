@@ -45,7 +45,10 @@ class PalsView(ctx: Context) : View(ctx), SensorEventListener {
     private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val stage = Stage(rnd)
+    private val stage = Stage(rnd).apply {
+        clock = { java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern(if (android.text.format.DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a")) }
+        hour = { java.time.LocalTime.now().hour }
+    }
 
     init { isClickable = true }
 
@@ -154,7 +157,8 @@ class PalsView(ctx: Context) : View(ctx), SensorEventListener {
         // Above the head, leaning towards the way it faces; kept on screen.
         val headY = p.feet - p.stand * (if (p.def.side(p.clip)) 0.95f else 1.02f)
         val mouthX = p.x + p.facing * p.stand * 0.12f
-        var cx = mouthX + p.facing * w * 0.28f
+        // Centred over its own head, leaning away from whoever it faces, so it's clear who's talking.
+        var cx = p.x - p.facing * w * 0.15f
         cx = cx.coerceIn(w / 2 + Theme.dp(8), width - w / 2 - Theme.dp(8))
         val bottom = (headY - Theme.dp(14) - (if (b.kind == 2) Theme.dp(10) else 0f) - Theme.dp(3) * kotlin.math.sin(age * 2.2f)).coerceAtLeast(h + Theme.dp(40))   // a gentle float
         val top = bottom - h

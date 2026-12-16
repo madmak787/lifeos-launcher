@@ -101,9 +101,29 @@ class StageTest {
             pals.forEach { assertTrue(it.x in 0f..1000f) }
         }
         assertTrue("several scenes ($scenes)", scenes >= 10)
-        assertTrue("kinds: $kinds", kinds.containsAll(listOf("chat", "fight", "show")))
+        assertTrue("varied episodes: $kinds", kinds.size >= 8 && "challenge" in kinds && "joke" in kinds)
         assertTrue(talked > 0)
         assertTrue("scenes end", pals.all { it.scene == null } || st.scene != null)
+    }
+
+    @Test fun oneSpeakerAtATimeAndNightEpisodes() {
+        val rnd = java.util.Random(9)
+        val pals = listOf(Pal(def("mage", listOf("spell", "cheer")), 200f, rnd), Pal(def("knight", listOf("cheer", "interact")), 800f, rnd))
+        pals.forEach { it.stand = 200f; it.floor = 1600f; it.width = 1000f; it.idle(0f) }
+        val st = me.khanamir.lifeos.pals.Stage(rnd).apply { hour = { 3 }; clock = { "3:00 AM" } }
+        var t = 0f; var both = 0; val kinds = HashSet<String>(); var thoughts = 0
+        while (t < 900f) {
+            t += 1 / 30f
+            st.step(t, pals, false, true); pals.forEach { it.step(t, 1 / 30f, pals, false, true) }
+            st.scene?.let { kinds.add(it.kind) }
+            val talking = pals.filter { b -> b.bubble.let { it != null && it.kind == 0 && t < it.until - 0.3f } }
+            if (talking.size > 1) both++
+            if (pals.any { it.bubble?.kind == 2 && it.bubble?.text != "Zzz…" } && st.scene == null) thoughts++
+            if (st.scene == null) pals.forEach { assertTrue("no random lying with company", it.s != Pal.S.LYING || t < 1f || kinds.contains("bedtime")) }
+        }
+        assertTrue("overlapping speech frames: $both", both < 30)
+        assertTrue("night episodes: $kinds", "bedtime" in kinds || "stars" in kinds)
+        assertEquals("no thought bubbles between scenes with company", 0, thoughts)
     }
 
     @Test fun pickingSomeoneUpEndsTheScene() {
