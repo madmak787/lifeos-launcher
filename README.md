@@ -81,6 +81,8 @@ Editing in grid mode:
 ### Sheets close properly everywhere (v2.42.1)
 The Characters picker couldn't be closed: it opened inside the page instead of over the whole screen, so the dimmed area was too small to tap and Back didn't reach it. Every sheet now opens over the whole screen, whichever page or panel opens it, so tapping outside, swiping down and Back all close it. This also fixes the same problem in the Play page's and App Library's sheets. The Characters picker also has a Done button.
 
+The game menu no longer runs off the bottom of the screen in landscape (Quit was out of reach). In landscape its buttons sit in two columns, and the list scrolls if it ever needs to.
+
 ### Tones: soft sounds made for LIFE.OS (v2.42)
 LIFE.OS now has its own soft tones, composed for it in the timbres people like most for gentle phone sounds: kalimba, marimba, glass bells, vibraphone and warm keys, kept in the voice range with soft attacks and nothing piercing.
 - **Ringtones**: Daybreak (kalimba melody), Glasshouse (glass-bell arpeggios), Lantern (vibraphone lullaby), Paper Boats (bouncing marimba), Moss (lo-fi keys).

@@ -223,10 +223,13 @@ class NesActivity : Activity() {
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = roundBg(0xFF1D1E33.toInt(), 24f); setPadding(Theme.dpi(18), Theme.dpi(18), Theme.dpi(18), Theme.dpi(12)); isClickable = true }
         card.addView(TextView(this).apply { Theme.style(this, 0xFFFFFFFF.toInt(), 18f, Type.semibold); text = r.title; maxLines = 1 })
         card.addView(TextView(this).apply { Theme.style(this, 0xFF9A9CB8.toInt(), 13f); text = "Paused"; setPadding(0, 0, 0, Theme.dpi(10)) })
-        fun item(t: String, act: () -> Unit) = card.addView(TextView(this).apply {
+        // Items go in a scrolling list; in landscape they sit in two columns so all of them fit on screen.
+        val items = ArrayList<View>()
+        fun item(t: String, act: () -> Unit) { items.add(TextView(this).apply {
             Theme.style(this, 0xFFFFFFFF.toInt(), 16f, Type.medium); text = t; gravity = Gravity.CENTER_VERTICAL; setPadding(Theme.dpi(14), 0, Theme.dpi(14), 0)
+            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
             background = roundBg(0xFF2A2C47.toInt(), 14f); setOnClickListener { act() }
-        }, LinearLayout.LayoutParams(-1, Theme.dpi(46)).apply { bottomMargin = Theme.dpi(6) })
+        }) }
         item("Resume") { closeMenu() }
         item("Save state") { nes?.let { try { Roms.state(this, r).writeBytes(it.saveState()); Toast.makeText(this, "Saved", Toast.LENGTH_SHORT).show() } catch (e: Exception) { Toast.makeText(this, "Couldn't save", Toast.LENGTH_SHORT).show() } }; closeMenu() }
         if (Roms.state(this, r).exists()) item("Load state") { nes?.let { try { it.loadState(Roms.state(this, r).readBytes()); Toast.makeText(this, "Loaded", Toast.LENGTH_SHORT).show() } catch (e: Exception) { Toast.makeText(this, "That save is from an older version", Toast.LENGTH_SHORT).show() } }; closeMenu() }
@@ -248,7 +251,20 @@ class NesActivity : Activity() {
             view.layout(); closeMenu(); openMenu()
         }
         item("Quit") { closeMenu(); finish() }
-        dim.addView(card, FrameLayout.LayoutParams(Theme.dpi(300), -2, Gravity.CENTER))
+        val land = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val cols = if (land) 2 else 1
+        val rowH = Theme.dpi(if (land) 40 else 46)
+        items.chunked(cols).forEach { rowItems ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            rowItems.forEachIndexed { i, v -> row.addView(v, LinearLayout.LayoutParams(0, rowH, 1f).apply { if (i > 0) leftMargin = Theme.dpi(6) }) }
+            if (rowItems.size < cols) row.addView(View(this), LinearLayout.LayoutParams(0, rowH, 1f).apply { leftMargin = Theme.dpi(6) })
+            list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = Theme.dpi(6) })
+        }
+        if (land) card.setPadding(Theme.dpi(16), Theme.dpi(12), Theme.dpi(16), Theme.dpi(6))
+        card.addView(android.widget.ScrollView(this).apply { isVerticalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER; addView(list) }, LinearLayout.LayoutParams(-1, -2))
+        dim.setPadding(0, Theme.dpi(12), 0, Theme.dpi(12))
+        dim.addView(card, FrameLayout.LayoutParams(Theme.dpi(if (land) 560 else 300), -2, Gravity.CENTER))
         root.addView(dim, FrameLayout.LayoutParams(-1, -1))
         menu = dim
     }
