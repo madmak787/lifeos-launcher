@@ -386,7 +386,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
             pager.addView(g)
         }
         pager.homeCount = layout.pages.size
-        // Extra pages after home: Play (games) and Radi (the buddy). Kept across rebuilds so a game in progress survives.
+        // Extra pages after home: Play (NES games) and Characters. Kept across rebuilds so a game in progress survives.
         val extras = extraPages()
         extras.forEach { v -> (v.parent as? android.view.ViewGroup)?.removeView(v); pager.addView(v) }
         pager.onPageChanged = { p ->
@@ -414,12 +414,12 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
     }
 
     private var gamesPage: me.khanamir.lifeos.nesui.NesPage? = null
-    private var buddyPage: me.khanamir.lifeos.buddy.BuddyPage? = null
+    private var buddyPage: me.khanamir.lifeos.pals.PalsPage? = null
     private fun extraPages(): List<View> {
         val out = ArrayList<View>()
         val safe = me.khanamir.lifeos.Rescue.safe(this)
         if (prefs.gamesPage && !safe) { if (gamesPage == null) gamesPage = me.khanamir.lifeos.nesui.NesPage(this) } else gamesPage = null
-        if (prefs.buddyPage && !safe) { if (buddyPage == null) buddyPage = me.khanamir.lifeos.buddy.BuddyPage(this) } else buddyPage = null
+        if (prefs.buddyPage && !safe) { if (buddyPage == null) buddyPage = me.khanamir.lifeos.pals.PalsPage(this) } else buddyPage = null
         // Order from Settings → Extra pages.
         val order = prefs.extraOrder.split(",").map { it.trim() }.let { if ("games" in it && "buddy" in it) it else listOf("games", "buddy") }
         order.forEach { id -> when (id) { "games" -> gamesPage?.let { out.add(it) }; "buddy" -> buddyPage?.let { out.add(it) } } }
@@ -978,14 +978,13 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "New characters" to "A robot, a fox, a knight, a mage, a rogue, a barbarian and a skeleton. Put up to four on the Characters page together; they wander, sit, wave to each other, and you can throw them",
             "8-way D-pad and A+B combo" to "Diagonals as easy as straight lines; one button for jump and fire together (hold or rapid); multi-game carts (board 227) play",
             "Play page: NES games" to "Continue where you left off, add your own .nes games, sort and search; works offline",
             "New game controller" to "Bigger buttons laid out for portrait and landscape, Turbo A/B, quick Save, Load and Fast, button sizes",
             "New Control Center" to "Connections block, tall brightness and volume sliders, wide or small tiles, stacked notifications with inline reply and swipe to snooze",
             "Discover stays fresh" to "Ranked by freshness, New marks for stories since your last visit, pull down to refresh",
             "Tech news" to "TechCrunch, The Verge, Gadgets 360 and Ars Technica in Discover (Feed settings → Sources)",
-            "Seven new games" to "2048, Mines, Memory, Lights out, Slide puzzle, Brick breaker and Hop",
-            "Pompom" to "Throw him off the top of the screen; his shadow now shows on dark wallpapers",
             "Life Call and Life Text" to "Your dialer and messages, with spam and telemarketer controls",
         ).forEach { (t, d) -> s.item(t, d) {} }
         s.button("Setup guide") { Sheet.back(root); openGuide() }.button("Got it", primary = true) { Sheet.back(root) }.show()

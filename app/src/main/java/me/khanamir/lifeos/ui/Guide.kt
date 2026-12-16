@@ -221,7 +221,7 @@ class Guide(private val act: Activity, private val host: FrameLayout, private va
         go("Live wallpaper", "Prism, Galaxy, Aurora, Pulse, your photos or a clip, on home and lock screen", "wallpaper")
         go("Standby and always-on", "Clock faces for charging and night: Glass, Orbit, Dot matrix, Horizon", "standby")
         go("Look and icons", "Colour, corner roundness, icon styles", "look")
-        choice("Games and Pompom", "Swipe past your last home page: puzzles, arcade and a buddy to play with", false) {}
+        choice("Play and Characters", "Swipe past your last home page: NES games, and animated characters to play with", false) {}
         choice("Music", "India FM, your music and the snake visualizer, from the Media page", false) {}
     }
 }

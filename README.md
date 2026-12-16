@@ -47,7 +47,7 @@ Taken on a vivo V40 (Android 16). A few private details are blurred.
 <table><tr>
 <td width="33%" valign="top"><img src="docs/screenshots/games-arrows.jpg" alt="Arrows puzzle" width="260"><br><sub>Arrows puzzle</sub></td>
 <td width="33%" valign="top"><img src="docs/screenshots/games-car-race.jpg" alt="Car race" width="260"><br><sub>Car race</sub></td>
-<td width="33%" valign="top"><img src="docs/screenshots/buddy-pompom.jpg" alt="Pompom, the panda you can hold, throw and tickle" width="260"><br><sub>Pompom, the panda you can hold, throw and tickle</sub></td>
+<td width="33%" valign="top"><img src="docs/screenshots/characters.jpg" alt="Characters page: Robo, Fennec, Knight and Mage together (preview)" width="260"><br><sub>Characters: up to four together (preview)</sub></td>
 </tr></table>
 
 **Feeds**
@@ -77,6 +77,14 @@ Editing in grid mode:
 - **Lock layout** (Nova's "lock desktop"): nothing can be moved, added, removed or resized; unlocking can require fingerprint or PIN.
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
+
+### Characters: seven new friends on one page (v2.40)
+Pompom and Radi are gone. The Characters page now has seven animated 3D characters, all free-licensed models rendered to transparent clips: **Robo** (a robot with waves, thumbs up, nods, head shakes, a punch and a dance), **Fennec** (a fox that trots and gallops), and four little heroes, **Knight**, **Mage**, **Rogue** and **Barbarian**, plus **Bones** the skeleton (cheers, sitting and lying on the floor, the Mage casts a spell).
+- **Several on one page**: tap the Characters chip and choose up to four at once. Each one wanders, idles, does its own moves, sits or lies down (more at night), dances when music plays, and two that meet wave or cheer at each other.
+- **Touch**: drag one to pick it up and throw it (it tilts as you swing it, bounces off the screen's sides, and throw it out of the top and a marker shows where it'll land; a hard landing knocks it over). Tap to play, double-tap to pet, tap the floor to call the nearest one over, shake the phone and they all jump. Quick sideways swipes still turn the page, even over a character.
+- **Shadows** shrink and fade as a character rises, and read on dark wallpapers too.
+- The seven characters' clips take about 12 MB (Pompom alone was 7.4 MB).
+- Made by: Robo is "Robot Expressive" by Tomás Laulhé (Quaternius), CC0, modified by Don McCurdy, CC0. Fennec is a low-poly fox by PixelMannen (CC0), rigged and animated by @tomkranis (CC-BY 4.0), from the Khronos glTF Sample Assets. Knight, Mage, Rogue, Barbarian and Bones are from the KayKit Character Packs by Kay Lousberg, CC0. Also listed in the app (Characters chip → Made by).
 
 ### 8-way D-pad, combo button, multi-game carts (v2.39)
 - **8-way D-pad**: eight equal 45° zones, so up-left, up-right, down-left and down-right are as easy as straight directions (Contra-style aiming). The corner between two arms lights up on a diagonal.
@@ -531,4 +539,4 @@ Releasing: put the new version in `VERSION` and push to `main`; CI tags, signs, 
 No launcher can replace the system lock screen, built-in always-on display or notification shade without root, so LIFE.OS doesn't pretend to. It offers standby (over the lock screen and as a screen saver), its own notification panel and status bar instead. App lock covers apps opened from LIFE.OS, not from notifications or recents. Android draws the fingerprint/face prompt itself; LIFE.OS animates around it.
 
 ## Credits
-Code: MIT ([LICENSE](LICENSE)) · Fonts: [Inter](https://github.com/rsms/inter), [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (SIL OFL 1.1) · Design rules: [unslop by @heydamir](https://github.com/heydamir/unslop) (CC BY 4.0) · Built by Mohd Amir Khan ([@madmak787](https://github.com/madmak787), [khanamir.me](https://khanamir.me))
+Code: MIT ([LICENSE](LICENSE)) · Fonts: [Inter](https://github.com/rsms/inter), [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (SIL OFL 1.1) · Design rules: [unslop by @heydamir](https://github.com/heydamir/unslop) (CC BY 4.0) · Characters: Robot Expressive by Tomás Laulhé/Quaternius and Don McCurdy (CC0); Fox by PixelMannen (CC0), rig and animation by [@tomkranis](https://sketchfab.com/tomkranis) (CC BY 4.0); KayKit Character Packs by [Kay Lousberg](https://kaylousberg.com) (CC0) · Built by Mohd Amir Khan ([@madmak787](https://github.com/madmak787), [khanamir.me](https://khanamir.me))

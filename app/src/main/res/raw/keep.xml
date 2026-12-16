@@ -1,3 +1,3 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Clips are looked up by name, so resource shrinking must keep them. -->
-<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@raw/call_*,@raw/pompom_*" />
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@raw/call_*,@raw/pal_*" />

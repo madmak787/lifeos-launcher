@@ -280,15 +280,12 @@ class SettingsActivity : Activity() {
         toggle("Pull down again for Android's shade", prefs.ccPullShade) { prefs.ccPullShade = it }
         row("Tiles", "${prefs.ccTiles.split(",").count { it.isNotBlank() }}", "Pick tiles with the pencil at the top of Control Center. Long-press a tile for its full settings", onTap = null)
 
-        section("Extra pages", note = "Pages after your home pages: Play (quick puzzles; each game remembers your level) and your character (Pompom the panda or Radi the radish). Turn each on or off and choose their order.")
+        section("Extra pages", note = "Pages after your home pages: Play (NES games, with saves for each game) and Characters (up to four animated characters on your wallpaper). Turn each on or off and choose their order.")
         toggle("Play page", prefs.gamesPage) { prefs.gamesPage = it; prefs.bump() }
-        toggle("Character page", prefs.buddyPage) { prefs.buddyPage = it; prefs.bump() }
-        row("Character", if (prefs.buddyWho == "radi") "Radi the radish" else "Pompom the panda", "Also switchable from the chip on the page") {
-            choose("Character", listOf("Pompom the panda", "Radi the radish"), if (prefs.buddyWho == "radi") 1 else 0) { prefs.buddyWho = if (it == 1) "radi" else "panda"; prefs.bump() } }
-        row("Order", if (prefs.extraOrder.startsWith("buddy")) "Character, then Play" else "Play, then character", "Which comes first after your home pages") {
-            choose("Order", listOf("Play, then character", "Character, then Play"), if (prefs.extraOrder.startsWith("buddy")) 1 else 0) { prefs.extraOrder = if (it == 1) "buddy,games" else "games,buddy"; prefs.bump() } }
-        row("Reset game levels", null, "Every game starts again from level 1") {
-            Sheet(root).title("Reset game levels?", "Every game goes back to level 1.").button("Cancel") {}.button("Reset", primary = true) { prefs.setJson("games", org.json.JSONObject()); Snack.show(root, "Levels reset") }.show() }
+        toggle("Characters page", prefs.buddyPage) { prefs.buddyPage = it; prefs.bump() }
+        row("On the page", me.khanamir.lifeos.pals.PalsPage.names(prefs), "Choose who is on it with the Characters chip on the page", onTap = null)
+        row("Order", if (prefs.extraOrder.startsWith("buddy")) "Characters, then Play" else "Play, then Characters", "Which comes first after your home pages") {
+            choose("Order", listOf("Play, then Characters", "Characters, then Play"), if (prefs.extraOrder.startsWith("buddy")) 1 else 0) { prefs.extraOrder = if (it == 1) "buddy,games" else "games,buddy"; prefs.bump() } }
 
         section("Moments", note = "At most one a day, dismissed with a tap: a morning greeting with today's tasks, a one-question journal at night (saved to Notes), and a weekly review on Sunday evening.")
         toggle("Morning, night and weekly moments", prefs.moments) { prefs.moments = it }
