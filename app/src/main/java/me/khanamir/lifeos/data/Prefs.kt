@@ -99,7 +99,10 @@ class Prefs private constructor(ctx: Context) {
     var jamendoKey by s("jamendoKey", "")
     var librarySize by i("librarySize", 0)   // 0 compact (4 across), 1 medium (3), 2 large (2)
     var rotation by i("rotation", 0)   // 0 follow Android's auto-rotate, 1 portrait, 2 landscape
-    var ccTiles by s("ccTiles", "wifi,data,bluetooth,torch,dnd,rotate,location,airplane,hotspot,ringer,snake")
+    var ccTiles by s("ccTiles", "torch,ringer,dnd,rotate,location,hotspot,snake,alarm")
+    /** Tiles shown wide (name and state); the rest are small. */
+    var ccWide by s("ccWide", "ringer,dnd,focus")
+    var ccV2 by b("ccV2", false)
     var ccSliders by b("ccSliders", true)
     var ccCritters by b("ccCritters", true)
     var calmOnLowBattery by b("calmOnLowBattery", true)

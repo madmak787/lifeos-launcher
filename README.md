@@ -78,6 +78,17 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### New Control Center (v2.35)
+Rebuilt after looking at Android 16 (Material 3 Expressive), iOS and HyperOS Control Center, and Nothing OS:
+- **Connections block**: Wi-Fi, mobile data, Bluetooth and airplane mode as four round toggles in one card (long-press for full settings).
+- **Tall sliders** for brightness and media volume, filled from the bottom with a handle bar; drag moves from where you start, so they never jump. Tap the sun for auto brightness, the speaker to mute. Ring and alarm volume sit below with their values. Volume keys update them live.
+- **Tile grid**: four columns, tiles small (icon and short name) or wide (icon, name and state). Choose in Edit → Sizes. Switching animates colour and shape. Battery saver now shows its state.
+- **Header**: time, date and a drawn battery (green while charging, red when low).
+- **Media**: the card takes a tint from the album art and shows a progress bar.
+- **Notifications**: ongoing, conversations and the rest, then silent. Each app is a stack you can open. Avatars carry the app's icon as a badge. Swipe right to clear; a short swipe left reveals Snooze (15 min, 1 h, 2 h, tomorrow 8 am) and Settings. Reply inline without leaving. Clear all slides the cards away. Empty: "You're all caught up".
+- **Depth**: on Android 12+ the home screen blurs behind the panel.
+Wi-Fi, data, Bluetooth and airplane leave the tile list once (they're in the block); you can add them back.
+
 ### Light theme crash fix (v2.34.1)
 With a light theme on Android 16, Settings, Life Call and Life Text crashed on opening: they set dark status-bar icons before the window existed. They now wait for the window and can no longer crash there.
 
