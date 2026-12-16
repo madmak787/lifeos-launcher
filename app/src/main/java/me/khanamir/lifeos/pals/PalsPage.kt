@@ -56,6 +56,7 @@ class PalsPage(ctx: Context) : FrameLayout(ctx) {
         }, icon = face(d))
         s.section("Made by")
         s.note(PalDefs.ALL.map { it.credit }.distinct().joinToString("\n\n"))
+        s.button("Done", primary = true) { Sheet.back(this) }
         s.show()
     }
 

@@ -30,7 +30,12 @@ fun roundBg(color: Int, radiusDp: Float, stroke: Int = 0) = GradientDrawable().a
 }
 
 /** Bottom sheet used for every menu and dialog, so nothing falls back to stock Android dialogs. */
-class Sheet(val host: ViewGroup) {
+class Sheet(from: ViewGroup) {
+    /**
+     * Sheets always sit on the screen's top-level view, even when a page or panel opens them: inside a page
+     * they were squeezed into it, the dimmed area was too small to tap and Back couldn't find them.
+     */
+    val host: ViewGroup = top(from)
     private val ctx: Context = host.context
     private val p = Theme.p
     private val scrim = FrameLayout(ctx)
@@ -168,8 +173,14 @@ class Sheet(val host: ViewGroup) {
 
     companion object {
         val open = mutableListOf<Sheet>()
+        /** The view just under the window's content frame (the screen's root), or [v] if it isn't attached yet. */
+        fun top(v: ViewGroup): ViewGroup {
+            var cur = v
+            while (true) { val p = cur.parent as? ViewGroup ?: return cur; if (p.id == android.R.id.content) return cur; cur = p }
+        }
         fun back(host: ViewGroup? = null): Boolean {
-            val s = open.lastOrNull { host == null || it.host === host } ?: return false
+            val h = host?.let { top(it) }
+            val s = open.lastOrNull { h == null || it.host === h } ?: return false
             s.dismiss(); return true
         }
         fun closeAll() = open.toList().forEach { it.dismiss() }
