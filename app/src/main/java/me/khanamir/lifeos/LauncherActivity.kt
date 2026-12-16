@@ -913,12 +913,11 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
-            "Live wallpapers" to "Prism, Galaxy, Aurora, Pulse, flip cards or a clip, on home and lock screen",
-            "Caller screen" to "Dancing clips when someone calls: add your own, random or per contact",
-            "New standby faces" to "Glass, Prism, Orbit, Dot matrix and Horizon",
-            "Icon styles and your colour" to "Glass, Duotone, Line, Ink, Pastel; any accent; corner roundness",
-            "Widgets for anywhere" to "LIFE.OS Clock and Glance for other home and lock screens",
-            "Music screen" to "Player bar, lyrics in Hindi or English, India FM",
+            "LIFE.OS Phone" to "A full phone app with your caller clips: make it your default in Settings → Phone",
+            "Smart keypad" to "Finds people as you type, speed dial, two-SIM choice",
+            "Blocking and notes" to "Private, unknown or 140-series promotional calls; a note that shows when they call",
+            "Pompom" to "Transparent page: just the panda and his shadow",
+            "Caller screen" to "Your clips, random or per contact, now also on the LIFE.OS call screen",
         ).forEach { (t, d) -> s.item(t, d) {} }
         s.button("Setup guide") { Sheet.back(root); openGuide() }.button("Got it", primary = true) { Sheet.back(root) }.show()
     }

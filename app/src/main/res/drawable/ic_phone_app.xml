@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- LIFE.OS Phone icon: white handset on green, same corner frame as the LIFE.OS icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#1F9D55" android:pathData="M54,4a50,50 0,1 1,0 100a50,50 0,1 1,0 -100z" />
+    <path android:strokeColor="#FFFFFF" android:strokeAlpha="0.55" android:strokeWidth="2.5" android:strokeLineCap="square"
+        android:pathData="M30,40 L30,30 L40,30 M68,30 L78,30 L78,40 M78,68 L78,78 L68,78 M40,78 L30,78 L30,68" />
+    <group android:translateX="36" android:translateY="36" android:scaleX="1.5" android:scaleY="1.5">
+        <path android:fillColor="#FFFFFF"
+            android:pathData="M6.5,3.5L9.5,3.5L11,7.8L9,9.4C10,11.6 12.4,14 14.6,15L16.2,13L20.5,14.5L20.5,17.5C20.5,19.2 19.2,20.5 17.5,20.5C10,20 4,14 3.5,6.5C3.5,4.8 4.8,3.5 6.5,3.5Z" />
+    </group>
+</vector>

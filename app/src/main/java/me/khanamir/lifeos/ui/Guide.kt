@@ -215,6 +215,7 @@ class Guide(private val act: Activity, private val host: FrameLayout, private va
         fun go(label: String, detail: String, section: String?) = choice(label, detail, false) {
             act.startActivity(Intent(act, me.khanamir.lifeos.SettingsActivity::class.java).apply { if (section != null) putExtra("section", section) })
         }
+        go("Phone", "LIFE.OS as your phone app: call screen with your clips, smart keypad, blocking", "phone")
         go("Caller screen", "A dancing clip when someone calls: random, or one per contact", "call")
         go("Live wallpaper", "Prism, Galaxy, Aurora, Pulse, your photos or a clip, on home and lock screen", "wallpaper")
         go("Standby and always-on", "Clock faces for charging and night: Glass, Orbit, Dot matrix, Horizon", "standby")

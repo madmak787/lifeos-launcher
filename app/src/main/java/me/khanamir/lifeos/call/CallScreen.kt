@@ -160,7 +160,9 @@ object CallFlow {
         try {
             when (state) {
                 TelephonyManager.EXTRA_STATE_RINGING -> {
-                    if (last == TelephonyManager.EXTRA_STATE_OFFHOOK) return   // a second call while you're talking: leave it to the phone app
+                    if (last == TelephonyManager.EXTRA_STATE_OFFHOOK) return
+                    // LIFE.OS is the phone app: its own call screen already shows the call (phone/InCallActivity).
+                    if (me.khanamir.lifeos.phone.PhoneRole.isDefault(ctx)) { last = state; return }   // a second call while you're talking: leave it to the phone app
                     if (!num.isNullOrBlank()) { number = num; screen?.get()?.setNumber(num) }
                     if (last != TelephonyManager.EXTRA_STATE_RINGING) number = num
                     last = state

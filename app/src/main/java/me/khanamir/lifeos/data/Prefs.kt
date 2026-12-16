@@ -117,6 +117,17 @@ class Prefs private constructor(ctx: Context) {
     var callContacts by s("callContacts", "{}")
     var callLast by s("callLast", "")
     var callDefault by s("callDefault", "")   // "" = random from the mix, else one clip for every call
+    // LIFE.OS Phone (phone/), used once LIFE.OS is the default phone app.
+    var phoneSim by s("phoneSim", "")              // "" = ask when there are two SIMs, else a phone account id
+    var phoneVideo by i("phoneVideo", 2)           // clip on the call screen: 0 never, 1 while ringing, 2 ringing and talking
+    var phoneIncoming by i("phoneIncoming", 0)     // 0 full screen always, 1 pop-up while you're using the phone
+    var phoneBlockHidden by b("phoneBlockHidden", false)
+    var phoneBlockUnknown by b("phoneBlockUnknown", false)
+    var phoneBlockPromo by b("phoneBlockPromo", false)
+    var phoneBlockedCount by i("phoneBlockedCount", 0)
+    var phoneReplies by s("phoneReplies", "")      // one per line; empty = the built-in four
+    var phoneTab by i("phoneTab", 1)
+    var phoneBannerHidden by b("phoneBannerHidden", false)
     var userName by s("userName", "")
     var livingBg by i("livingBg", 0)   // 0 off, 1 glow over wallpaper, 2 replace wallpaper
     var focusRestFolders: Set<String> get() = sp.getStringSet("focusRestFolders", setOf("social", "entertainment", "games"))!!.toSet(); set(v) = put { putStringSet("focusRestFolders", v) }

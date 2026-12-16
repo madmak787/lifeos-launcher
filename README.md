@@ -77,6 +77,22 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### LIFE.OS Phone (v2.30)
+A full phone app built into LIFE.OS. Make it your default phone app (Settings → Phone, or the card in the app; Android asks you, and you can switch back any time in Settings → Apps → Default apps) and every call uses it. Until then nothing changes: your phone's own app handles calls, and the optional caller screen keeps working over it. If LIFE.OS ever failed while a call was connecting, Android hands the call to the phone's own app by itself, so you can't lose a call.
+
+- **Call screen**: your caller clip full screen behind the caller (random, one for all, or per contact; while ringing, or ringing and talking). Photo, name, number, SIM, your note about them, and "140 series · promotional" for India's registered telemarketers. Swipe up to answer; decline, decline with a text (Android sends it for you), or "Remind me" in 10 minutes to 3 hours.
+- **While talking**: mute, keypad tones (menus, extensions), speaker, Bluetooth and wired headsets, hold, add call, merge into a conference, switch between calls, notes. The screen turns off at your ear. A second call shows as a banner: decline, hold and answer, or end and answer.
+- **After the call**: call again, message, add a note, or save the number.
+- **Keypad**: finds people as you type, by name (T9: 625 finds "MAK"), initials or any part of a number; paste with a long-press; long-press 0 for +, 1 for voicemail, 2–9 for speed dial. Call with an empty keypad brings back the last number.
+- **Recents**: grouped by day, repeated calls folded into one row, filters (missed, contacts, unknown), SIM tag, red for missed. Tap for details: call (or with the other SIM), message, WhatsApp, note, caller clip, SIM for this number, copy, block, delete, recent history.
+- **Contacts and favourites**: A–Z with a fast scroller, starred favourites, who you call most, speed dial.
+- **Two SIMs**: ask each time, a default SIM, or a SIM per number.
+- **Blocking**: Android's own block list (kept if you change phone apps), plus optional rules: private numbers, numbers not in your contacts, promotional 140-series calls. Bank and government service calls (1600 / 1601) are never touched; TRAI doesn't allow apps to tag or block them.
+- **Missed calls**: notification with Call back and Message.
+- From the keypad, Android's hidden test codes (`*#*#…#*#*`) and USSD codes like `*123#` work as in the built-in dialer.
+
+What it can't do: record calls (Android blocks call audio for apps that aren't built into the phone) or name unknown callers from an online database (that needs a server and your contacts uploaded; LIFE.OS has neither).
+
 ### Pompom in 3D (v2.29)
 Pompom is the real 3D plush character from the reference sheet, on a transparent page: just him and a soft shadow over your own wallpaper. His look comes from rendered clips cut out of a green screen (transparent animated WebP, ~7 MB in all): sitting and standing idles, walk and run, sleep, dance, jump, giggle, wave, curious and roll.
 
@@ -367,6 +383,7 @@ At a Glance · Clock · Watch face · Now playing · Month · Battery · any And
 | `READ_PHONE_STATE`, `READ_CALL_LOG`, `ANSWER_PHONE_CALLS` | Off until you turn on the Caller screen | See that a call is ringing and its number, and answer or decline it from the caller screen. Call history isn't read; nothing is stored or sent |
 | `READ_CONTACTS` | Optional, asked with the Caller screen | Shows the caller's name. Only the ringing number is looked up |
 | `SYSTEM_ALERT_WINDOW` (Display over other apps) | Off until you allow it for the Caller screen | Android's only way for an app that isn't your phone app to open a screen when a call arrives. Used for that alone |
+| `CALL_PHONE`, `WRITE_CALL_LOG`, `WRITE_CONTACTS` (plus phone, call log and contacts) | LIFE.OS Phone, granted by Android when you make LIFE.OS the default phone app | Place calls; show recents and mark missed calls seen; star favourites. Call history, contacts, notes and block rules stay on the phone; nothing is uploaded |
 
 Never requested: location, SMS, camera, files/photos, calendar data, accounts, accessibility, `QUERY_ALL_PACKAGES`. To list your apps, the manifest declares only a `<queries>` entry for apps with a launcher icon, the standard way launchers do it.
 

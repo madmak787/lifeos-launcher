@@ -365,6 +365,7 @@ class SettingsActivity : Activity() {
         row("Preview", null, "Tap the snake to leave") { startActivity(Intent(this, me.khanamir.lifeos.standby.StandbyActivity::class.java).putExtra("demo", true)) }
 
         liveWallpaper()
+        phone()
         callScreen()
 
         section("Standby and always-on", key = "standby", note = "Android doesn't let apps replace the lock screen or the built-in always-on display. LIFE.OS standby is a full always-on style screen you open with a gesture, as the screen saver while charging, or automatically on charge.")
@@ -531,13 +532,47 @@ class SettingsActivity : Activity() {
         sh.show()
     }
 
+    // LIFE.OS Phone ---------------------------------------------------------------------------
+    private fun phone() {
+        val P = me.khanamir.lifeos.phone.PhoneRole
+        val def = P.isDefault(this)
+        section("Phone", key = "phone", note = "LIFE.OS Phone is a full phone app: your caller clips on its call screen, a keypad that finds names as you type, recents, contacts, favourites, speed dial, blocking, call notes and quick-reply texts. Make it your default phone app to use it for every call; until then your phone's own app handles calls. If anything goes wrong during a call, Android switches back to your phone's app by itself.")
+        row("Default phone app", if (def) "LIFE.OS" else "Phone's own app", if (def) "Tap to switch to another phone app" else if (P.available(this)) "Tap to make LIFE.OS your phone app" else "This phone doesn't let other apps be the phone app") {
+            if (def || !P.ask(this, REQ_PHONE_ROLE)) startSafely(P.defaultsScreen(this)) }
+        row("Open Phone", null, "Also on your home screen and app list as \"Phone\"") { startSafely(Intent(this, me.khanamir.lifeos.phone.DialerActivity::class.java)) }
+        if (def && P.missing(this).isNotEmpty()) row("Phone permissions", "Tap to allow", "Phone, call history and contacts, for recents, names and placing calls") {
+            @Suppress("DEPRECATION") requestPermissions(P.missing(this).toTypedArray(), REQ_CALL_PERMS) }
+        val sims = me.khanamir.lifeos.phone.Sims.list(this)
+        if (sims.size > 1) row("Calls go out on", me.khanamir.lifeos.phone.Sims.byId(this, prefs.phoneSim)?.label ?: "Ask each time", "A number can also have its own SIM (in its details)") {
+            val s = Sheet(root).title("Calls go out on")
+            s.item("Ask each time", checked = prefs.phoneSim.isBlank()) { prefs.phoneSim = ""; changed() }
+            sims.forEach { sim -> s.item(sim.label, checked = prefs.phoneSim == sim.handle.id) { prefs.phoneSim = sim.handle.id; changed() } }
+            s.show()
+        }
+        val videoNames = listOf("Off", "While ringing", "Ringing and talking")
+        row("Clip on the call screen", videoNames[prefs.phoneVideo.coerceIn(0, 2)], "Which clip plays is set under Caller screen below: random, one for all, or per contact") { choose("Clip on the call screen", videoNames, prefs.phoneVideo) { prefs.phoneVideo = it } }
+        val inNames = listOf("Full screen", "Pop-up at the top")
+        row("Calls while you're using the phone", inNames[prefs.phoneIncoming.coerceIn(0, 1)], "Locked or screen off, calls always open full screen") { choose("Calls while you're using the phone", inNames, prefs.phoneIncoming) { prefs.phoneIncoming = it } }
+        row("Quick replies", "${me.khanamir.lifeos.phone.Replies.list(this).size}", "Decline a call with a text; Android sends it for you") {
+            Sheet(root).title("Quick replies", "One per line. Leave empty for the built-in ones.")
+                .input("Replies", me.khanamir.lifeos.phone.Replies.list(this).joinToString("\n"), multiline = true) { t -> prefs.phoneReplies = t.trim(); changed() }.show() }
+        toggle("Block private numbers", prefs.phoneBlockHidden, "Calls that hide their number") { prefs.phoneBlockHidden = it }
+        toggle("Block numbers not in your contacts", prefs.phoneBlockUnknown, "Anyone you haven't saved (or given a caller clip) goes straight to your recents as blocked") { prefs.phoneBlockUnknown = it }
+        toggle("Block promotional calls (140…)", prefs.phoneBlockPromo, "India's 140 series is for registered telemarketing. Bank and government service calls (1600 / 1601) are never blocked") { prefs.phoneBlockPromo = it }
+        row("Blocked numbers", if (def) "${me.khanamir.lifeos.phone.Blocks.list(this).size}" else "When default", (if (prefs.phoneBlockedCount > 0) "${prefs.phoneBlockedCount} calls blocked by these rules so far. " else "") + "Android's own block list, kept if you switch phone apps") {
+            if (me.khanamir.lifeos.phone.Blocks.can(this)) me.khanamir.lifeos.phone.blockedSheet(root) { changed() } else Snack.show(root, "Make LIFE.OS your phone app to manage blocked numbers") }
+        if (!def) row("Rules need the default", null, "Blocking and the LIFE.OS call screen work once LIFE.OS is your phone app", onTap = null)
+    }
+
     // Caller screen ---------------------------------------------------------------------------
     private var pendingContact: Pair<String, String>? = null   // name, number waiting for a new video
 
     private fun callScreen() {
         section("Caller screen", key = "call", note = "When a call rings, a dancing clip plays full screen behind the caller's name. Swipe up to answer, tap red to decline, or decline with a quick text. A random clip on each call, or a fixed one for a contact. Needs phone access and Display over other apps; nothing is recorded or sent.")
-        toggle("Caller screen", prefs.callScreen) { on -> prefs.callScreen = on; if (on) callPerms() }
-        if (prefs.callScreen) {
+        val phoneDefault = me.khanamir.lifeos.phone.PhoneRole.isDefault(this)
+        if (phoneDefault) row("Used by LIFE.OS Phone", null, "LIFE.OS is your phone app, so these clips play on its own call screen. No overlay or extra permission needed", onTap = null)
+        else toggle("Caller screen", prefs.callScreen, "Over your phone's own app. Or make LIFE.OS your phone app (Phone, above) for its own call screen") { on -> prefs.callScreen = on; if (on) callPerms() }
+        if (prefs.callScreen && !phoneDefault) {
             row("Phone access", if (CallLooks.phoneOk(this)) "Allowed" else "Tap to allow", "See that a call is ringing and who it's from, answer and decline") {
                 @Suppress("DEPRECATION") requestPermissions(CallLooks.PHONE_PERMS, REQ_CALL_PERMS) }
             row("Display over other apps", if (CallLooks.overlayOk(this)) "Allowed" else "Tap to allow", "Lets the caller screen open when a call arrives") {
@@ -717,5 +752,5 @@ class SettingsActivity : Activity() {
         }
     }
 
-    companion object { const val REQ_EXPORT = 21; const val REQ_IMPORT = 22; const val REQ_AUTO = 23; const val REQ_CALL_VIDEO = 24; const val REQ_CALL_CONTACT = 25; const val REQ_CALL_PERMS = 26; const val REQ_WP_CARD = 27 }
+    companion object { const val REQ_EXPORT = 21; const val REQ_IMPORT = 22; const val REQ_AUTO = 23; const val REQ_CALL_VIDEO = 24; const val REQ_CALL_CONTACT = 25; const val REQ_CALL_PERMS = 26; const val REQ_WP_CARD = 27; const val REQ_PHONE_ROLE = 28 }
 }

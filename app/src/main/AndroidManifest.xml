@@ -42,6 +42,10 @@
     <uses-permission android:name="android.permission.READ_CALL_LOG" />           <!-- the ringing call's number -->
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />      <!-- answer / decline buttons -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />           <!-- optional: caller's name -->
+    <!-- LIFE.OS Phone, only used once you make LIFE.OS your default phone app (Android grants these with that role). -->
+    <uses-permission android:name="android.permission.CALL_PHONE" />              <!-- place calls -->
+    <uses-permission android:name="android.permission.WRITE_CALL_LOG" />          <!-- mark missed calls seen, delete from recents -->
+    <uses-permission android:name="android.permission.WRITE_CONTACTS" />          <!-- star a favourite -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />     <!-- open the caller screen when a call arrives -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />                                     <!-- scroll meter, most-used sort -->
@@ -173,6 +177,78 @@
         <receiver android:name=".call.CallReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.PHONE_STATE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- LIFE.OS Phone: keypad, recents, contacts. Android's "default phone app" needs it to handle DIAL. -->
+        <activity
+            android:name=".phone.DialerActivity"
+            android:exported="true"
+            android:label="Phone"
+            android:icon="@drawable/ic_phone_app"
+            android:roundIcon="@drawable/ic_phone_app"
+            android:launchMode="singleTask"
+            android:taskAffinity="me.khanamir.lifeos.phone"
+            android:windowSoftInputMode="adjustResize|stateHidden"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.DIAL" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.DIAL" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="tel" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="tel" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.CALL_BUTTON" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".phone.InCallActivity"
+            android:exported="false"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:taskAffinity="me.khanamir.lifeos.incall"
+            android:screenOrientation="portrait"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
+            android:theme="@style/Theme.LifeOS.Standby" />
+        <!-- Bound by Android only while LIFE.OS is the default phone app. Android plays the ringtone (RINGING=false). -->
+        <service
+            android:name=".phone.LifeInCallService"
+            android:exported="true"
+            android:permission="android.permission.BIND_INCALL_SERVICE">
+            <meta-data android:name="android.telecom.IN_CALL_SERVICE_UI" android:value="true" />
+            <meta-data android:name="android.telecom.IN_CALL_SERVICE_RINGING" android:value="false" />
+            <intent-filter>
+                <action android:name="android.telecom.InCallService" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".phone.LifeScreening"
+            android:exported="true"
+            android:permission="android.permission.BIND_SCREENING_SERVICE">
+            <intent-filter>
+                <action android:name="android.telecom.CallScreeningService" />
+            </intent-filter>
+        </service>
+        <receiver android:name=".phone.CallActionReceiver" android:exported="false" />
+        <receiver android:name=".phone.MissedCallReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.telecom.action.SHOW_MISSED_CALLS_NOTIFICATION" />
             </intent-filter>
         </receiver>
 
