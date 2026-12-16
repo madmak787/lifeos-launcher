@@ -161,27 +161,8 @@ object WxIcon {
 /** Temperature in the unit the user picked. */
 private fun deg(p: Prefs, c: Double): String = if (c.isNaN()) "—" else if (p.useFahrenheit) "${(c * 9 / 5 + 32).roundToInt()}°" else "${c.roundToInt()}°"
 
-/** Type a city, pick the match. Used by Weather, Air and Sun. */
-fun citySheet(cb: HomeCallbacks, after: () -> Unit = {}) {
-    val ctx = cb.overlay.context
-    if (!Utility.online(ctx)) { Snack.show(cb.overlay, "Weather needs the standard build (internet)"); return }
-    Sheet(cb.overlay).title("Your city", "Weather is looked up for this place only. No location permission is used.")
-        .input("Lucknow", Utility.city(ctx)?.name ?: "") { q ->
-            if (q.isBlank()) return@input
-            Snack.show(cb.overlay, "Looking up “${q.trim()}”…")
-            Net.async({ Utility.searchCities(q) }) { list ->
-                when {
-                    list == null -> Snack.show(cb.overlay, "Couldn't reach the city search. Check your connection")
-                    list.isEmpty() -> Snack.show(cb.overlay, "No place called “${q.trim()}” found")
-                    else -> {
-                        val s = Sheet(cb.overlay).title("Which ${q.trim()}?")
-                        list.forEach { c -> s.item(c.name, c.region.ifBlank { null }) { Utility.setCity(ctx, c); after() } }
-                        s.show()
-                    }
-                }
-            }
-        }.show()
-}
+/** Type a city or use your location. Used by Weather, Air and Sun. */
+fun citySheet(cb: HomeCallbacks, after: () -> Unit = {}) = Utility.pickCity(cb.overlay, cb.overlay.context as? android.app.Activity, after)
 
 // ======================================================================================================
 // Internet speed

@@ -42,6 +42,7 @@
     <uses-permission android:name="android.permission.READ_CALL_LOG" />           <!-- the ringing call's number -->
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />      <!-- answer / decline buttons -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />           <!-- optional: caller's name -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />  <!-- optional: "Use my location" for weather, asked once when tapped -->
     <!-- LIFE.OS Phone, only used once you make LIFE.OS your default phone app (Android grants these with that role). -->
     <uses-permission android:name="android.permission.CALL_PHONE" />              <!-- place calls -->
     <uses-permission android:name="android.permission.WRITE_CALL_LOG" />          <!-- mark missed calls seen, delete from recents -->

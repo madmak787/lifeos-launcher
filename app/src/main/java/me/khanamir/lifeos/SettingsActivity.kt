@@ -297,16 +297,8 @@ class SettingsActivity : Activity() {
 
         if (me.khanamir.lifeos.feed.News.available(this)) {
             section("Weather & speed widgets", note = "Weather, air quality and sunrise come from Open-Meteo (open-meteo.com, CC BY 4.0) for the city you set, once an hour. Speed tests use Cloudflare's public speed-test servers (speed.cloudflare.com). Both run in the background only while one of these widgets is on your home screen.")
-            row("City", me.khanamir.lifeos.widgets.Utility.city(this)?.let { "${it.name}${if (it.region.isNotBlank()) ", ${it.region}" else ""}" } ?: "Not set", "Typed, not located: no location permission") {
-                Sheet(root).title("Your city").input("Lucknow", me.khanamir.lifeos.widgets.Utility.city(this)?.name ?: "") { q ->
-                    if (q.isBlank()) return@input
-                    me.khanamir.lifeos.feed.Net.async({ me.khanamir.lifeos.widgets.Utility.searchCities(q) }) { list ->
-                        if (list.isNullOrEmpty()) { me.khanamir.lifeos.ui.Snack.show(root, if (list == null) "Couldn't reach the city search" else "No place called “${q.trim()}”"); return@async }
-                        val s = Sheet(root).title("Which ${q.trim()}?")
-                        list.forEach { c -> s.item(c.name, c.region.ifBlank { null }) { me.khanamir.lifeos.widgets.Utility.setCity(this, c); changed() } }
-                        s.show()
-                    }
-                }.show()
+            row("City", me.khanamir.lifeos.widgets.Utility.city(this)?.let { "${it.name}${if (it.region.isNotBlank()) ", ${it.region}" else ""}" } ?: "Not set", "Type your city, or use your location once (not tracked)") {
+                me.khanamir.lifeos.widgets.Utility.pickCity(root, this) { changed() }
             }
             toggle("Show °F", prefs.useFahrenheit) { prefs.useFahrenheit = it }
             row("Automatic speed test", if (prefs.speedEveryHours == 0) "Off" else "Every ${prefs.speedEveryHours}h", "Each test uses about 3 to 40 MB") {
@@ -631,6 +623,7 @@ class SettingsActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         @Suppress("DEPRECATION") super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQ_CALL_PERMS) { if (CallLooks.phoneOk(this) && !CallLooks.overlayOk(this)) callPerms(); build() }
+        me.khanamir.lifeos.widgets.Utility.onPermissionResult(this, requestCode)
     }
 
     private fun preview(style: String) = startSafely(Intent(this, CallScreenActivity::class.java).putExtra("preview", true).putExtra("style", style))

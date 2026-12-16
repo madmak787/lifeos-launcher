@@ -66,6 +66,84 @@ object Utility {
         p.setJson("wx", o); changed(); refreshWeather(ctx, force = true)
     }
 
+    /**
+     * One-time "where am I" for the weather: the phone's last or current coarse location, named with Android's
+     * geocoder when it can. Asked only when you tap "Use my location"; nothing is tracked afterwards.
+     */
+    @android.annotation.SuppressLint("MissingPermission")
+    fun locate(ctx: Context, done: (City?, String?) -> Unit) {
+        val app = ctx.applicationContext
+        if (app.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) { done(null, "Location not allowed"); return }
+        val lm = app.getSystemService(android.location.LocationManager::class.java) ?: run { done(null, "No location on this phone"); return }
+        if (!lm.isLocationEnabled) { done(null, "Turn on Location in quick settings, then try again"); return }
+        val providers = buildList { add(android.location.LocationManager.NETWORK_PROVIDER); if (android.os.Build.VERSION.SDK_INT >= 31) add(android.location.LocationManager.FUSED_PROVIDER); add(android.location.LocationManager.GPS_PROVIDER); add(android.location.LocationManager.PASSIVE_PROVIDER) }
+        val last = providers.mapNotNull { try { lm.getLastKnownLocation(it) } catch (e: Exception) { null } }.maxByOrNull { it.time }
+        var finished = false
+        fun name(loc: android.location.Location?) {
+            if (finished) return; finished = true
+            if (loc == null) { done(null, "Couldn't find your location. Try again outdoors, or type your city"); return }
+            Net.async({
+                val a = try { if (android.location.Geocoder.isPresent()) @Suppress("DEPRECATION") android.location.Geocoder(app, java.util.Locale.ENGLISH).getFromLocation(loc.latitude, loc.longitude, 1)?.firstOrNull() else null } catch (e: Exception) { null }
+                City(a?.locality ?: a?.subAdminArea ?: a?.adminArea ?: "My location", loc.latitude, loc.longitude, listOfNotNull(a?.adminArea?.takeIf { it != a.locality }, a?.countryName).joinToString(", "))
+            }) { c -> done(c, if (c == null) "Couldn't name the place" else null) }
+        }
+        if (last != null && System.currentTimeMillis() - last.time < 3 * 3_600_000L) { name(last); return }
+        val provider = providers.firstOrNull { try { lm.isProviderEnabled(it) && it != android.location.LocationManager.PASSIVE_PROVIDER } catch (e: Exception) { false } }
+        if (provider == null || android.os.Build.VERSION.SDK_INT < 30) { name(last); return }
+        try { lm.getCurrentLocation(provider, null, app.mainExecutor) { loc -> name(loc ?: last) } } catch (e: Exception) { name(last) }
+        main.postDelayed({ name(last) }, 15_000)   // don't wait forever indoors
+    }
+
+    /**
+     * Pick your city: type it (any language works, e.g. "Lucknow"), or use your location once.
+     * Shared by the Weather, Air and Sun widgets and Settings.
+     */
+    fun pickCity(host: android.view.ViewGroup, act: android.app.Activity?, after: () -> Unit = {}) {
+        val ctx = host.context
+        if (!online(ctx)) { me.khanamir.lifeos.ui.Snack.show(host, "Weather needs the standard build (internet)"); return }
+        val cur = city(ctx)
+        val s = me.khanamir.lifeos.ui.Sheet(host).title("Your city", (cur?.let { "Now: ${it.name}${if (it.region.isNotBlank()) ", ${it.region}" else ""}. " } ?: "") + "Type it and press Save, or use your location once.")
+        s.item("Use my location", "Asks once; not tracked", glyph = me.khanamir.lifeos.theme.Glyphs.GLOBE) {
+            val ok = ctx.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (!ok) {
+                if (act != null) { pendingLocate = { pickByLocation(host, after) }; @Suppress("DEPRECATION") act.requestPermissions(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION), REQ_LOCATION) }
+                else me.khanamir.lifeos.ui.Snack.show(host, "Allow location for LIFE.OS in Android settings")
+            } else pickByLocation(host, after)
+        }
+        s.input("City name, for example Lucknow", cur?.name ?: "") { q ->
+            if (q.isBlank()) { me.khanamir.lifeos.ui.Snack.show(host, "Type a city name first"); host.post { pickCity(host, act, after) }; return@input }
+            me.khanamir.lifeos.ui.Snack.show(host, "Looking up “${q.trim()}”…")
+            Net.async({ searchCities(q) }) { list ->
+                when {
+                    list == null -> me.khanamir.lifeos.ui.Snack.show(host, "Couldn't reach the city search. Check your connection and try again")
+                    list.isEmpty() -> me.khanamir.lifeos.ui.Snack.show(host, "No place called “${q.trim()}” found. Check the spelling")
+                    list.size == 1 -> { setCity(ctx, list[0]); me.khanamir.lifeos.ui.Snack.show(host, "Weather for ${list[0].name}"); after() }
+                    else -> {
+                        val pick = me.khanamir.lifeos.ui.Sheet(host).title("Which ${q.trim()}?")
+                        list.forEach { c -> pick.item(c.name, c.region.ifBlank { null }) { setCity(ctx, c); me.khanamir.lifeos.ui.Snack.show(host, "Weather for ${c.name}"); after() } }
+                        pick.show()
+                    }
+                }
+            }
+        }
+        s.show()
+    }
+    private fun pickByLocation(host: android.view.ViewGroup, after: () -> Unit) {
+        me.khanamir.lifeos.ui.Snack.show(host, "Finding your location…")
+        locate(host.context) { c, err ->
+            if (c == null) { me.khanamir.lifeos.ui.Snack.show(host, err ?: "Couldn't find your location"); return@locate }
+            setCity(host.context, c); me.khanamir.lifeos.ui.Snack.show(host, "Weather for ${c.name}"); after()
+        }
+    }
+    const val REQ_LOCATION = 71
+    /** Runs after Android's location prompt is answered (the activity forwards the result). */
+    var pendingLocate: (() -> Unit)? = null
+    fun onPermissionResult(ctx: Context, req: Int) {
+        if (req != REQ_LOCATION) return
+        val run = pendingLocate; pendingLocate = null
+        if (ctx.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) run?.invoke()
+    }
+
     /** Places matching a name, from Open-Meteo's geocoder. Runs on a background thread. */
     fun searchCities(q: String): List<City> {
         val raw = String(Net.get("https://geocoding-api.open-meteo.com/v1/search?name=${URLEncoder.encode(q.trim(), "UTF-8")}&count=8&language=en&format=json"))
@@ -148,7 +226,11 @@ object Utility {
             p.setJson("wx", o)
         }
         wxError = null; true
-    } catch (e: Exception) { wxError = if (e is java.net.UnknownHostException) "No connection" else "Couldn't update"; false }
+    } catch (e: Exception) {
+        me.khanamir.lifeos.data.Diag.caught("weather", e)
+        wxError = when (e) { is java.net.UnknownHostException -> "No connection"; is java.net.SocketTimeoutException -> "Weather service slow; retrying"; else -> "Couldn't update" + (e.message?.takeIf { it.startsWith("HTTP") }?.let { " ($it)" } ?: "") }
+        false
+    }
 
     /** WMO weather code in plain words (Open-Meteo's table). */
     fun describe(code: Int): String = when (code) {

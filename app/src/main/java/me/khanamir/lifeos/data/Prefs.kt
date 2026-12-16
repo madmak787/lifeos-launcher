@@ -128,6 +128,20 @@ class Prefs private constructor(ctx: Context) {
     var phoneReplies by s("phoneReplies", "")      // one per line; empty = the built-in four
     var phoneTab by i("phoneTab", 1)
     var phoneBannerHidden by b("phoneBannerHidden", false)
+    // LIFE.OS Messages (sms/), used once LIFE.OS is the default SMS app.
+    var smsImportant by s("smsImportant", "PERSONAL,OTP,BANK,BILLS,ORDERS,TRAVEL")   // categories shown in "Important"
+    var smsTab by s("smsTab", "important")
+    var smsSort by i("smsSort", 0)                 // 0 newest, 1 oldest, 2 unread first, 3 name A–Z
+    var smsMerge by b("smsMerge", true)            // one conversation per company across operator codes
+    var smsNotifyOffers by b("smsNotifyOffers", false)
+    var smsNotifyUpdates by b("smsNotifyUpdates", true)
+    var smsOtpDelete by i("smsOtpDelete", 0)       // hours; 0 = keep
+    var smsOfferDelete by i("smsOfferDelete", 0)   // days; 0 = keep
+    var smsDelivery by b("smsDelivery", false)
+    var smsSignature by s("smsSignature", "")
+    var smsSim by s("smsSim", "")                  // "" = phone's default SMS SIM, else a subscription id
+    var smsBannerHidden by b("smsBannerHidden", false)
+    var smsPreview by b("smsPreview", true)        // message text in notifications
     var userName by s("userName", "")
     var livingBg by i("livingBg", 0)   // 0 off, 1 glow over wallpaper, 2 replace wallpaper
     var focusRestFolders: Set<String> get() = sp.getStringSet("focusRestFolders", setOf("social", "entertainment", "games"))!!.toSet(); set(v) = put { putStringSet("focusRestFolders", v) }
