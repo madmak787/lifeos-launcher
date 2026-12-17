@@ -271,7 +271,7 @@ class StandbyActivity : Activity() {
             val bar = MediaBar(this)
             frame.addView(bar, android.widget.FrameLayout.LayoutParams(-1, Theme.dpi(84), android.view.Gravity.BOTTOM).apply { setMargins(Theme.dpi(8), 0, Theme.dpi(8), Theme.dpi(78)) })
             val hint = android.widget.TextView(this).apply {
-                Theme.style(this, 0xCCFFFFFF.toInt(), 14f, me.khanamir.lifeos.theme.Type.medium); text = "Swipe to change · Double-tap to close"; alpha = 0f
+                Theme.style(this, 0xCCFFFFFF.toInt(), 14f, me.khanamir.lifeos.theme.Type.medium); text = "Swipe or use the arrows to change · Double-tap to close"; alpha = 0f
                 setPadding(Theme.dpi(16), Theme.dpi(8), Theme.dpi(16), Theme.dpi(8)); background = me.khanamir.lifeos.ui.roundBg(0x55000000, 18f) }
             frame.addView(hint, android.widget.FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL).apply { topMargin = Theme.dpi(48) })
             // The style's name, shown for a moment whenever it changes.
@@ -280,6 +280,7 @@ class StandbyActivity : Activity() {
                 setPadding(Theme.dpi(18), Theme.dpi(8), Theme.dpi(18), Theme.dpi(8)); background = me.khanamir.lifeos.ui.roundBg(0x66000000, 18f) }
             frame.addView(label, android.widget.FrameLayout.LayoutParams(-2, -2, android.view.Gravity.CENTER).apply { bottomMargin = Theme.dpi(120) })
             lateinit var touch: View.OnTouchListener
+            var rail: StyleRail? = null
             fun show(style: Int, announce: Boolean) {
                 val s = ((style % styles) + styles) % styles
                 if (s == prefs.musicStyle && v.parent != null && !announce) return
@@ -290,22 +291,29 @@ class StandbyActivity : Activity() {
                 v = VizView.make(this, s, demo); v.setOnTouchListener(touch)
                 frame.addView(v, idx, android.widget.FrameLayout.LayoutParams(-1, -1))
                 label.text = "${s + 1}/$styles  ${Viz.NAMES[s]}"
+                rail?.style = s
                 label.animate().cancel(); label.alpha = 1f; label.animate().alpha(0f).setStartDelay(1300).setDuration(500).start()
             }
             fun picker() {
-                // Every style in one list, plus Auto-change.
-                val names = Viz.NAMES.indices.map { "${Viz.NAMES[it]}: ${Viz.ABOUT[it]}" } + (if (prefs.vizAuto) "Auto-change: on (tap to turn off)" else "Auto-change: off (tap to turn on)")
-                android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                    .setTitle("Visualizer")
-                    .setSingleChoiceItems(names.toTypedArray(), prefs.musicStyle) { d, which ->
-                        if (which == styles) prefs.vizAuto = !prefs.vizAuto else show(which, true)
-                        d.dismiss() }
-                    .setNegativeButton("Close", null).show()
+                // Every style in one list (same sheet as Settings), plus Auto-change.
+                val sh = me.khanamir.lifeos.ui.Sheet(frame).title("Visualizer style", "Swipe the screen or use the arrows on the right to change on the fly")
+                Viz.NAMES.indices.forEach { i -> sh.item(Viz.NAMES[i], Viz.ABOUT[i], checked = i == prefs.musicStyle) { show(i, true) } }
+                sh.toggle("Auto-change every 32 beats", { prefs.vizAuto }, { prefs.vizAuto = !prefs.vizAuto })
+                sh.button("Done", primary = true) { sh.dismiss() }.show()
+            }
+            // Style switcher on the right edge: previous, list, next. Between the Lock button and the brightness sun.
+            rail = StyleRail(this, styles, { d -> show(prefs.musicStyle + d, true) }, { picker() }).also {
+                it.style = prefs.musicStyle
+                val land = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                // Portrait: above the sun. Landscape (short screen): beside the sun so they never overlap.
+                frame.addView(it, android.widget.FrameLayout.LayoutParams(Theme.dpi(46), Theme.dpi(150), android.view.Gravity.END or android.view.Gravity.CENTER_VERTICAL).apply {
+                    if (land) setMargins(0, Theme.dpi(40), Theme.dpi(74), 0) else setMargins(0, 0, Theme.dpi(12), Theme.dpi(90)) })
+                it.wake()
             }
             val gd = android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
                 override fun onDown(e: android.view.MotionEvent) = true
                 override fun onSingleTapConfirmed(e: android.view.MotionEvent): Boolean {
-                    dial.wake(); bar.wake(); hint.animate().cancel(); hint.alpha = 1f; hint.animate().alpha(0f).setStartDelay(1400).setDuration(500).start(); return true }
+                    dial.wake(); bar.wake(); rail?.wake(); hint.animate().cancel(); hint.alpha = 1f; hint.animate().alpha(0f).setStartDelay(1400).setDuration(500).start(); return true }
                 override fun onDoubleTap(e: android.view.MotionEvent): Boolean { finish(); return true }
                 override fun onLongPress(e: android.view.MotionEvent) { v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); picker() }
                 override fun onFling(e1: android.view.MotionEvent?, e2: android.view.MotionEvent, vx: Float, vy: Float): Boolean {

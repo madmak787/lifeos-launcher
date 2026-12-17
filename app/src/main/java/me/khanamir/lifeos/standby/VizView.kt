@@ -181,3 +181,54 @@ class VizView(ctx: Context, val style: Int, private val demo: Boolean = false) :
         }
     }
 }
+
+/**
+ * The style switcher on the right edge of the music screen: up chevron for the previous look, the look's number in
+ * the middle (tap for the full list), down chevron for the next one. Dims itself when left alone.
+ */
+class StyleRail(ctx: Context, private val count: Int, private val onStep: (Int) -> Unit, private val onList: () -> Unit) : View(ctx) {
+    var style = 0; set(v) { field = v; contentDescription = "Visualizer ${v + 1} of $count: ${Viz.NAMES.getOrElse(v) { "" }}. Tap top for previous, bottom for next, middle for the list"; invalidate() }
+    private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000 }
+    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = Theme.dp(1f); color = 0x33FFFFFF }
+    private val chev = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = Theme.dp(2.2f); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; color = 0xEEFFFFFF.toInt() }
+    private val num = Theme.text(0xFFFFFFFF.toInt(), 17f, Type.medium, tabular = true).apply { textAlign = Paint.Align.CENTER }
+    private val of = Theme.text(0x99FFFFFF.toInt(), 11f, Type.regular, tabular = true).apply { textAlign = Paint.Align.CENTER }
+    private val press = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33FFFFFF }
+    private val r = RectF(); private val p = Path()
+    private var zone = -1
+    private val sleep = Runnable { animate().alpha(0.45f).setDuration(600).start() }
+
+    init { isClickable = true; isFocusable = true; alpha = 0.45f; style = 0 }
+
+    fun wake() { removeCallbacks(sleep); animate().alpha(1f).setDuration(180).start(); postDelayed(sleep, 3500) }
+
+    override fun onDraw(c: Canvas) {
+        val w = width.toFloat(); val h = height.toFloat(); val rad = w / 2
+        r.set(1f, 1f, w - 1, h - 1); c.drawRoundRect(r, rad, rad, bg); c.drawRoundRect(r, rad, rad, edge)
+        val third = h / 3
+        if (zone >= 0) { r.set(3f, 3f + zone * third, w - 3, (zone + 1) * third - 3); c.drawRoundRect(r, rad - 3, rad - 3, press) }
+        val cx = w / 2; val s = w * 0.17f
+        p.reset(); p.moveTo(cx - s, third / 2 + s * 0.45f); p.lineTo(cx, third / 2 - s * 0.45f); p.lineTo(cx + s, third / 2 + s * 0.45f); c.drawPath(p, chev)
+        val by = h - third / 2
+        p.reset(); p.moveTo(cx - s, by - s * 0.45f); p.lineTo(cx, by + s * 0.45f); p.lineTo(cx + s, by - s * 0.45f); c.drawPath(p, chev)
+        c.drawText("${style + 1}", cx, h / 2 + Theme.dp(2f), num)
+        c.drawText("/$count", cx, h / 2 + Theme.dp(16f), of)
+    }
+
+    override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+        val z = (e.y / (height / 3f)).toInt().coerceIn(0, 2)
+        when (e.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> { zone = z; wake(); invalidate() }
+            android.view.MotionEvent.ACTION_MOVE -> if (z != zone) { zone = -1; invalidate() }
+            android.view.MotionEvent.ACTION_UP -> {
+                if (zone == z) {
+                    performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                    when (z) { 0 -> onStep(-1); 2 -> onStep(1); else -> onList() }
+                }
+                zone = -1; invalidate()
+            }
+            android.view.MotionEvent.ACTION_CANCEL -> { zone = -1; invalidate() }
+        }
+        return true
+    }
+}

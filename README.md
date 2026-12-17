@@ -78,6 +78,10 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Style switcher right on the music screen (v2.45.1)
+
+A slim rail on the right edge of the music screen changes the look on the fly: the **top arrow** goes to the previous look, the **bottom arrow** to the next, and the **number in the middle** (like 3/11) opens the full list with Auto-change. It dims when you leave it alone and lights up when you tap the screen. In landscape it sits beside the brightness sun so the two never overlap. The list now uses the same bottom sheet as Settings, with a line about each look.
+
 ### 11 music visualizers, swipe to switch, and infinite zoom (v2.45)
 
 The music screen now has 11 looks instead of two. **Swipe left or right** to change; the name shows for a moment. **Long-press** for the full list, with a line about each, and an **Auto-change** switch that moves to the next look every 32 beats (or every 40 seconds in quiet parts). Settings → Music visualizer → Style has the same list.
