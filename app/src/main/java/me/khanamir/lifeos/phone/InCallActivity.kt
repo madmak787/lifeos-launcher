@@ -232,7 +232,8 @@ class InCallActivity : Activity() {
         val ring = CallCenter.ringing(); val fg = CallCenter.foreground()
         if (ring == null && fg == null) { showEnded(); return }
         if (endedShown) { setStage(null); shownKey = null; stage?.alpha = 1f }   // a new call right after the last one
-        endedShown = false; ended.visibility = View.GONE
+        endedShown = false; ended.visibility = View.GONE; noting = false; extended = false; h.removeCallbacks(closer)
+        endFx?.let { root.removeView(it) }; endFx = null; statusV.setTextColor(0xCCFFFFFF.toInt())
         val main = fg ?: ring!!
         showCaller(main); updateStage(main)
         val ringingOnly = fg == null
@@ -344,26 +345,47 @@ class InCallActivity : Activity() {
         refresh()
     }
 
+    private var endFx: EndFx? = null
     private fun showEnded() {
         if (endedShown) return
         endedShown = true; touchedEnded = false; pendingDtmf.clear()
-        stopRingFx(); proximity(false)
+        stopRingFx(); proximity(false); Sheet.back(root)
         incoming.visibility = View.GONE; active.visibility = View.GONE; keypadPane.visibility = View.GONE; waiting.visibility = View.GONE; heldBar.visibility = View.GONE
+        // The call look stops at once: a dancing character or moving clip behind "Call ended" made it look like the
+        // call was still going. In its place, a short hang-up animation over a dark screen.
+        setStage(null)
+        if (Build.VERSION.SDK_INT >= 30) root.performHapticFeedback(android.view.HapticFeedbackConstants.REJECT)
+        val fx = EndFx(this, CLOSE_MS); endFx = fx
+        root.addView(fx, root.indexOfChild(statusV.parent as View).coerceAtLeast(0), FrameLayout.LayoutParams(-1, -1))
         val e = CallCenter.lastEnded
         statusV.text = if (e?.incomingMissed == true) "Call not answered" else "Call ended" + (e?.seconds?.takeIf { it > 0 }?.let { " · " + When.clock(it) } ?: "")
+        statusV.setTextColor(0xFFFF6B6B.toInt())
         ended.removeAllViews()
         val n = e?.number
         if (!n.isNullOrBlank()) {
             ended.addView(CtlButton(this, PhoneGlyphs.CALL, "Call again") { Dial.call(this, root, n, e.name); finish() }, LinearLayout.LayoutParams(0, Theme.dpi(96), 1f))
             ended.addView(CtlButton(this, PhoneGlyphs.MSG, "Message") { Dial.sms(this, n); finish() }, LinearLayout.LayoutParams(0, Theme.dpi(96), 1f))
-            ended.addView(CtlButton(this, PhoneGlyphs.NOTE, "Note") { touchedEnded = true; Notes.edit(root, n, e.name ?: n) { finish() } }, LinearLayout.LayoutParams(0, Theme.dpi(96), 1f))
+            ended.addView(CtlButton(this, PhoneGlyphs.NOTE, "Note") { noting = true; fx.hold(); Notes.edit(root, n, e.name ?: n) { finish() } }, LinearLayout.LayoutParams(0, Theme.dpi(96), 1f))
             if (e.name == null) ended.addView(CtlButton(this, PhoneGlyphs.PERSON, "Save") { Dial.addContact(this, n); finish() }, LinearLayout.LayoutParams(0, Theme.dpi(96), 1f))
         }
-        ended.visibility = View.VISIBLE
-        stage?.animate()?.alpha(0.25f)?.setDuration(400)?.start()
-        // Closes by itself unless you start doing something on it.
-        h.postDelayed(object : Runnable { override fun run() { if (isFinishing || CallCenter.any) return; if (touchedEnded) { touchedEnded = false; h.postDelayed(this, 6000) } else finish() } }, 3200)
+        ended.alpha = 0f; ended.visibility = View.VISIBLE; ended.animate().alpha(1f).setStartDelay(350).setDuration(250).start()
+        closeAt = System.currentTimeMillis() + CLOSE_MS
+        h.removeCallbacks(closer); h.postDelayed(closer, 200)
     }
+    private var noting = false; private var closeAt = 0L
+    /** Closes the ended screen quickly. A touch on it gives you one short extra moment (not endless); writing a
+     *  note keeps it open until you finish. A call that's ringing or live cancels the close; a dropped call Android
+     *  hasn't cleared yet does not. */
+    private val closer = object : Runnable { override fun run() {
+        if (isFinishing || !endedShown) return
+        if (CallCenter.ringing() != null || CallCenter.foreground() != null) return
+        if (touchedEnded) { touchedEnded = false; if (!extended) { extended = true; closeAt = System.currentTimeMillis() + 2500; endFx?.restart(2500) } }
+        // Note sheet closed without saving: carry on closing, with a moment to spare.
+        if (noting && Sheet.open.none { it.host === Sheet.top(root) }) { noting = false; closeAt = maxOf(closeAt, System.currentTimeMillis() + 1500) }
+        if (!noting && System.currentTimeMillis() >= closeAt) { finish(); overridePendingTransition(0, android.R.anim.fade_out); return }
+        h.postDelayed(this, 150)
+    } }
+    private var extended = false
 
     // Actions -------------------------------------------------------------------------------------------
     private fun audio() {
@@ -525,6 +547,61 @@ class InCallActivity : Activity() {
         if (keypadOpen) { showKeypad(false); return }
         if (!CallCenter.any) { finish(); return }
         moveTaskToBack(true)   // the call carries on; the notification brings you back
+    }
+}
+
+private const val CLOSE_MS = 2200L
+
+/**
+ * Hang-up animation for the ended screen: the picture behind goes dark, a red end-call badge drops in with the
+ * handset tipping down, a ring spreads out from it, the signal line goes flat, and a thin bar along the bottom
+ * shows the screen closing by itself.
+ */
+class EndFx(ctx: Context, private var life: Long) : View(ctx) {
+    private var t0 = android.os.SystemClock.uptimeMillis(); private var barT0 = t0; private var held = false
+    private val dim = Paint(); private val red = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val lineP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+    private val bar = Paint(Paint.ANTI_ALIAS_FLAG); private val path = android.graphics.Path()
+    init { isClickable = false; importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+    fun hold() { held = true; invalidate() }
+    fun restart(ms: Long) { life = ms; barT0 = android.os.SystemClock.uptimeMillis(); invalidate() }
+    private fun ease(x: Float) = 1f - (1f - x.coerceIn(0f, 1f)).let { it * it * it }
+    override fun onDraw(c: Canvas) {
+        val now = android.os.SystemClock.uptimeMillis(); val t = (now - t0) / 1000f
+        val w = width.toFloat(); val h = height.toFloat(); val land = w > h; val cx = if (land) w * 0.82f else w / 2; val cy = h * (if (land) 0.42f else 0.47f); val u = minOf(w, h)   // landscape: off to the side, clear of the name and buttons
+        // Screen goes dark (no wallpaper or character showing through), with a faint red glow in the middle.
+        dim.shader = null; dim.color = Color.argb((ease(t / 0.35f) * 235).toInt(), 6, 6, 9); c.drawRect(0f, 0f, w, h, dim)
+        dim.shader = android.graphics.RadialGradient(cx, cy, u * 0.7f, Color.argb((ease(t / 0.5f) * 70).toInt(), 200, 30, 40), 0, android.graphics.Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w, h, dim)
+        // Spreading ring.
+        val rp = ((t - 0.15f) / 0.9f)
+        if (rp in 0f..1f) { ring.strokeWidth = u * 0.012f * (1f - rp); ring.color = Color.argb(((1f - rp) * 200).toInt(), 255, 80, 80); c.drawCircle(cx, cy, u * (0.13f + 0.32f * ease(rp)), ring) }
+        // Flat signal line: a few last wiggles that die down to a flat line on each side of the badge.
+        val lp = ease((t - 0.2f) / 0.6f)
+        if (lp > 0f) {
+            lineP.strokeWidth = u * 0.006f; lineP.color = Color.argb((180 * (1f - ease((t - 1.4f) / 0.6f))).toInt(), 255, 90, 90)
+            for (side in listOf(-1f, 1f)) {
+                path.reset(); val start = cx + side * u * 0.16f; val len = ((if (land) w * 0.16f else w / 2) - u * 0.2f).coerceAtLeast(u * 0.05f) * lp
+                path.moveTo(start, cy)
+                val n = 40
+                for (i in 1..n) { val f = i / n.toFloat(); val amp = u * 0.05f * (1f - f) * (1f - ease(t / 1.1f)); path.lineTo(start + side * len * f, cy + kotlin.math.sin(f * 30f + t * 20f) * amp) }
+                c.drawPath(path, lineP)
+            }
+        }
+        // Red end-call badge drops in with a small bounce; the handset tips down into the hung-up pose.
+        val bp = (t / 0.45f).coerceIn(0f, 1f)
+        val sc = 0.6f + 0.4f * ease(bp) + 0.15f * kotlin.math.sin(bp * Math.PI.toFloat())   // small overshoot, lands at 1
+        val r = u * 0.12f * sc
+        red.color = 0xFFE5484D.toInt(); c.drawCircle(cx, cy - u * 0.03f * (1f - ease(bp)), r, red)
+        c.save(); c.rotate(-40f * (1f - ease(bp)), cx, cy)
+        PhoneGlyphs.draw(c, PhoneGlyphs.END, cx, cy - u * 0.03f * (1f - ease(bp)), r * 0.9f, Color.WHITE); c.restore()
+        // Closing bar.
+        if (!held) {
+            val f = (1f - (now - barT0) / life.toFloat()).coerceIn(0f, 1f)
+            bar.color = 0x55FFFFFF; c.drawRect(0f, h - Theme.dp(3), w * f, h, bar)
+        }
+        if (t < 2.2f || !held) postInvalidateOnAnimation()
     }
 }
 

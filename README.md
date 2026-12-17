@@ -78,6 +78,10 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Call ended is now unmistakable, and closes fast (v2.45.2)
+
+When a call ends, the call look (character or clip) stops at once instead of carrying on dimmed behind "Call ended", which made it look like the call was still going. The screen goes dark, a red end-call badge drops in with the handset tipping down, a ring spreads out from it and the signal line goes flat, with a short "hang-up" buzz. "Call ended · time" turns red, and a thin bar along the bottom shows the screen closing by itself in about 2 seconds. Call again, Message, Note and Save still work in that time. A touch gives one short extra moment (it used to add 6 seconds on every touch), writing a note keeps it open until you're done, and a dropped call that Android hasn't cleared yet no longer keeps the screen up.
+
 ### Style switcher right on the music screen (v2.45.1)
 
 A slim rail on the right edge of the music screen changes the look on the fly: the **top arrow** goes to the previous look, the **bottom arrow** to the next, and the **number in the middle** (like 3/11) opens the full list with Auto-change. It dims when you leave it alone and lights up when you tap the screen. In landscape it sits beside the brightness sun so the two never overlap. The list now uses the same bottom sheet as Settings, with a line about each look.
