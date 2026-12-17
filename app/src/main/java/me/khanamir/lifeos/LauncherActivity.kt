@@ -496,6 +496,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
             // Battery broadcasts come every few seconds while charging (voltage, temperature): redraw only when the
             // level or charging state shown actually changes.
             if (i.action == Intent.ACTION_BATTERY_CHANGED) {
+                me.khanamir.lifeos.data.BatteryLog.record(c, i)   // history for the "until about…" estimate
                 val k = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) * 8 + i.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0)
                 if (k == batKey) return
                 batKey = k
@@ -996,6 +997,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "Battery: percent inside, and how long it lasts" to "The battery shows its percentage inside, filled to the charge. Notifications shows when it should run out, learned from how you use the phone, or when it'll be full",
             "Light controls" to "With the flashlight on, Notifications shows every light your phone has, each with its own switch and a brightness slider where the phone allows",
             "Live calls, alarms and timers" to "Answer or decline calls, snooze or stop alarms and control timers with big buttons at the top of Notifications. A pill on the home status bar takes you back",
             "Smoother and lighter" to "Less battery in the background, steadier animations while you swipe, a smaller download, and a security fix for phone calls",

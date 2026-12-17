@@ -37,6 +37,9 @@ class StatusStrip(ctx: Context, private val onPull: () -> Unit, private val onLi
     private val pillR = android.graphics.RectF(); private var pillFor: Signal? = null
     private val pillT = Theme.text(0xFF000000.toInt(), 13f, Type.semibold, tabular = true).apply { textAlign = Paint.Align.CENTER }
     private val pillBg = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val batR = android.graphics.RectF(); private val batFill = android.graphics.RectF()
+    private val batStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = Theme.dp(1.3f) }
+    private val batNum = Theme.text(0xFFFFFFFF.toInt(), 9.5f, Type.semibold, tabular = true).apply { textAlign = Paint.Align.CENTER }
     private fun clock(ms: Long): String { val t = (ms / 1000).coerceAtLeast(0); val h = t / 3600; val m = t / 60 % 60; val sec = t % 60
         return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec) }
     private val fg = 0xFFFFFFFF.toInt()
@@ -131,12 +134,23 @@ class StatusStrip(ctx: Context, private val onPull: () -> Unit, private val onLi
             c.drawText(text, pillR.centerX(), cy - (pillT.fontMetrics.ascent + pillT.fontMetrics.descent) / 2, pillT)
             contentDescription = "$label. Tap to open"
             if (isShown) { if (ringing) postInvalidateDelayed(50) else postInvalidateDelayed(1000) }
-        } else contentDescription = null
+        } else contentDescription = if (battery >= 0) "Battery $battery%" + (if (charging) ", charging" else "") else null
         var r = (width - paddingRight).toFloat()
         if (battery >= 0) {
-            val t = "$battery%"
-            c.drawText(t, r, cy - (f.ascent + f.descent) / 2, bp); r -= bp.measureText(t) + Theme.dp(4)
-            Glyphs.draw(c, if (charging) Glyphs.BOLT else Glyphs.BATTERY, r - Theme.dp(9), cy, Theme.dp(18), fg); r -= Theme.dp(24)
+            // Battery filled as far as the charge, with the percentage written inside it; a bolt while charging.
+            if (charging) { Glyphs.draw(c, Glyphs.BOLT, r - Theme.dp(6), cy, Theme.dp(13), 0xFF3DBE6B.toInt()); r -= Theme.dp(14) }
+            val bw = Theme.dp(30); val bh = Theme.dp(14)
+            batR.set(r - bw - Theme.dp(3), cy - bh / 2, r - Theme.dp(3), cy + bh / 2)
+            batStroke.color = fg; c.drawRoundRect(batR, Theme.dp(4), Theme.dp(4), batStroke)
+            c.drawRoundRect(batR.right + Theme.dp(1), cy - Theme.dp(2.5f), batR.right + Theme.dp(3), cy + Theme.dp(2.5f), Theme.dp(1), Theme.dp(1), Theme.fill(fg))
+            val col = when { charging -> 0xFF3DBE6B.toInt(); battery <= 15 -> 0xFFE5484D.toInt(); else -> fg }
+            val ins = Theme.dp(2)
+            batFill.set(batR.left + ins, batR.top + ins, batR.left + ins + (batR.width() - ins * 2) * (battery.coerceIn(0, 100) / 100f), batR.bottom - ins)
+            if (batFill.width() > 0.5f) c.drawRoundRect(batFill, Theme.dp(2.5f), Theme.dp(2.5f), Theme.fill(col))
+            val t = "$battery"; val ty = cy - (batNum.fontMetrics.ascent + batNum.fontMetrics.descent) / 2
+            c.save(); c.clipRect(batFill); batNum.color = if (Theme.luminance(col) > 0.5) 0xFF101114.toInt() else 0xFFFFFFFF.toInt(); c.drawText(t, batR.centerX(), ty, batNum); c.restore()
+            c.save(); c.clipRect(batFill.right, batR.top, batR.right, batR.bottom); batNum.color = fg; c.drawText(t, batR.centerX(), ty, batNum); c.restore()
+            r = batR.left - Theme.dp(8)
         }
         if (wifi) { Glyphs.draw(c, Glyphs.WIFI, r - Theme.dp(9), cy, Theme.dp(16), fg); r -= Theme.dp(22) }
         if (cell) { Glyphs.draw(c, Glyphs.CELL, r - Theme.dp(9), cy, Theme.dp(16), fg) }

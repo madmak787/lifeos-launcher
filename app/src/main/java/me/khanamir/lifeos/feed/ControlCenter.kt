@@ -92,6 +92,7 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
     private val clock = TextView(ctx)
     private val date = TextView(ctx)
     private val battery = BatteryChip(ctx)
+    private val eta = TextView(ctx).apply { Theme.style(this, Theme.p.text3, 12.5f, Type.medium); fontFeatureSettings = "tnum"; maxLines = 1; visibility = View.GONE; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
     private val controlRow = LinearLayout(ctx)
     private val conn = ConnModule(ctx)
     private var bright: VSlider? = null
@@ -147,6 +148,9 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
         dc.addView(date)
         battery.setOnClickListener { go(Intent(Intent.ACTION_POWER_USAGE_SUMMARY)) }
         dc.addView(battery, LinearLayout.LayoutParams(-2, -2).apply { topMargin = Theme.dpi(4) })
+        // When the battery should run out (or be full), learned from how this phone is used.
+        eta.setOnClickListener { go(Intent(Intent.ACTION_POWER_USAGE_SUMMARY)) }
+        dc.addView(eta, LinearLayout.LayoutParams(-2, -2).apply { topMargin = Theme.dpi(2) })
         head.addView(dc, LinearLayout.LayoutParams(0, -2, 1f))
         head.addView(circle(Glyphs.EDIT, "Edit tiles") { editTiles() })
         head.addView(circle(Glyphs.BELL, "Android's shade") { close(); runAction(Actions.SHADE) })
@@ -279,7 +283,10 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
         clock.text = SimpleDateFormat(if (android.text.format.DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm", Locale.getDefault()).format(Date())
         date.text = SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(Date())
         val bm = context.getSystemService(BatteryManager::class.java)
-        battery.set(bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1, bm?.isCharging == true)
+        val est = try { me.khanamir.lifeos.data.BatteryLog.estimate(context) } catch (e: Exception) { null }
+        battery.set(bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1, bm?.isCharging == true, est?.let { me.khanamir.lifeos.data.BatteryLog.spoken(context, it) } ?: "")
+        val e = est?.let { me.khanamir.lifeos.data.BatteryLog.text(context, it) }
+        eta.text = e ?: ""; eta.visibility = if (e == null) View.GONE else View.VISIBLE
     }
 
     // Live states ---------------------------------------------------------------------

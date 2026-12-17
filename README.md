@@ -78,6 +78,19 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Battery: percentage inside, and when it runs out (v2.51)
+
+**Battery icon:** in the Notifications header and on the home status bar, the battery is now filled as far as the charge and has its percentage written inside it. The number is dark where it sits on the fill and light on the empty part, so it reads at any level. The fill turns red at 15% and below, green with a bolt while charging.
+
+**When it runs out:** under the battery in the Notifications header, a line says when it should run out, like "Till ~11:40 PM" (or "Till ~9:30 AM Fri" if it's after midnight), or while charging, "Full ~1:05 AM". Tapping it opens Android's battery usage.
+
+How it's worked out (Android doesn't give apps a battery-life prediction, so LIFE.OS learns one on the phone):
+- LIFE.OS notes the battery level each time it changes, with whether the phone was plugged in, for the last two days (a few KB, kept only on the phone). The notification listener notes it too, so the history keeps going while LIFE.OS isn't on screen.
+- On battery, it blends how fast the battery has dropped in the **last few hours** of the current stretch off the charger (what you're doing now, 60%) with your **average drain** over every stretch off the charger in the last two days (your usual day, 40%). Heavy use right now brings the time in, but one busy hour doesn't wipe out what a normal day looks like. A quiet stretch (screen off, little drain) moves it out.
+- Right after unplugging, before there's anything to measure, it uses your earlier days. With no history at all yet, it uses the power the phone is drawing right now, if the phone reports it.
+- While charging, Android's own prediction is used when the phone provides it (it knows the charger); otherwise it's worked out from how fast this charge is going.
+- If it's too early to tell, the line simply isn't shown.
+
 ### Light card fix (v2.50.1)
 
 The Light card now lists only the lights Android officially reports. On a vivo V40 it had also shown "Back light 2" and "Back light 3", found on cameras the phone hides from apps; they looked switchable but weren't, so their buttons never changed and stayed "On". They're gone from the card (still listed in Light details), and **All off** now works.

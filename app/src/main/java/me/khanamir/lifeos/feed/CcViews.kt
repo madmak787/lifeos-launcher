@@ -270,26 +270,42 @@ class HSlider(ctx: Context, val glyph: String, val label: String, start: Float, 
 /** Battery level as a small drawn battery with the percentage beside it. */
 class BatteryChip(ctx: Context) : View(ctx) {
     private val p = Theme.p
-    private var pct = -1; private var charging = false
+    private var pct = -1; private var charging = false; private var until = ""
     private val txt = Theme.text(p.text2, 14f, Type.medium, tabular = true)
-    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = Theme.dp(1.4f) }
+    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = Theme.dp(1.5f) }
+    private val r = RectF(); private val fill = RectF()
+    private val num = Theme.text(p.text1, 11.5f, Type.semibold, tabular = true).apply { textAlign = Paint.Align.CENTER }
     init { isClickable = true }
-    fun set(pct: Int, charging: Boolean) {
-        this.pct = pct; this.charging = charging
-        contentDescription = "Battery $pct%" + if (charging) ", charging" else ""; requestLayout(); invalidate()
+    /** [until] is the spoken estimate, for screen readers (the header shows it on its own line). */
+    fun set(pct: Int, charging: Boolean, until: String = "") {
+        this.pct = pct; this.charging = charging; this.until = until
+        contentDescription = "Battery $pct%" + (if (charging) ", charging" else "") + (if (until.isNotEmpty()) ", $until" else "") + ". Opens battery usage"
+        requestLayout(); invalidate()
     }
-    private fun label() = if (pct < 0) "" else "$pct%" + if (charging) " · charging" else ""
-    override fun onMeasure(wm: Int, hm: Int) = setMeasuredDimension((Theme.dp(34) + txt.measureText(label())).toInt() + 2, Theme.dpi(22))
+    private fun label() = if (pct >= 0 && charging && until.isEmpty()) "Charging" else ""
+    private val bw get() = Theme.dp(38); private val bh get() = Theme.dp(18)
+    override fun onMeasure(wm: Int, hm: Int) {
+        val lw = label().let { if (it.isEmpty()) 0f else txt.measureText(it) + Theme.dp(10) }
+        setMeasuredDimension((bw + Theme.dp(if (charging) 18 else 6) + lw).toInt() + 2, Theme.dpi(24))
+    }
     override fun onDraw(c: Canvas) {
         if (pct < 0) return
-        val cy = height / 2f; val bw = Theme.dp(22); val bh = Theme.dp(11)
-        val r = RectF(Theme.dp(1), cy - bh / 2, Theme.dp(1) + bw, cy + bh / 2)
-        stroke.color = p.text2; c.drawRoundRect(r, Theme.dp(3), Theme.dp(3), stroke)
-        c.drawRoundRect(r.right + Theme.dp(1), cy - Theme.dp(2.5f), r.right + Theme.dp(3), cy + Theme.dp(2.5f), Theme.dp(1), Theme.dp(1), Theme.fill(p.text2))
+        val cy = height / 2f
+        // Battery: outline, nub, fill as long as the charge, and the percentage written inside it.
+        r.set(Theme.dp(1), cy - bh / 2, Theme.dp(1) + bw, cy + bh / 2)
+        stroke.color = p.text2; c.drawRoundRect(r, Theme.dp(5), Theme.dp(5), stroke)
+        c.drawRoundRect(r.right + Theme.dp(1.5f), cy - Theme.dp(3.5f), r.right + Theme.dp(4), cy + Theme.dp(3.5f), Theme.dp(1.5f), Theme.dp(1.5f), Theme.fill(p.text2))
         val col = when { charging -> 0xFF3DBE6B.toInt(); pct <= 15 -> 0xFFE5484D.toInt(); else -> p.text1 }
-        val inner = RectF(r.left + Theme.dp(2), r.top + Theme.dp(2), r.left + Theme.dp(2) + (r.width() - Theme.dp(4)) * (pct.coerceIn(0, 100) / 100f), r.bottom - Theme.dp(2))
-        c.drawRoundRect(inner, Theme.dp(1.5f), Theme.dp(1.5f), Theme.fill(col))
-        c.drawText(label(), Theme.dp(32), cy + Theme.dp(5), txt)
+        val inset = Theme.dp(2.5f)
+        fill.set(r.left + inset, r.top + inset, r.left + inset + (r.width() - inset * 2) * (pct.coerceIn(0, 100) / 100f), r.bottom - inset)
+        if (fill.width() > 0.5f) c.drawRoundRect(fill, Theme.dp(3), Theme.dp(3), Theme.fill(col))
+        // Number: dark where it sits on the fill, light on the empty part, so it reads at any level.
+        val ty = cy - (num.fontMetrics.ascent + num.fontMetrics.descent) / 2; val t = "$pct"
+        c.save(); c.clipRect(fill); num.color = if (Theme.luminance(col) > 0.5) 0xFF101114.toInt() else 0xFFFFFFFF.toInt(); c.drawText(t, r.centerX(), ty, num); c.restore()
+        c.save(); c.clipRect(fill.right, r.top, r.right, r.bottom); num.color = p.text1; c.drawText(t, r.centerX(), ty, num); c.restore()
+        var x = r.right + Theme.dp(6)
+        if (charging) { Glyphs.draw(c, Glyphs.BOLT, x + Theme.dp(6), cy, Theme.dp(14), 0xFF3DBE6B.toInt()); x += Theme.dp(14) }
+        val l = label(); if (l.isNotEmpty()) c.drawText(l, x + Theme.dp(4), cy - (txt.fontMetrics.ascent + txt.fontMetrics.descent) / 2, txt)
     }
 }
 

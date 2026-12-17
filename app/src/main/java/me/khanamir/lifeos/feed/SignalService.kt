@@ -82,7 +82,14 @@ class SignalService : NotificationListenerService() {
     }
     private var screenReg = false
 
+    // The notification listener stays running, so it also notes battery changes for the "until about…" estimate
+    // while LIFE.OS isn't on screen.
+    private val batteryRx = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context, i: android.content.Intent) { me.khanamir.lifeos.data.BatteryLog.record(c, i) }
+    }
+    private var batteryOn = false
     override fun onListenerConnected() {
+        if (!batteryOn) try { registerReceiver(batteryRx, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)); batteryOn = true } catch (e: Exception) {}
         instance = this
         refresh()
         // Music snake on lock: only listens for "screen turned off"; does nothing unless you turned the feature on.
@@ -95,6 +102,8 @@ class SignalService : NotificationListenerService() {
     }
 
     override fun onDestroy() {
+        if (batteryOn) try { unregisterReceiver(batteryRx) } catch (_: Exception) {}
+        batteryOn = false
         if (screenReg) try { unregisterReceiver(screenOff) } catch (_: Exception) {}
         screenReg = false
         if (instance === this) instance = null
