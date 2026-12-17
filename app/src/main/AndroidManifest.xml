@@ -318,5 +318,15 @@
             android:name=".media.MusicService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+        <!-- Quick Settings tile: Lock + snake from the notification shade. -->
+        <service
+            android:name=".standby.SnakeTile"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_mono"
+            android:label="Lock + snake"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+
     </application>
 </manifest>

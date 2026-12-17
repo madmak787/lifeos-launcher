@@ -72,7 +72,7 @@ object Tiles {
     /** Name that fits under a small tile's icon. */
     fun short(d: Def) = when (d.key) {
         "data" -> "Data"; "dnd" -> "DND"; "rotate" -> "Rotate"; "autobright" -> "Auto"; "battery" -> "Saver"; "dark" -> "Dark"
-        "voicenote" -> "Voice"; "snake" -> "Snake"; "lock" -> "Lock"; "calc" -> "Calc"; "settings" -> "Settings"; "ringer" -> "Sound"; else -> d.label
+        "voicenote" -> "Voice"; "snake" -> "Lock + snake"; "lock" -> "Lock"; "calc" -> "Calc"; "settings" -> "Settings"; "ringer" -> "Sound"; else -> d.label
     }
 }
 

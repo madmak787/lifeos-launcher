@@ -78,6 +78,14 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Lock + snake in one tap, from anywhere (v2.43.4)
+- **Lock + snake** locks the phone and shows the music snake on the lock screen in a single tap. It's now in:
+  - **Android's Quick Settings** (the notification shade), so it works from any app. Add it once: pull down Quick Settings → edit (pencil) → drag in **Lock + snake**.
+  - **LIFE.OS Control Center** (the Snake tile, now labelled Lock + snake) and the **Now Playing** card.
+  - **The snake screen itself**: a **Lock + snake** button at the top right when you've opened the snake normally.
+  - A home **gesture**, if you set one to "Music snake (lock + snake)".
+- **First time**: it needs two one-time permissions, letting LIFE.OS lock the screen and (Android 14 and later) full-screen notifications. It now tells you which one is missing and opens the right settings page, instead of quietly opening the snake without locking.
+
 ### The snake only shows on the lock screen when you ask (v2.43.3)
 After locking the phone, the music snake kept appearing on the lock screen. Two things caused it: the snake that opens by itself on an untouched home screen while music plays was treated as if you'd asked for it over the lock screen, and the automatic "show when I lock" setting brought it up on every lock.
 - The snake now appears on the lock screen **only when you ask**: the **Snake** button (Control Center tile or the "Music snake" shortcut) locks the phone and shows it.
