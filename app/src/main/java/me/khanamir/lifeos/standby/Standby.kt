@@ -190,7 +190,14 @@ class StandbyView(ctx: Context) : View(ctx) {
 
 /** Standby screen you open from the launcher. Can show over the lock screen; tap to leave. */
 class StandbyActivity : Activity() {
-    companion object { const val SNAKE = "snake" }
+    companion object {
+        const val SNAKE = "snake"
+        /** Why the snake opened: "lock" (you pressed Lock + snake, or turned on "Show when I lock the phone"),
+         *  "idle" (home left alone while music plays) or "open" (you opened it). Only "lock" shows over the lock screen. */
+        const val WHY = "snakeWhy"
+    }
+    private var screenOffReg = false
+    private val screenOff = object : android.content.BroadcastReceiver() { override fun onReceive(c: android.content.Context, i: Intent) { finish() } }
     private val idle = android.os.Handler(android.os.Looper.getMainLooper())
     private var quietSince = 0L
     private val watch = object : Runnable {
@@ -203,7 +210,7 @@ class StandbyActivity : Activity() {
         }
     }
 
-    override fun onDestroy() { idle.removeCallbacks(watch); super.onDestroy() }
+    override fun onDestroy() { idle.removeCallbacks(watch); if (screenOffReg) try { unregisterReceiver(screenOff) } catch (_: Exception) {}; screenOffReg = false; super.onDestroy() }
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
         super.onRequestPermissionsResult(code, perms, res)
@@ -213,12 +220,19 @@ class StandbyActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Theme.init(this)
-        setShowWhenLocked(true)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val prefs = Prefs.get(this)
         val demo = intent.getBooleanExtra("demo", false)
-        val fromLock = intent.getBooleanExtra(SNAKE, false) && !demo
-        val snake = demo || fromLock || (prefs.snakeAuto && PlayingNow.any(this))
+        val asked = intent.getBooleanExtra(SNAKE, false) && !demo
+        val why = intent.getStringExtra(WHY) ?: "open"
+        val fromLock = asked && why == "lock"
+        val snake = demo || asked || (prefs.snakeAuto && PlayingNow.any(this))
+        // The snake appears over the lock screen only when you asked for that. Opened any other way, locking the
+        // phone closes it, so it's never sitting there when you wake the phone. (The plain standby clock, which
+        // you open on purpose, still shows over the lock screen as before.)
+        val overLock = fromLock || !snake
+        setShowWhenLocked(overLock)
+        if (!overLock) try { registerReceiver(screenOff, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF)); screenOffReg = true } catch (_: Exception) {}
         if (fromLock) { setTurnScreenOn(true); SnakeOnLock.clear(this); idle.postDelayed(watch, 4000) }
         val v: View = if (!snake) StandbyView(this) else if (prefs.musicStyle == 1) MusicSnakeView(this, demo) else GrooveView(this, demo)
         val frame = android.widget.FrameLayout(this)

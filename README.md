@@ -78,6 +78,13 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### The snake only shows on the lock screen when you ask (v2.43.3)
+After locking the phone, the music snake kept appearing on the lock screen. Two things caused it: the snake that opens by itself on an untouched home screen while music plays was treated as if you'd asked for it over the lock screen, and the automatic "show when I lock" setting brought it up on every lock.
+- The snake now appears on the lock screen **only when you ask**: the **Snake** button (Control Center tile or the "Music snake" shortcut) locks the phone and shows it.
+- Opened any other way (by itself on the home screen, or from standby), the snake **closes when you lock the phone**.
+- It no longer opens by itself while the phone is locked.
+- The automatic "Show every time I lock the phone while music plays" setting has been switched off once. Turn it back on in Settings → Music snake if you want it.
+
 ### More on the call screen (v2.43.2)
 - **Keypad while it's ringing out**: the Keypad button works from the moment you dial. Keys you type during "Calling…" are kept and sent, in order, as soon as they answer (handy for phone menus and extensions), and the keypad says so.
 - **New third row**: **Contact** opens the person's contact card (or **Save** adds an unknown number to contacts), **Message** opens a text to them while you keep talking, and **Home** takes you to your home screen with the call still going (its notification brings you back).

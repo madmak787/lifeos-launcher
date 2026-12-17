@@ -119,6 +119,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         super.onCreate(savedInstanceState)
         Theme.init(this)
         prefs = Prefs.get(this); repo = AppRepository.get(this)
+        if (!prefs.snakeLockV2) { prefs.snakeOnLock = false; prefs.snakeLockV2 = true }   // the snake on every lock is now opt-in again
         awm = AppWidgetManager.getInstance(this); widgetHost = AppWidgetHost(this, HOST_ID)
         rev = prefs.rev
         HomeStyle.onWallpaper = prefs.wallpaper
@@ -227,8 +228,9 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         // Not while you're arranging things.
         if (resizing != null || pagesView != null || guide != null) { idleArm(); return }
         val on = try { getSystemService(android.os.PowerManager::class.java)?.isInteractive == true } catch (e: Exception) { false }
-        if (on && me.khanamir.lifeos.standby.PlayingNow.music(this)) {
-            try { startActivity(Intent(this, me.khanamir.lifeos.standby.StandbyActivity::class.java).putExtra(me.khanamir.lifeos.standby.StandbyActivity.SNAKE, true)) } catch (e: Exception) {}
+        val locked = try { getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true } catch (e: Exception) { false }
+        if (on && !locked && me.khanamir.lifeos.standby.PlayingNow.music(this)) {
+            try { startActivity(Intent(this, me.khanamir.lifeos.standby.StandbyActivity::class.java).putExtra(me.khanamir.lifeos.standby.StandbyActivity.SNAKE, true).putExtra(me.khanamir.lifeos.standby.StandbyActivity.WHY, "idle")) } catch (e: Exception) {}
         } else idleArm(5000)   // keep an eye out: music may start while home stays untouched
     }
     override fun onUserInteraction() { super.onUserInteraction(); idleArm() }

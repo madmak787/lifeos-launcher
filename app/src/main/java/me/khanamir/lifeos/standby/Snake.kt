@@ -477,7 +477,7 @@ object SnakeOnLock {
         if (!canFullScreen(ctx)) return
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(NotificationChannel(CH, "Music snake", NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null); enableVibration(false); setShowBadge(false) })
-        val i = Intent(ctx, StandbyActivity::class.java).putExtra(StandbyActivity.SNAKE, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+        val i = Intent(ctx, StandbyActivity::class.java).putExtra(StandbyActivity.SNAKE, true).putExtra(StandbyActivity.WHY, "lock").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
         val pi = PendingIntent.getActivity(ctx, 31, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = Notification.Builder(ctx, CH)
             .setSmallIcon(ctx.resources.getIdentifier("ic_launcher_mono", "drawable", ctx.packageName).takeIf { it != 0 } ?: android.R.drawable.ic_media_play)
@@ -495,7 +495,7 @@ object SnakeOnLock {
         if (me.khanamir.lifeos.lock.Locker.isActive(app) && canFullScreen(app)) {
             me.khanamir.lifeos.lock.Locker.lock(app)
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ onScreenOff(app, force = true) }, 700)
-        } else ctx.startActivity(Intent(ctx, StandbyActivity::class.java).putExtra(StandbyActivity.SNAKE, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } else ctx.startActivity(Intent(ctx, StandbyActivity::class.java).putExtra(StandbyActivity.SNAKE, true).putExtra(StandbyActivity.WHY, "open").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     fun clear(ctx: Context) { try { ctx.getSystemService(NotificationManager::class.java)?.cancel(ID) } catch (_: Exception) {} }
