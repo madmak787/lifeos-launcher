@@ -721,7 +721,7 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
 
     /** What the phone reports about its lights, with Copy, so it can be shared to add more light controls later. */
     private fun lightDetails() {
-        val sh = me.khanamir.lifeos.ui.Sheet(this).title("Light details", "What this phone tells apps about its lights. The colour of vivo's Aura light isn't part of Android, so only vivo's camera can change it unless the phone exposes a setting for it below")
+        val sh = me.khanamir.lifeos.ui.Sheet(this).title("Light details", "What this phone tells apps about its lights, including the maker's own camera settings for flash, ring and colour lights. The Aura light and its colour work through vivo's own camera settings, not Android's light switch: copy this and share it so LIFE.OS can try to drive them")
         val info = sh.noteView("Finding…")
         sh.button("Copy") {
             val t = info.text.toString()

@@ -78,6 +78,12 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Light card fix (v2.50.1)
+
+The Light card now lists only the lights Android officially reports. On a vivo V40 it had also shown "Back light 2" and "Back light 3", found on cameras the phone hides from apps; they looked switchable but weren't, so their buttons never changed and stayed "On". They're gone from the card (still listed in Light details), and **All off** now works.
+
+**Light details** now shows the values of the maker's own camera settings about flash, ring and colour lights, plus which of them a camera app can set. vivo's Aura light (and its warm-to-cool colour slider in the camera app) works through settings like these rather than Android's light switch, so this list is what's needed to try driving it from LIFE.OS.
+
 ### Light controls in Notifications (v2.50)
 
 When the flashlight is on, Notifications shows a **Light** card (in the empty "all caught up" space, or at the top when there are notifications):
