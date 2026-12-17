@@ -38,14 +38,29 @@ abstract class Scene {
         px[0] = x0; py[0] = y0; px[1] = x1; py[1] = y1; px[2] = x2; py[2] = y2; px[3] = x3; py[3] = y3; p.poly(px, py, 4, fl)
     }
     companion object {
+        // Numbers are saved in settings: 4 and 5 are Flip cards and Video, so newer scenes start at 6.
         const val PRISM = 0; const val GALAXY = 1; const val AURORA = 2; const val PULSE = 3
-        val NAMES = listOf("Prism", "Galaxy", "Aurora", "Pulse")
-        val BLURBS = listOf(
-            "Glass ribbons that catch the light as you tilt the phone",
-            "A slowly turning spiral galaxy; tilt to look around it",
-            "Northern lights over dark mountains, drifting all night",
-            "Moves with your music: a breathing orb, sound rays and ripples on every beat")
-        fun make(i: Int): Scene = when (i) { GALAXY -> Galaxy(); AURORA -> Aurora(); PULSE -> Pulse(); else -> Prism() }
+        const val MESH = 6; const val RAIN = 7; const val BLACKHOLE = 8; const val DAYLIGHT = 9; const val FIREFLIES = 10
+        /** Scene numbers in the order the picker lists them. */
+        val ORDER = listOf(PRISM, GALAXY, AURORA, PULSE, MESH, RAIN, BLACKHOLE, DAYLIGHT, FIREFLIES)
+        fun name(i: Int) = when (i) { PRISM -> "Prism"; GALAXY -> "Galaxy"; AURORA -> "Aurora"; PULSE -> "Pulse"; MESH -> "Mesh"; RAIN -> "Rain"; BLACKHOLE -> "Black hole"; DAYLIGHT -> "Daylight"; FIREFLIES -> "Fireflies"; else -> "Prism" }
+        fun blurb(i: Int) = when (i) {
+            PRISM -> "Glass ribbons that catch the light as you tilt the phone"
+            GALAXY -> "A slowly turning spiral galaxy; tilt to look around it"
+            AURORA -> "Northern lights over dark mountains, drifting all night"
+            PULSE -> "Moves with your music: a breathing orb, sound rays and ripples on every beat"
+            MESH -> "Soft colour fields melting into each other, slowly changing palette"
+            RAIN -> "Rain on the window over blurred city lights; drops run the way you tilt"
+            BLACKHOLE -> "A glowing disk whirling round a black hole, its far side bent over the top"
+            DAYLIGHT -> "The sky follows your real time: dawn, bright day, golden dusk, starry night"
+            FIREFLIES -> "A forest at dusk with fireflies drifting and blinking under the moon"
+            else -> ""
+        }
+        fun isScene(i: Int) = i in ORDER
+        fun make(i: Int): Scene = when (i) {
+            GALAXY -> Galaxy(); AURORA -> Aurora(); PULSE -> Pulse(); MESH -> Mesh(); RAIN -> Rain(); BLACKHOLE -> BlackHole(); DAYLIGHT -> Daylight(); FIREFLIES -> Fireflies()
+            else -> Prism()
+        }
     }
 }
 
@@ -274,5 +289,250 @@ class Pulse : Scene() {
         if (d < 1e-4f) return 0f
         val hh = when (mx) { r -> ((g - b) / d) % 6; g -> (b - r) / d + 2; else -> (r - g) / d + 4 }
         return (hh / 6f + 1f) % 1f
+    }
+}
+
+/** Mesh: soft colour fields drifting into each other, a minimal gradient that slowly changes palette. */
+class Mesh : Scene() {
+    private val n = 6
+    private val fx = FloatArray(n); private val fy = FloatArray(n); private val ph = FloatArray(n); private val hu = FloatArray(n); private val rs = FloatArray(n)
+    init { val r = Rnd(23); for (k in 0 until n) { fx[k] = 0.05f + r.next() * 0.1f; fy[k] = 0.04f + r.next() * 0.09f; ph[k] = r.next() * 6.28f; hu[k] = r.next() * 0.28f; rs[k] = 0.55f + r.next() * 0.35f } }
+    override fun draw(p: Pen, i: Input) {
+        val base = 0.62f + i.t * 0.0012f          // the whole palette turns very slowly (a full turn in about 14 minutes)
+        p.rect(0f, 0f, w, h, f.linear(0f, 0f, w, h, Col.hue(base + 0.05f, 0.55f, 0.16f), Col.hue(base + 0.18f, 0.6f, 0.1f)))
+        val u = max(w, h)
+        for (k in 0 until n) {
+            val x = w * (0.5f + 0.42f * sin(i.t * fx[k] + ph[k]) - i.tx * 0.08f * (k % 3 - 1))
+            val y = h * (0.5f + 0.42f * cos(i.t * fy[k] + ph[k] * 1.3f) - i.ty * 0.06f * (k % 2))
+            val c = Col.hue(base + hu[k], 0.62f, 0.95f)
+            p.oval(x, y, u * rs[k], u * rs[k], f.radialN(x, y, u * rs[k], intArrayOf(Col.alpha(c, 0.55f), Col.alpha(c, 0.22f), Col.alpha(c, 0f)), floatArrayOf(0f, 0.45f, 1f)))
+        }
+        // A faint sheen that follows the tilt, like light on satin.
+        val sx = w * (0.5f - i.tx * 0.4f); val sy = h * (0.3f - i.ty * 0.3f)
+        p.oval(sx, sy, w * 0.8f, w * 0.8f, f.radial(sx, sy, w * 0.8f, 0x14FFFFFF, 0x00FFFFFF, add = true))
+    }
+}
+
+/** Rain: drops on a window over soft, out-of-focus city lights. Running drops slide the way gravity pulls as you tilt. */
+class Rain : Scene() {
+    private val bk = 46
+    private val bx = FloatArray(bk); private val by = FloatArray(bk); private val bsz = FloatArray(bk); private val bc = IntArray(bk); private val bph = FloatArray(bk)
+    private val st = 170
+    private val sx = FloatArray(st); private val sy = FloatArray(st); private val ssz = FloatArray(st)
+    private val run = 9
+    private val rx = FloatArray(run); private val ry = FloatArray(run); private val rsz = FloatArray(run); private val rv = FloatArray(run)
+    private val tx = Array(run) { FloatArray(14) }; private val ty = Array(run) { FloatArray(14) }
+    private val rnd = Rnd(31)
+    private var last = -1f
+    init {
+        val warm = intArrayOf(0xFFFFB36B.toInt(), 0xFFFF7A59.toInt(), 0xFFFFD58A.toInt(), 0xFF7FB7FF.toInt(), 0xFFB48CFF.toInt(), 0xFFFF8FB8.toInt())
+        for (k in 0 until bk) { bx[k] = rnd.next(); by[k] = 0.25f + rnd.next() * 0.7f; bsz[k] = 0.03f + rnd.next() * 0.07f; bc[k] = warm[rnd.int(warm.size)]; bph[k] = rnd.next() * 6.28f }
+        for (k in 0 until st) { sx[k] = rnd.next(); sy[k] = rnd.next(); ssz[k] = 0.004f + rnd.next().pow(2.2f) * 0.018f }
+        for (k in 0 until run) reset(k, true)
+    }
+    private fun reset(k: Int, anywhere: Boolean) {
+        rx[k] = rnd.next(); ry[k] = if (anywhere) rnd.next() else -0.05f; rsz[k] = 0.012f + rnd.next() * 0.012f; rv[k] = 0.02f + rnd.next() * 0.05f
+        for (q in 0 until 14) { tx[k][q] = rx[k]; ty[k][q] = ry[k] }
+    }
+    override fun draw(p: Pen, i: Input) {
+        val dt = if (last < 0) 0.033f else (i.t - last).coerceIn(0f, 0.1f); last = i.t
+        p.rect(0f, 0f, w, h, f.linearN(0f, 0f, 0f, h, intArrayOf(0xFF070A14.toInt(), 0xFF0E1426.toInt(), 0xFF1A1424.toInt()), floatArrayOf(0f, 0.6f, 1f)))
+        // City lights, blurred.
+        for (k in 0 until bk) {
+            val x = (bx[k] + i.tx * 0.02f) * w; val y = (by[k] + i.ty * 0.02f) * h; val r = bsz[k] * w * 1.6f
+            val a = 0.16f + 0.08f * sin(i.t * 0.4f + bph[k])
+            p.oval(x, y, r, r, f.radialN(x, y, r, intArrayOf(Col.alpha(bc[k], a), Col.alpha(bc[k], a * 0.8f), Col.alpha(bc[k], 0f)), floatArrayOf(0f, 0.6f, 1f), add = true))
+        }
+        // A cool haze over the glass.
+        p.rect(0f, 0f, w, h, f.linear(0f, 0f, 0f, h, 0x22202C44, 0x10101828))
+        // Still drops: lit from above, darker rim.
+        for (k in 0 until st) drop(p, sx[k] * w, sy[k] * h, ssz[k] * w)
+        // Running drops: gravity follows the tilt.
+        val gx = (-i.tx * 0.9f).coerceIn(-0.8f, 0.8f); val gy = 1f
+        for (k in 0 until run) {
+            rx[k] += gx * rv[k] * dt * 0.6f; ry[k] += gy * rv[k] * dt * (0.6f + 0.6f * sin(i.t * 2f + k).coerceAtLeast(0f))
+            for (q in 13 downTo 1) { tx[k][q] = tx[k][q - 1]; ty[k][q] = ty[k][q - 1] }
+            tx[k][0] = rx[k]; ty[k][0] = ry[k]
+            for (q in 1 until 14 step 2) {   // the wet trail it leaves
+                val a = (1f - q / 14f) * 0.18f
+                p.oval(tx[k][q] * w, ty[k][q] * h, rsz[k] * w * 0.35f, rsz[k] * w * 0.6f, f.solid(Col.alpha(0xFFB8C8E8.toInt(), a), add = true))
+            }
+            drop(p, rx[k] * w, ry[k] * h, rsz[k] * w)
+            if (ry[k] > 1.06f || rx[k] < -0.05f || rx[k] > 1.05f) reset(k, false)
+        }
+    }
+    private fun drop(p: Pen, x: Float, y: Float, r: Float) {
+        p.oval(x, y + r * 0.08f, r, r * 1.12f, f.radialN(x, y - r * 0.4f, r * 1.4f, intArrayOf(0x55DCE6FF, 0x22233250, 0x66040610), floatArrayOf(0f, 0.55f, 1f)))
+        p.oval(x - r * 0.3f, y - r * 0.35f, r * 0.28f, r * 0.2f, f.solid(0x99FFFFFF.toInt(), add = true))
+    }
+}
+
+/** Black hole: a glowing accretion disk whipping round a dark shadow, its far side bent up over the top by gravity. */
+class BlackHole : Scene() {
+    private val n = 1500
+    private val r = FloatArray(n); private val a = FloatArray(n); private val s = FloatArray(n); private val c = IntArray(n)
+    private val st = 240
+    private val sx = FloatArray(st); private val sy = FloatArray(st); private val ss = FloatArray(st)
+    init {
+        val rn = Rnd(5)
+        for (k in 0 until n) {
+            r[k] = 1.25f + rn.next().pow(1.7f) * 1.9f; a[k] = rn.next() * 6.28f; s[k] = 0.5f + rn.next().pow(3f) * 1.6f
+            c[k] = Col.mix(0xFFFFF3D6.toInt(), Col.mix(0xFFFFA13D.toInt(), 0xFFB83A1A.toInt(), ((r[k] - 1.25f) / 1.9f).coerceIn(0f, 1f)), ((r[k] - 1.2f) / 0.8f).coerceIn(0f, 1f))
+        }
+        for (k in 0 until st) { sx[k] = rn.next(); sy[k] = rn.next(); ss[k] = rn.next() }
+    }
+    override fun draw(p: Pen, i: Input) {
+        p.rect(0f, 0f, w, h, f.radial(w / 2, h * 0.45f, h * 0.8f, 0xFF0B0710.toInt(), 0xFF020104.toInt()))
+        val cx = w / 2 + i.tx * w * 0.03f; val cy = h * 0.44f + i.ty * h * 0.02f
+        val R = min(w, h) * 0.19f
+        // Stars, pushed outward near the hole (a hint of lensing).
+        for (k in 0 until st) {
+            var x = sx[k] * w; var y = sy[k] * h
+            val dx = x - cx; val dy = y - cy; val d = sqrt(dx * dx + dy * dy) + 1f
+            val push = R * R * 2.2f / d; x += dx / d * push; y += dy / d * push
+            val al = 0.3f + 0.5f * (0.5f + 0.5f * sin(i.t * (0.3f + ss[k]) + k))
+            p.oval(x, y, w * 0.0016f, w * 0.0016f, f.solid(Col.alpha(0xFFFFFFFF.toInt(), al * 0.7f), add = true))
+        }
+        p.oval(cx, cy, R * 5f, R * 5f, f.radial(cx, cy, R * 5f, 0x30FF8A3D, 0x00000000, add = true))
+        val inc = 0.2f + i.ty * 0.08f                 // how edge-on the disk is
+        // Disk glow, behind everything else.
+        p.oval(cx, cy, R * 3.4f, R * 3.4f * inc * 1.8f, f.radial(cx, cy, R * 3.4f, 0x50FFB060, 0x00000000, add = true))
+        // Far side of the disk, bent up and over the shadow (drawn first, behind).
+        for (k in 0 until n) {
+            val ang = a[k] + i.t * 0.55f / r[k].pow(1.5f)
+            if (sin(ang) > 0 || r[k] > 2.4f) continue
+            val X = cx + cos(ang) * r[k] * R; val Y = cy - sqrt(max(0f, (r[k] * R).pow(2) - (cos(ang) * r[k] * R).pow(2))) * 0.92f - R * 0.05f
+            val beam = 0.55f + 0.45f * cos(ang)          // the side coming towards you is brighter
+            p.oval(X, Y, w * 0.0022f * s[k], w * 0.0022f * s[k], f.solid(Col.alpha(c[k], 0.55f * beam), add = true))
+        }
+        // The shadow and its thin photon ring.
+        p.oval(cx, cy, R * 1.22f, R * 1.22f, f.radialN(cx, cy, R * 1.22f, intArrayOf(0x00000000, 0x00000000, 0xCCFFD9A0.toInt(), 0x00FFB060), floatArrayOf(0f, 0.8f, 0.86f, 1f), add = true))
+        p.oval(cx, cy, R, R, f.solid(0xFF000000.toInt()))
+        // Near side of the disk, flat and in front.
+        for (k in 0 until n) {
+            val ang = a[k] + i.t * 0.55f / r[k].pow(1.5f)
+            val X = cx + cos(ang) * r[k] * R; val Y = cy + sin(ang) * r[k] * R * inc
+            if (sin(ang) < 0 && abs(X - cx) < R) continue   // hidden behind the shadow
+            val beam = 0.5f + 0.5f * cos(ang)
+            val sz = w * 0.0024f * s[k]
+            p.oval(X, Y, sz, sz * 0.7f, f.solid(Col.alpha(c[k], 0.35f + 0.6f * beam), add = true))
+        }
+    }
+}
+
+/** Daylight: the sky follows your real time of day: dawn, bright day, golden dusk and starry night, with drifting clouds. */
+class Daylight : Scene() {
+    private val st = 160
+    private val sx = FloatArray(st); private val sy = FloatArray(st); private val ss = FloatArray(st)
+    private val cl = 6
+    private val cx0 = FloatArray(cl); private val cy0 = FloatArray(cl); private val cs = FloatArray(cl); private val cv = FloatArray(cl)
+    private val ridge = Array(3) { FloatArray(41) }
+    /** Hour of day, 0..24; the page passes real time, a test can set it. */
+    var hourOverride = -1f
+    init {
+        val r = Rnd(17)
+        for (k in 0 until st) { sx[k] = r.next(); sy[k] = r.next() * 0.6f; ss[k] = r.next() }
+        for (k in 0 until cl) { cx0[k] = r.next(); cy0[k] = 0.12f + r.next() * 0.3f; cs[k] = 0.12f + r.next() * 0.12f; cv[k] = 0.004f + r.next() * 0.006f }
+        for (l in 0 until 3) { var v = 0f; for (q in 0..40) { v += (r.next() - 0.5f) * 0.07f; v *= 0.9f; ridge[l][q] = v + 0.05f * sin(q * 0.25f + l * 1.7f) } }
+    }
+    // Sky colours (top, horizon) through the day.
+    private val keys = floatArrayOf(0f, 5f, 6.5f, 9f, 16f, 18.3f, 19.5f, 21f, 24f)
+    private val tops = intArrayOf(0xFF050818.toInt(), 0xFF0B1030.toInt(), 0xFF4A5A9A.toInt(), 0xFF3F8EE0.toInt(), 0xFF3C86DA.toInt(), 0xFF5B4E9E.toInt(), 0xFF2A2350.toInt(), 0xFF0A0C24.toInt(), 0xFF050818.toInt())
+    private val bots = intArrayOf(0xFF101530.toInt(), 0xFF2B2348.toInt(), 0xFFFFA070.toInt(), 0xFFB8E0FF.toInt(), 0xFFC4E4FF.toInt(), 0xFFFF9256.toInt(), 0xFFB04A5A.toInt(), 0xFF1C1A40.toInt(), 0xFF101530.toInt())
+    private fun at(arr: IntArray, hr: Float): Int {
+        var k = 0; while (k < keys.size - 2 && hr > keys[k + 1]) k++
+        return Col.mix(arr[k], arr[k + 1], ((hr - keys[k]) / (keys[k + 1] - keys[k])).coerceIn(0f, 1f))
+    }
+    override fun draw(p: Pen, i: Input) {
+        val now = java.time.LocalTime.now()
+        val hr = if (hourOverride >= 0) hourOverride else now.hour + now.minute / 60f + now.second / 3600f
+        val top = at(tops, hr); val bot = at(bots, hr)
+        p.rect(0f, 0f, w, h, f.linear(0f, 0f, 0f, h * 0.75f, top, bot))
+        val dayK = ((sin((hr - 6f) / 12f * PI.toFloat())).coerceIn(-1f, 1f))   // >0 by day
+        // Stars at night.
+        val starA = (-dayK * 1.6f).coerceIn(0f, 1f)
+        if (starA > 0.01f) for (k in 0 until st) {
+            val al = starA * (0.35f + 0.55f * (0.5f + 0.5f * sin(i.t * (0.4f + ss[k]) + k)))
+            p.oval((sx[k] - i.tx * 0.01f) * w, (sy[k] - i.ty * 0.01f) * h, w * (0.001f + 0.0015f * ss[k]), w * (0.001f + 0.0015f * ss[k]), f.solid(Col.alpha(0xFFFFFFFF.toInt(), al), add = true))
+        }
+        // Sun by day, moon by night, along an arc.
+        val isDay = hr in 6f..18.5f
+        val phase = if (isDay) (hr - 6f) / 12.5f else ((hr + 24f - 18.5f) % 24f) / 11.5f
+        val ox = w * (0.1f + 0.8f * phase) - i.tx * w * 0.02f; val oy = h * (0.62f - 0.45f * sin(PI.toFloat() * phase)) - i.ty * h * 0.02f
+        if (isDay) {
+            val warm = (1f - sin(PI.toFloat() * phase)).pow(2f)
+            val sc = Col.mix(0xFFFFF6D8.toInt(), 0xFFFF9A4A.toInt(), warm)
+            p.oval(ox, oy, w * 0.5f, w * 0.5f, f.radial(ox, oy, w * 0.5f, Col.alpha(sc, 0.35f), 0x00000000, add = true))
+            p.oval(ox, oy, w * 0.07f, w * 0.07f, f.radial(ox, oy, w * 0.07f, 0xFFFFFFFF.toInt(), sc))
+        } else {
+            p.oval(ox, oy, w * 0.3f, w * 0.3f, f.radial(ox, oy, w * 0.3f, 0x22CFE0FF, 0x00000000, add = true))
+            p.oval(ox, oy, w * 0.05f, w * 0.05f, f.radial(ox - w * 0.012f, oy - w * 0.012f, w * 0.07f, 0xFFF4F6FF.toInt(), 0xFFB8C4DA.toInt()))
+        }
+        // Clouds: puffs that drift, tinted by the light.
+        val cloud = Col.mix(Col.mix(bot, 0xFFFFFFFF.toInt(), 0.55f), top, 0.25f)
+        val ca = 0.25f + 0.45f * dayK.coerceAtLeast(0f) + 0.12f
+        for (k in 0 until cl) {
+            val x = (fract(cx0[k] + i.t * cv[k]) * 1.4f - 0.2f) * w + i.tx * w * 0.03f; val y = cy0[k] * h; val s = cs[k] * w
+            for (q in 0 until 5) {
+                val ox2 = x + (q - 2) * s * 0.55f; val oy2 = y - sin(q / 4f * PI.toFloat()) * s * 0.35f
+                p.oval(ox2, oy2, s * 0.6f, s * 0.42f, f.radial(ox2, oy2 - s * 0.1f, s * 0.6f, Col.alpha(cloud, ca), Col.alpha(cloud, 0f)))
+            }
+        }
+        // Hills, tinted by the sky.
+        for (l in 0 until 3) {
+            val base = h * (0.72f + l * 0.08f); val amp = h * (0.12f - l * 0.025f); val par = 0.015f + l * 0.02f
+            var m = 0
+            for (q in 0..40) { px[m] = q / 40f * w * 1.1f - w * 0.05f + i.tx * w * par; py[m] = base - (0.5f + ridge[l][q] * 4f).coerceIn(0f, 1f) * amp; m++ }
+            px[m] = w * 1.1f; py[m] = h; m++; px[m] = -w * 0.1f; py[m] = h; m++
+            val hill = Col.mix(Col.shade(bot, 0.45f - l * 0.12f), 0xFF06080C.toInt(), 0.3f + l * 0.25f)
+            p.poly(px, py, m, f.linear(0f, base - amp, 0f, h, hill, Col.shade(hill, 0.5f)))
+        }
+    }
+}
+
+/** Fireflies: a forest at dusk, fireflies drifting and blinking among the trees under a big moon. */
+class Fireflies : Scene() {
+    private val n = 48
+    private val fx = FloatArray(n); private val fy = FloatArray(n); private val ph = FloatArray(n); private val sp = FloatArray(n); private val dep = FloatArray(n)
+    private val trees = Array(3) { FloatArray(14) }; private val th = Array(3) { FloatArray(14) }
+    private val st = 120
+    private val sx = FloatArray(st); private val sy = FloatArray(st)
+    init {
+        val r = Rnd(29)
+        for (k in 0 until n) { fx[k] = r.next(); fy[k] = 0.45f + r.next() * 0.5f; ph[k] = r.next() * 6.28f; sp[k] = 0.3f + r.next() * 0.7f; dep[k] = r.next() }
+        for (l in 0 until 3) for (q in 0 until 14) { trees[l][q] = q / 13f + (r.next() - 0.5f) * 0.06f; th[l][q] = 0.6f + r.next() * 0.5f }
+        for (k in 0 until st) { sx[k] = r.next(); sy[k] = r.next() * 0.45f }
+    }
+    override fun draw(p: Pen, i: Input) {
+        p.rect(0f, 0f, w, h, f.linearN(0f, 0f, 0f, h, intArrayOf(0xFF0A0E2A.toInt(), 0xFF1E2350.toInt(), 0xFF3A2C5C.toInt(), 0xFF141B2A.toInt()), floatArrayOf(0f, 0.45f, 0.7f, 1f)))
+        for (k in 0 until st) p.oval((sx[k] - i.tx * 0.008f) * w, sy[k] * h, w * 0.0013f, w * 0.0013f, f.solid(Col.alpha(0xFFFFFFFF.toInt(), 0.35f + 0.3f * sin(i.t * 0.7f + k)), add = true))
+        val mx = w * 0.72f - i.tx * w * 0.02f; val my = h * 0.2f
+        p.oval(mx, my, w * 0.45f, w * 0.45f, f.radial(mx, my, w * 0.45f, 0x2AFFF0C8, 0x00000000, add = true))
+        p.oval(mx, my, w * 0.09f, w * 0.09f, f.radial(mx - w * 0.02f, my - w * 0.02f, w * 0.12f, 0xFFFFF8E6.toInt(), 0xFFE2D6B8.toInt()))
+        // Pine layers, far (misty) to near (black), with fireflies between them.
+        val shades = intArrayOf(0xFF2A3150.toInt(), 0xFF161B30.toInt(), 0xFF07090F.toInt())
+        for (l in 0 until 3) {
+            val base = h * (0.66f + l * 0.1f); val par = 0.015f + l * 0.03f
+            p.rect(0f, base, w, h, f.solid(shades[l]))
+            for (q in 0 until 14) {
+                val x = trees[l][q] * w * 1.1f - w * 0.05f + i.tx * w * par; val tall = h * (0.16f + l * 0.05f) * th[l][q]; val half = tall * 0.24f
+                px[0] = x; py[0] = base - tall
+                for (tier in 0 until 3) { val yy = base - tall * (0.68f - tier * 0.3f); px[1 + tier * 2] = x + half * (0.55f + tier * 0.25f); py[1 + tier * 2] = yy; px[2 + tier * 2] = x + half * (0.25f + tier * 0.2f); py[2 + tier * 2] = yy - tall * 0.04f }
+                px[7] = x + half; py[7] = base + 2f; px[8] = x - half; py[8] = base + 2f
+                for (tier in 2 downTo 0) { val yy = base - tall * (0.68f - tier * 0.3f); val k2 = 9 + (2 - tier) * 2; px[k2] = x - half * (0.25f + tier * 0.2f); py[k2] = yy - tall * 0.04f; px[k2 + 1] = x - half * (0.55f + tier * 0.25f); py[k2 + 1] = yy }
+                p.poly(px, py, 15, f.solid(shades[l]))
+            }
+            // Fireflies at this depth.
+            for (k in 0 until n) {
+                if ((dep[k] * 3).toInt().coerceAtMost(2) != l) continue
+                val x = (fx[k] + 0.04f * sin(i.t * 0.23f * sp[k] + ph[k]) + 0.02f * sin(i.t * 0.71f * sp[k] + ph[k] * 2f)) * w + i.tx * w * par * 1.5f
+                val y = (fy[k] + 0.03f * cos(i.t * 0.31f * sp[k] + ph[k])) * h
+                val blink = (0.5f + 0.5f * sin(i.t * (0.9f + sp[k]) + ph[k] * 3f)).pow(3f)
+                if (blink < 0.03f) continue
+                val r = w * (0.004f + l * 0.002f)
+                p.oval(x, y, r * 7f, r * 7f, f.radial(x, y, r * 7f, Col.alpha(0xFFD8FF7A.toInt(), 0.35f * blink), 0x00000000, add = true))
+                p.oval(x, y, r, r, f.solid(Col.alpha(0xFFF6FFD0.toInt(), 0.9f * blink), add = true))
+            }
+        }
     }
 }

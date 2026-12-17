@@ -328,5 +328,14 @@
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
 
+        <service
+            android:name=".standby.SnakeOpenTile"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_mono"
+            android:label="Music snake"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+
     </application>
 </manifest>

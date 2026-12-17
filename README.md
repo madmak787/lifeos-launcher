@@ -78,6 +78,18 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Snake button: your choice of lock or no lock, and five new live wallpapers (v2.44)
+- **Snake button, your choice** (Settings → Music snake → Snake button):
+  - **Just opens**: the snake fills the screen and keeps it on, and nothing is locked, so there's no PIN when you leave.
+  - **Locks too**: locks the phone and shows the snake over the lock screen.
+  - The music card, the Control Center Snake tile and gestures follow your choice. Android's Quick Settings has a tile for each (**Music snake** and **Lock + snake**), so the other is always one tap away.
+- **Five new live wallpapers** (Settings → Live wallpaper → Style), all original and drawn live, responding to tilt:
+  - **Mesh**: soft colour fields melting into each other, the palette slowly turning (the minimalist-gradient look that tops 2026 wallpaper trends).
+  - **Rain**: drops on a window over blurred city lights; running drops slide the way gravity pulls as you tilt.
+  - **Black hole**: a glowing disk whirling round a black shadow with a bright photon ring, its far side bent over the top, brighter on the side coming towards you.
+  - **Daylight**: the sky follows your real time of day: dawn, bright blue day with drifting clouds, golden dusk, then moon and stars.
+  - **Fireflies**: layered pine forest at dusk with fireflies drifting and blinking under a big moon.
+
 ### Lock + snake in one tap, from anywhere (v2.43.4)
 - **Lock + snake** locks the phone and shows the music snake on the lock screen in a single tap. It's now in:
   - **Android's Quick Settings** (the notification shade), so it works from any app. Add it once: pull down Quick Settings → edit (pencil) → drag in **Lock + snake**.

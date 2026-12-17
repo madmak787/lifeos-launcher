@@ -382,8 +382,11 @@ class SettingsActivity : Activity() {
         toggle("Snake in standby when music plays", prefs.snakeAuto, "Opening standby shows the snake instead of the clock while something plays") { prefs.snakeAuto = it }
         toggle("Snake as screen saver when music plays", prefs.snakeDream, "While charging, if you use LIFE.OS standby as Android's screen saver") { prefs.snakeDream = it }
         toggle("Clock and song name", prefs.snakeClock) { prefs.snakeClock = it }
-        row("Snake button", if (me.khanamir.lifeos.lock.Locker.isActive(this)) "Locks too" else "Opens only", "On the music card, the Control Center tile \"Music snake\", or any gesture set to it. With screen lock allowed (Screen lock section) it locks the phone and shows the snake over the lock screen") {
-            if (!me.khanamir.lifeos.lock.Locker.isActive(this)) me.khanamir.lifeos.lock.Locker.lock(this)?.let { startSafely(it) } }
+        row("Snake button", if (prefs.snakeButton == "lock") "Locks too" else "Just opens", "What the Snake button on the music card, the Control Center tile and gestures do. Just opens: the snake fills the screen and keeps it on, nothing is locked, so no PIN when you leave. Locks too: locks the phone and shows the snake over the lock screen (unlocking asks for your PIN). Android's Quick Settings has a tile for each, so the other is always one tap away") {
+            choose("Snake button", listOf("Just opens (no lock, no PIN)", "Locks too (over the lock screen)"), if (prefs.snakeButton == "lock") 1 else 0) {
+                prefs.snakeButton = if (it == 1) "lock" else "open"; changed()
+                if (it == 1) me.khanamir.lifeos.standby.SnakeOnLock.setup(this)?.let { s -> Snack.show(root, s.second); startSafely(s.first) }
+            } }
         row("Preview", null, "Tap the snake to leave") { startActivity(Intent(this, me.khanamir.lifeos.standby.StandbyActivity::class.java).putExtra("demo", true)) }
 
         liveWallpaper()
@@ -516,13 +519,11 @@ class SettingsActivity : Activity() {
         val WP = me.khanamir.lifeos.wallpaper.LifeWallpaper
         val active = try { android.app.WallpaperManager.getInstance(this).wallpaperInfo?.packageName == packageName } catch (e: Exception) { false }
         section("Live wallpaper", key = "wallpaper", note = "Moving wallpapers for your home and lock screen, made by LIFE.OS. Tilt the phone and they respond. They run only while on screen, at 30 frames a second. Your phone's own always-on display isn't changed.")
-        val m = prefs.wpMode.coerceIn(0, WP.VIDEO)
-        row("Style", WP.MODES[m], if (m < 4) me.khanamir.lifeos.wallpaper.Scene.BLURBS[m] else if (m == WP.CARDS) "Your photos. Flick the phone left or right to turn to the next" else "A muted, looping clip") {
+        val m = prefs.wpMode.let { if (it in WP.ORDER) it else 0 }
+        fun about(i: Int) = when (i) { WP.CARDS -> "Your photos. Flick the phone left or right to turn to the next"; WP.VIDEO -> "A muted, looping clip from your caller clips or videos"; else -> me.khanamir.lifeos.wallpaper.Scene.blurb(i) }
+        row("Style", WP.name(m), about(m)) {
             val sh = Sheet(root).title("Wallpaper style")
-            WP.MODES.forEachIndexed { i, n ->
-                val d = if (i < 4) me.khanamir.lifeos.wallpaper.Scene.BLURBS[i] else if (i == WP.CARDS) "Your photos, flick to turn" else "One of your caller clips or videos"
-                sh.item(n, d, checked = i == m) { prefs.wpMode = i; changed(); if (!active || i == WP.VIDEO || m == WP.VIDEO) setWallpaper() }
-            }
+            for (i in WP.ORDER) sh.item(WP.name(i), about(i), checked = i == m) { prefs.wpMode = i; changed(); if (!active || i == WP.VIDEO || m == WP.VIDEO) setWallpaper() }
             sh.show()
         }
         if (m == WP.CARDS) row("Photos", "${WP.cards(this).size} of 4") { cardsSheet() }

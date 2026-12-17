@@ -912,7 +912,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
             Actions.FEED -> openFeed()
             Actions.LIBRARY -> openLibrary()
             Actions.MEDIA -> { closeOverlays(); media.open() }
-            Actions.SNAKE -> me.khanamir.lifeos.standby.SnakeOnLock.now(this)
+            Actions.SNAKE -> me.khanamir.lifeos.standby.SnakeOnLock.button(this)
         }
     }
 
@@ -980,6 +980,8 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "New live wallpapers" to "Mesh, Rain, Black hole, Daylight (follows your real time) and Fireflies. Settings → Live wallpaper",
+            "Snake button: lock or not" to "Choose whether the Snake button locks the phone or just opens the snake",
             "Characters interact" to "With two or more on the page they chat in speech bubbles, play-fight, show off and race",
             "Soft tones" to "Ringtones, message sounds and gentle alarms made for LIFE.OS, plus soft keypad taps. Settings → Sounds",
             "Game Boy and Game Boy Color" to "Play .gb and .gbc games on the Play page with the same controller; includes Libbet and the Magic Floor",

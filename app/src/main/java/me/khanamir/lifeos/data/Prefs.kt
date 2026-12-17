@@ -104,7 +104,8 @@ class Prefs private constructor(ctx: Context) {
     /** Tiles shown wide (name and state); the rest are small. */
     var ccWide by s("ccWide", "ringer,dnd,focus")
     var ccV2 by b("ccV2", false)
-    var snakeLockV2 by b("snakeLockV2", false)   // v2.43.3: automatic snake-on-lock switched off once; you turn it on if you want it
+    var snakeLockV2 by b("snakeLockV2", false)
+    var snakeButton by s("snakeButton", "open")   // Snake button: "open" (snake on screen, no lock) or "lock" (locks the phone and shows it over the lock screen)   // v2.43.3: automatic snake-on-lock switched off once; you turn it on if you want it
     var ccSliders by b("ccSliders", true)
     var ccCritters by b("ccCritters", true)
     var calmOnLowBattery by b("calmOnLowBattery", true)

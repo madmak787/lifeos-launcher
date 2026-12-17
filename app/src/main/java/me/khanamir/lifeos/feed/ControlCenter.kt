@@ -72,7 +72,7 @@ object Tiles {
     /** Name that fits under a small tile's icon. */
     fun short(d: Def) = when (d.key) {
         "data" -> "Data"; "dnd" -> "DND"; "rotate" -> "Rotate"; "autobright" -> "Auto"; "battery" -> "Saver"; "dark" -> "Dark"
-        "voicenote" -> "Voice"; "snake" -> "Lock + snake"; "lock" -> "Lock"; "calc" -> "Calc"; "settings" -> "Settings"; "ringer" -> "Sound"; else -> d.label
+        "voicenote" -> "Voice"; "snake" -> "Snake"; "lock" -> "Lock"; "calc" -> "Calc"; "settings" -> "Settings"; "ringer" -> "Sound"; else -> d.label
     }
 }
 
@@ -327,7 +327,7 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
             "focus" -> if (Focus.remaining(prefs) != null) Focus.stop(prefs) else { Focus.start(prefs, Focus.minutes(prefs)); Snack.show(this, "Focus for ${Focus.minutes(prefs)} minutes") }
             "lock" -> { close(); runAction(Actions.LOCK) }
             "voicenote" -> me.khanamir.lifeos.widgets.Voice.listen(context, "Speak your note") { t -> me.khanamir.lifeos.widgets.Notebook.add(context, t); Snack.show(this, "Saved to Notes") }
-            "snake" -> { close(); me.khanamir.lifeos.standby.SnakeOnLock.now(context) }
+            "snake" -> { close(); me.khanamir.lifeos.standby.SnakeOnLock.button(context) }
             "standby" -> { close(); runAction(Actions.STANDBY) }
             "camera" -> go(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
             "alarm" -> go(Intent(AlarmClock.ACTION_SHOW_ALARMS))

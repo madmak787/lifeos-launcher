@@ -492,6 +492,14 @@ object SnakeOnLock {
      * and opens the right settings page, instead of quietly just opening the snake.
      * Returns false if it had to ask for a permission (start [setup] from a tile with [TileService.startActivityAndCollapse]).
      */
+    /** The Snake button: does what you picked in Settings → Music snake → Snake button (open, or lock too). */
+    fun button(ctx: Context): Boolean = if (Prefs.get(ctx).snakeButton == "lock") now(ctx) else { open(ctx); true }
+
+    /** Just opens the snake: screen stays on, nothing gets locked, so no PIN afterwards. Locking the phone closes it. */
+    fun open(ctx: Context) {
+        try { ctx.startActivity(Intent(ctx, StandbyActivity::class.java).putExtra(StandbyActivity.SNAKE, true).putExtra(StandbyActivity.WHY, "open").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
+    }
+
     fun now(ctx: Context): Boolean {
         val app = ctx.applicationContext
         val setup = setup(app)

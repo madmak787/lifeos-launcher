@@ -41,7 +41,9 @@ class LifeWallpaper : WallpaperService() {
 
     companion object {
         const val CARDS = 4; const val VIDEO = 5
-        val MODES = Scene.NAMES + listOf("Flip cards", "Video")
+        /** Every style by its saved number, in the order the picker shows them. */
+        val ORDER = Scene.ORDER + listOf(CARDS, VIDEO)
+        fun name(m: Int) = when (m) { CARDS -> "Flip cards"; VIDEO -> "Video"; else -> Scene.name(m) }
         fun cards(ctx: Context): List<String> = try { val a = JSONArray(Prefs.get(ctx).wpCards); (0 until a.length()).map { a.getString(it) } } catch (e: Exception) { emptyList() }
         fun setCards(ctx: Context, l: List<String>) { Prefs.get(ctx).wpCards = JSONArray(l).toString() }
     }
@@ -79,7 +81,7 @@ class LifeWallpaper : WallpaperService() {
         override fun onSurfaceDestroyed(holder: SurfaceHolder) { visible = false; stopAll(); super.onSurfaceDestroyed(holder) }
 
         private fun start() {
-            val m = prefs.wpMode.coerceIn(0, VIDEO)
+            val m = prefs.wpMode.let { if (it in ORDER) it else 0 }
             if (m != mode) { setup(m) }
             if (m == VIDEO) { try { mp?.start() } catch (e: Exception) {}; return }
             if (prefs.wpMotion && !tiltOn) sm?.getDefaultSensor(Sensor.TYPE_GRAVITY)?.let { tiltOn = sm?.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) == true }
