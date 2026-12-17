@@ -58,6 +58,7 @@ class SettingsActivity : Activity() {
         scroll.addView(list); root.addView(scroll, FrameLayout.LayoutParams(-1, -1))
         root.setOnApplyWindowInsetsListener { _, ins -> val (t, b) = bars(ins); list.setPadding(Theme.dpi(20), t + Theme.dpi(8), Theme.dpi(20), b + Theme.dpi(32)); ins }
         setContentView(root)
+        intent.getStringExtra("section")?.let { key -> page = CATS.firstOrNull { c -> key in c.keys }?.id }
         build()
         intent.getStringExtra("section")?.let { s -> scroll.post { anchors[s]?.let { scroll.smoothScrollTo(0, it.top - Theme.dpi(16)) } } }
     }
@@ -68,7 +69,92 @@ class SettingsActivity : Activity() {
     override fun onResume() { super.onResume(); build() }
 
     @Deprecated("Deprecated in Java")
-    override fun onBackPressed() { if (!Sheet.back(root)) @Suppress("DEPRECATION") super.onBackPressed() }
+    override fun onBackPressed() {
+        when {
+            Sheet.back(root) -> {}
+            query.isNotEmpty() -> { query = ""; build() }
+            page != null -> { page = null; build(); scroll.post { scroll.scrollTo(0, 0) } }
+            else -> @Suppress("DEPRECATION") super.onBackPressed()
+        }
+    }
+
+    // Pages ------------------------------------------------------------------------------------
+    /**
+     * Config opens on a short list of categories, most-used first, with a search box. A category shows only its own
+     * sections; search looks through every setting's name and description, across all of them.
+     */
+    private class Cat(val id: String, val title: String, val about: String, val glyph: String, val sections: List<String>, val keys: List<String> = emptyList())
+    private val CATS = listOf(
+        Cat("look", "Look and wallpaper", "Theme, colours, live wallpaper for home and lock screen", Glyphs.SUN, listOf("Look", "Live wallpaper"), listOf("look", "wallpaper")),
+        Cat("home", "Home screen", "Layout, icons, gestures, app drawer, recent apps, rotation", Glyphs.HOME, listOf("Home layout", "Icons", "Gestures", "App drawer", "Recent apps", "App Library", "Rotation")),
+        Cat("notif", "Notifications and Control Center", "Status bar, tiles, news feed", Glyphs.BELL, listOf("Notifications and status bar", "Control Center", "News feed"), listOf("feed")),
+        Cat("phone", "Phone and messages", "Calling, caller screen, caller photos, messages, spam", Glyphs.COMMENT, listOf("Phone", "Caller screen", "Messages", "Spam and telemarketers"), listOf("phone", "call", "messages", "spam")),
+        Cat("sound", "Sounds", "Ringtone, notification, alarm and keypad tones", Glyphs.VOLUME, listOf("Sounds"), listOf("sounds")),
+        Cat("music", "Music and standby", "Music visualizer, snake, standby and always-on", Glyphs.PLAY, listOf("Music visualizer", "Standby and always-on"), listOf("standby")),
+        Cat("security", "Screen lock and privacy", "Gesture lock, intruder photo, permissions", Glyphs.LOCK, listOf("Screen lock", "Privacy and permissions")),
+        Cat("extras", "Widgets and extras", "Widgets, weather, Play and Characters, moments", Glyphs.WIDGETS, listOf("Widgets", "Weather & speed widgets", "Play and Characters", "Moments")),
+        Cat("wellbeing", "Wellbeing and memory", "Daily limits, focus, tidying memory", Glyphs.HEART, listOf("Mindful use", "Memory")),
+        Cat("about", "Backup and about", "Back up or restore your setup, version, help", Glyphs.INFO, listOf("Backup", "About")),
+    )
+    private var page: String? = null
+    private var query = ""
+    private fun catOf(section: String) = CATS.firstOrNull { section in it.sections }?.id ?: "about"
+    /** While a section is hidden its rows go here (never shown). */
+    private val sink by lazy { LinearLayout(this) }
+    private var pendingHead: Triple<String, String?, String?>? = null
+    private var sectionMatches = false
+
+    private fun home() {
+        // Search through everything.
+        val search = android.widget.EditText(this).apply {
+            Theme.style(this, p.text1, 16f); hint = "Search settings"; setHintTextColor(p.text3); isSingleLine = true
+            background = roundBg(p.surface, 22f); setPadding(Theme.dpi(18), 0, Theme.dpi(18), 0)
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+            setText(query)
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
+                override fun onTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
+                override fun afterTextChanged(e: android.text.Editable?) {
+                    val q = e?.toString()?.trim() ?: ""
+                    if (q != query) { query = q; results() }
+                }
+            })
+        }
+        list.addView(search, LinearLayout.LayoutParams(-1, Theme.dpi(50)).apply { topMargin = Theme.dpi(4); bottomMargin = Theme.dpi(8) })
+        list.addView(resultsBox, LinearLayout.LayoutParams(-1, -2))
+        results()
+    }
+    private val resultsBox by lazy { LinearLayout(this).apply { orientation = LinearLayout.VERTICAL } }
+    /** The category list, or the settings that match the search. */
+    private fun results() {
+        val box = resultsBox; box.removeAllViews()
+        val keepList = list
+        list = box
+        if (query.isEmpty()) {
+            val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = roundBg(p.surface, 24f) }
+            CATS.forEachIndexed { i, c ->
+                if (i > 0) card.addView(View(this).apply { setBackgroundColor(p.outline) }, LinearLayout.LayoutParams(-1, Theme.dpi(1)).apply { leftMargin = Theme.dpi(64) })
+                val r = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(Theme.dpi(18), Theme.dpi(14), Theme.dpi(18), Theme.dpi(14)); isClickable = true
+                    background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(p.surface3), null, null)
+                    setOnClickListener { page = c.id; build(); scroll.post { scroll.scrollTo(0, 0) } }
+                    contentDescription = "${c.title}. ${c.about}"
+                }
+                r.addView(GlyphButton(this, c.glyph, p.accent).apply { isClickable = false; isFocusable = false; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }, LinearLayout.LayoutParams(Theme.dpi(32), Theme.dpi(32)).apply { rightMargin = Theme.dpi(14) })
+                val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                col.addView(TextView(this).apply { Theme.style(this, p.text1, 16f, Type.medium); text = c.title })
+                col.addView(TextView(this).apply { Theme.style(this, p.text3, 13f); text = c.about; setPadding(0, Theme.dpi(2), 0, 0) })
+                r.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+                r.addView(GlyphButton(this, Glyphs.CHEVRON, p.text3).apply { isClickable = false; isFocusable = false; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }, LinearLayout.LayoutParams(Theme.dpi(22), Theme.dpi(22)))
+                card.addView(r)
+            }
+            list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Theme.dpi(8) })
+        } else {
+            all()
+            if (list.childCount == 0) list.addView(TextView(this).apply { Theme.style(this, p.text3, 14f); text = "Nothing matches \"$query\""; setPadding(Theme.dpi(4), Theme.dpi(24), 0, 0) })
+        }
+        list = keepList
+    }
 
     private fun changed() {
         prefs.bump(); AppRepository.get(this).clearIcons(); IconPacks.get(this).reset()
@@ -82,6 +168,16 @@ class SettingsActivity : Activity() {
     private var group: LinearLayout? = null
 
     private fun section(name: String, key: String? = null, note: String? = null) {
+        if (query.isNotEmpty()) {
+            // Search: the heading appears only above the first setting that matches (or for every one if its name does).
+            pendingHead = Triple(name, key, note); group = null
+            sectionMatches = name.contains(query, true)
+            return
+        }
+        if (page != null && catOf(name) != page) { group = sink; sink.removeAllViews(); return }
+        head(name, key, note)
+    }
+    private fun head(name: String, key: String?, note: String?) {
         val t = TextView(this).apply { Theme.style(this, p.accent, 14f, Type.semibold); text = name; setPadding(Theme.dpi(4), Theme.dpi(28), 0, Theme.dpi(10)) }
         list.addView(t); key?.let { anchors[it] = t }
         note?.let { list.addView(TextView(this).apply { Theme.style(this, p.text2, 13f); text = it; setLineSpacing(Theme.dp(3), 1f); setPadding(Theme.dpi(4), 0, Theme.dpi(4), Theme.dpi(10)) }) }
@@ -90,7 +186,12 @@ class SettingsActivity : Activity() {
     }
 
     private fun row(label: String, value: String? = null, desc: String? = null, danger: Boolean = false, onTap: (() -> Unit)?) {
+        if (query.isNotEmpty()) {
+            if (!sectionMatches && !label.contains(query, true) && desc?.contains(query, true) != true) return
+            pendingHead?.let { (n, k, no) -> head(n, k, no); pendingHead = null }
+        }
         val g = group ?: return
+        if (g === sink) return
         if (g.childCount > 0) g.addView(View(this).apply { setBackgroundColor(p.outline) }, LinearLayout.LayoutParams(-1, Theme.dpi(1)).apply { leftMargin = Theme.dpi(20) })
         val r = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(Theme.dpi(20), Theme.dpi(14), Theme.dpi(20), Theme.dpi(14))
@@ -150,12 +251,19 @@ class SettingsActivity : Activity() {
 
     // Screen --------------------------------------------------------------------------------
     private fun build() {
-        list.removeAllViews(); anchors.clear()
-        val repo = AppRepository.get(this)
+        list.removeAllViews(); anchors.clear(); group = null; pendingHead = null
+        val cat = CATS.firstOrNull { it.id == page }
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        bar.addView(TextView(this).apply { Theme.style(this, p.text1, 30f, Type.semibold); text = "Config" }, LinearLayout.LayoutParams(0, -2, 1f))
-        bar.addView(GlyphButton(this, Glyphs.CLOSE).apply { setOnClickListener { finish() } })
+        if (cat != null) bar.addView(GlyphButton(this, Glyphs.BACK).apply { contentDescription = "Back to all settings"; setOnClickListener { page = null; build(); scroll.post { scroll.scrollTo(0, 0) } } }, LinearLayout.LayoutParams(Theme.dpi(44), Theme.dpi(44)).apply { rightMargin = Theme.dpi(4) })
+        bar.addView(TextView(this).apply { Theme.style(this, p.text1, if (cat != null) 24f else 30f, Type.semibold); text = cat?.title ?: "Config"; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
+        bar.addView(GlyphButton(this, Glyphs.CLOSE).apply { contentDescription = "Close"; setOnClickListener { finish() } })
         list.addView(bar, LinearLayout.LayoutParams(-1, Theme.dpi(64)))
+        if (cat == null) home() else all()
+    }
+
+    /** Every section, in its usual order; section() and row() show only the current category or search matches. */
+    private fun all() {
+        val repo = AppRepository.get(this)
 
         section("Home layout")
         row("Style", listOf("Grid", "List", "Minimal")[prefs.homeMode], "Grid: pages, widgets, folders. List: favourites with notification previews and a wave alphabet. Minimal: text only") {

@@ -989,6 +989,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "Tidier Config" to "Config opens on ten categories, most-used first, with a search box that finds any setting",
             "AI live wallpaper" to "An assistant orb that reacts to voices around the phone, with a face scan and recording timer when someone talks. Great on the lock screen. Nothing is recorded",
             "Intruder photo" to "Optional: a wrong PIN, pattern or password takes a quiet front-camera photo, shown to you after you unlock to delete or keep. Settings → Screen lock",
             "Play and Characters buttons" to "Games and characters open instantly from their own buttons in Notifications, next to Snake, instead of being pages after your home pages",

@@ -78,6 +78,23 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Config, reorganised (v2.54)
+
+Config was one very long page. It now opens on a **search box** and ten categories, most-used first; tap one to see just its settings, and the back arrow (or Back) returns to the list:
+
+1. **Look and wallpaper**: theme, colours, live wallpaper for home and lock screen
+2. **Home screen**: layout, icons, gestures, app drawer, recent apps, App Library, rotation
+3. **Notifications and Control Center**: status bar, tiles, news feed
+4. **Phone and messages**: calling, caller screen and photos, messages, spam
+5. **Sounds**: ringtone, notification, alarm and keypad tones
+6. **Music and standby**: music visualizer, snake, standby and always-on
+7. **Screen lock and privacy**: gesture lock, intruder photo, permissions
+8. **Widgets and extras**: widgets, weather, Play and Characters, moments
+9. **Wellbeing and memory**: daily limits, focus, tidying memory
+10. **Backup and about**: backup and restore, version, help
+
+**Search** finds any setting by its name or description, across every category (typing "wallpaper" shows the wallpaper styles, the lock-screen wallpaper and so on, under their headings). Every setting is still there; links from elsewhere in LIFE.OS that open a particular part of Config go straight to its category.
+
 ### AI wallpaper and intruder photo (v2.53)
 
 **AI live wallpaper** (Settings → Live wallpaper → Style or Lock screen → AI). It looks like an assistant that's listening: a glowing orb inside turning segmented rings, a voice line and a level meter that move with the voices around the phone, and "AI ACTIVE · LISTENING" at the bottom. When someone talks it switches to red with "VOICE DETECTED · ANALYSING" and lines like "Voiceprint: unknown"; if they keep talking, a face-scan frame with a sweeping line, "CAPTURING FACE" and a blinking REC timer appear, staying a few seconds after they stop. Set it as the lock-screen style to put off anyone who picks up your phone.
