@@ -548,7 +548,7 @@ object PhoneGlyphs {
     const val CALL = "p_call"; const val END = "p_end"; const val MIC_OFF = "p_micoff"; const val SPEAKER = "p_speaker"; const val KEYPAD = "p_keypad"
     const val HOLD = "p_hold"; const val ADD = "p_add"; const val MERGE = "p_merge"; const val SWAP = "p_swap"; const val NOTE = "p_note"; const val MSG = "p_msg"
     const val BACKSPACE = "p_back"; const val PERSON = "p_person"; const val RECENT = "p_recent"; const val STAR = "p_star"; const val BLOCK = "p_block"
-    const val IN = "p_in"; const val OUT = "p_out"; const val MISSED = "p_missed"; const val EARPIECE = "p_ear"; const val BT = "p_bt"; const val HEADSET = "p_headset"; const val ALARM = "p_alarm"
+    const val IN = "p_in"; const val OUT = "p_out"; const val MISSED = "p_missed"; const val EARPIECE = "p_ear"; const val BT = "p_bt"; const val HEADSET = "p_headset"; const val ALARM = "p_alarm"; const val HOME = "p_home"
 
     private val pt = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
     private val path = Path()
@@ -567,6 +567,7 @@ object PhoneGlyphs {
             NOTE -> { Glyphs.draw(c, Glyphs.EDIT, cx, cy, size, color); return }
             RECENT -> { Glyphs.draw(c, Glyphs.CLOCK, cx, cy, size, color); return }
             ALARM -> { Glyphs.draw(c, Glyphs.ALARM, cx, cy, size, color); return }
+            HOME -> { Glyphs.draw(c, Glyphs.HOME, cx, cy, size, color); return }
         }
         val s = size / 24f
         c.save(); c.translate(cx - 12f * s, cy - 12f * s); c.scale(s, s)

@@ -63,6 +63,10 @@ class InCallActivity : Activity() {
     private lateinit var dtmfV: TextView
     private lateinit var bMute: CtlButton; private lateinit var bKeys: CtlButton; private lateinit var bAudio: CtlButton; private lateinit var bHold: CtlButton
     private lateinit var bAdd: CtlButton; private lateinit var bMerge: CtlButton; private lateinit var bSwap: CtlButton; private lateinit var bNote: CtlButton
+    private lateinit var bContact: CtlButton; private lateinit var bMsg: CtlButton; private lateinit var bHome: CtlButton
+    /** Keys typed before the call connects; sent, in order, once it does. */
+    private val pendingDtmf = StringBuilder()
+    private lateinit var dtmfHint: TextView
     private var keypadOpen = false
     private var shownNumber: String? = null; private var shownKey: Any? = null
     private var endedShown = false; private var touchedEnded = false
@@ -174,8 +178,12 @@ class InCallActivity : Activity() {
         bMerge = CtlButton(this, PhoneGlyphs.MERGE, "Merge") { CallCenter.merge() }
         bSwap = CtlButton(this, PhoneGlyphs.SWAP, "Switch") { CallCenter.swap() }
         bNote = CtlButton(this, PhoneGlyphs.NOTE, "Note") { note() }
+        bContact = CtlButton(this, PhoneGlyphs.PERSON, "Contact") { contact() }
+        bMsg = CtlButton(this, PhoneGlyphs.MSG, "Message") { shownNumber?.let { Dial.sms(this, it) } }
+        bHome = CtlButton(this, PhoneGlyphs.HOME, "Home") { goHome() }
         active.addView(row(bMute, bKeys, bAudio))
-        active.addView(row(bHold, bAdd, bNote, bMerge, bSwap), LinearLayout.LayoutParams(-1, -2).apply { topMargin = Theme.dpi(18) })
+        active.addView(row(bHold, bAdd, bNote, bMerge, bSwap), LinearLayout.LayoutParams(-1, -2).apply { topMargin = Theme.dpi(10) })
+        active.addView(row(bContact, bMsg, bHome), LinearLayout.LayoutParams(-1, -2).apply { topMargin = Theme.dpi(10) })
         active.addView(endButton(), LinearLayout.LayoutParams(Theme.dpi(76), Theme.dpi(76)).apply { topMargin = Theme.dpi(36) })
         root.addView(active, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = Theme.dpi(48); leftMargin = Theme.dpi(24); rightMargin = Theme.dpi(24) })
 
@@ -183,7 +191,9 @@ class InCallActivity : Activity() {
         keypadPane = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; visibility = View.GONE }
         dtmfV = tv(Color.WHITE, 30f).apply { setSingleLine(); ellipsize = android.text.TextUtils.TruncateAt.START; fontFeatureSettings = "tnum"; letterSpacing = 0.04f }
         keypadPane.addView(dtmfV, LinearLayout.LayoutParams(-1, Theme.dpi(48)))
-        keypadPane.addView(KeypadView(this, onDark = true, onKey = { k -> CallCenter.dtmf(CallCenter.foreground(), k); dtmfV.append(k.toString()) }), LinearLayout.LayoutParams(-1, Theme.dpi(300)).apply { topMargin = Theme.dpi(8) })
+        dtmfHint = tv(0xAAFFFFFF.toInt(), 13f).apply { text = "Keys will be sent when they answer"; visibility = View.GONE }
+        keypadPane.addView(dtmfHint, LinearLayout.LayoutParams(-1, -2))
+        keypadPane.addView(KeypadView(this, onDark = true, onKey = { k -> key(k) }), LinearLayout.LayoutParams(-1, Theme.dpi(300)).apply { topMargin = Theme.dpi(8) })
         keypadPane.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
@@ -208,7 +218,7 @@ class InCallActivity : Activity() {
         text = label; setPadding(Theme.dpi(16), Theme.dpi(10), Theme.dpi(16), Theme.dpi(10)); background = roundBg(color, 22f); isClickable = true
         setOnClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK); act() }
     }
-    private fun row(vararg b: CtlButton) = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; b.forEach { addView(it, LinearLayout.LayoutParams(0, Theme.dpi(96), 1f)) } }
+    private fun row(vararg b: CtlButton) = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; b.forEach { addView(it, LinearLayout.LayoutParams(0, Theme.dpi(90), 1f)) } }
     private fun endButton() = object : View(this) {
         private val pt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFEF3B3B.toInt() }
         init { isClickable = true; contentDescription = "End call"; setOnClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM); CallCenter.hangup(CallCenter.foreground() ?: CallCenter.ringing()) } }
@@ -250,12 +260,18 @@ class InCallActivity : Activity() {
         else { bAudio.label = "Speaker"; bAudio.glyph = PhoneGlyphs.SPEAKER }
         bHold.checked = st == Call.STATE_HOLDING; bHold.isEnabled = live && CallCenter.canHold(main)
         bAdd.isEnabled = st == Call.STATE_ACTIVE && held == null
-        bKeys.isEnabled = live
+        // The keypad works from the moment you dial: keys typed before they answer are sent once the call connects.
+        bKeys.isEnabled = live || st == Call.STATE_DIALING || st == Call.STATE_CONNECTING || st == Call.STATE_NEW
+        dtmfHint.visibility = if (!live && pendingDtmf.isNotEmpty()) View.VISIBLE else View.GONE
+        if (st == Call.STATE_ACTIVE && pendingDtmf.isNotEmpty()) flushDtmf(main)
+        val who = PhoneBook.lookup(this, shownNumber)
+        bContact.label = if (who != null) "Contact" else "Save"
+        bContact.isEnabled = !shownNumber.isNullOrBlank(); bMsg.isEnabled = !shownNumber.isNullOrBlank()
         val canMerge = CallCenter.canMerge(); val canSwap = held != null
         bMerge.visibility = if (canMerge) View.VISIBLE else View.GONE
         bSwap.visibility = if (canSwap && !canMerge) View.VISIBLE else View.GONE
         bNote.visibility = if (canMerge || canSwap) View.GONE else View.VISIBLE
-        listOf(bMute, bKeys, bAudio, bHold, bAdd, bMerge, bSwap, bNote).forEach { it.invalidate() }
+        listOf(bMute, bKeys, bAudio, bHold, bAdd, bMerge, bSwap, bNote, bContact, bMsg, bHome).forEach { it.invalidate() }
         updateStatus()
         proximity(!ringingOnly && !keypadOpen && (route == CallAudioState.ROUTE_EARPIECE || route == CallAudioState.ROUTE_WIRED_HEADSET) && st != Call.STATE_HOLDING)
         stage?.alpha = if (ringingOnly) 1f else 0.6f
@@ -330,7 +346,7 @@ class InCallActivity : Activity() {
 
     private fun showEnded() {
         if (endedShown) return
-        endedShown = true; touchedEnded = false
+        endedShown = true; touchedEnded = false; pendingDtmf.clear()
         stopRingFx(); proximity(false)
         incoming.visibility = View.GONE; active.visibility = View.GONE; keypadPane.visibility = View.GONE; waiting.visibility = View.GONE; heldBar.visibility = View.GONE
         val e = CallCenter.lastEnded
@@ -397,6 +413,31 @@ class InCallActivity : Activity() {
 
     private fun addCall() {
         try { startActivity(Intent(this, DialerActivity::class.java).putExtra(DialerActivity.EXTRA_TAB, DialerActivity.TAB_KEYPAD).putExtra(DialerActivity.EXTRA_ADD, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) {}
+    }
+
+    /** A keypad key: straight to the call once it's connected, queued until then. */
+    private fun key(k: Char) {
+        dtmfV.append(k.toString())
+        val c = CallCenter.foreground() ?: return
+        if (CallCenter.stateOf(c) == Call.STATE_ACTIVE && pendingDtmf.isEmpty()) CallCenter.dtmf(c, k)
+        else { pendingDtmf.append(k); dtmfHint.visibility = View.VISIBLE }
+    }
+    /** Sends the queued keys one by one, spaced so the other end hears each tone. */
+    private fun flushDtmf(c: Call) {
+        val keys = pendingDtmf.toString(); pendingDtmf.clear(); dtmfHint.visibility = View.GONE
+        keys.forEachIndexed { i, k -> h.postDelayed({ if (CallCenter.stateOf(c) == Call.STATE_ACTIVE) CallCenter.dtmf(c, k) }, 600L + i * 260L) }
+    }
+
+    /** Saved number: opens the contact. Unknown number: saves it (the call keeps going). */
+    private fun contact() {
+        val n = shownNumber ?: return
+        val who = PhoneBook.lookup(this, n)
+        if (who != null) Dial.openContact(this, who.id, who.lookup) else Dial.addContact(this, n)
+    }
+
+    /** Back to the home screen; the call carries on and its notification brings you back. */
+    private fun goHome() {
+        try { startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { moveTaskToBack(true) }
     }
 
     private fun note() {

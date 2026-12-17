@@ -78,6 +78,10 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### More on the call screen (v2.43.2)
+- **Keypad while it's ringing out**: the Keypad button works from the moment you dial. Keys you type during "Calling…" are kept and sent, in order, as soon as they answer (handy for phone menus and extensions), and the keypad says so.
+- **New third row**: **Contact** opens the person's contact card (or **Save** adds an unknown number to contacts), **Message** opens a text to them while you keep talking, and **Home** takes you to your home screen with the call still going (its notification brings you back).
+
 ### Characters act out real little stories (v2.43.1)
 The scenes used to pick lines at random, so conversations jumped between topics, thought bubbles cut in, and characters lay down at odd moments. Now each scene is a scripted episode with a beginning, a middle and an end. Lines take turns, each waits for the reply, only one character talks at a time, and actions match the words:
 - **Jokes** with a proper set-up ("Want to hear a joke?" → "Go on…" → the question → "Why? 🤔" → the punchline → a laugh or a groan).
