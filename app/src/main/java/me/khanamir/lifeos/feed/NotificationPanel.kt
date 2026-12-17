@@ -27,6 +27,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import me.khanamir.lifeos.data.AppRepository
+import me.khanamir.lifeos.data.Prefs
 import me.khanamir.lifeos.theme.GlyphButton
 import me.khanamir.lifeos.theme.Glyphs
 import me.khanamir.lifeos.theme.Theme
@@ -34,27 +35,109 @@ import me.khanamir.lifeos.theme.Type
 import me.khanamir.lifeos.ui.roundBg
 import kotlin.math.abs
 
-/** Torch through CameraManager: needs no permission. */
+/**
+ * Lights through CameraManager: needs no permission. Every light the phone exposes is found, including ones on
+ * cameras the phone keeps out of the usual list (some makers put a second light there). Each can be switched on
+ * by itself, and on Android 13+ dimmed where the phone supports brightness levels. The colour of a vivo Aura ring
+ * light isn't part of Android: only vivo's camera app can change it.
+ */
 object Torch {
-    private var on = false
-    private var id: String? = null
+    class Light(val id: String, val facing: Int?, val maxLevel: Int, val defaultLevel: Int, val hidden: Boolean) {
+        var on = false
+        var level = 0
+        val dimmable get() = maxLevel > 1
+    }
+    @Volatile var lights: List<Light> = emptyList(); private set
     private val listeners = mutableSetOf<(Boolean) -> Unit>()
     private var registered = false
+    private val main = Handler(Looper.getMainLooper())
+
     fun init(ctx: Context) {
         if (registered) return
         val cm = ctx.getSystemService(CameraManager::class.java) ?: return
-        id = try { cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true } } catch (e: Exception) { null }
+        val app = ctx.applicationContext
+        val listed = try { cm.cameraIdList.toList() } catch (e: Exception) { emptyList() }
+        lights = listed.mapNotNull { light(cm, it, false) }.sortedBy { if (it.facing == CameraCharacteristics.LENS_FACING_BACK) 0 else 1 }
+        lights.forEach { it.level = saved(app, it) }
         try {
             cm.registerTorchCallback(object : CameraManager.TorchCallback() {
-                override fun onTorchModeChanged(cid: String, enabled: Boolean) { if (cid == id) { on = enabled; listeners.toList().forEach { it(enabled) } } }
-            }, Handler(Looper.getMainLooper())); registered = true
+                override fun onTorchModeChanged(cid: String, enabled: Boolean) { find(cid)?.let { it.on = enabled; tell() } }
+                override fun onTorchStrengthLevelChanged(cid: String, level: Int) { find(cid)?.let { it.level = level; tell() } }
+            }, main); registered = true
         } catch (_: Exception) {}
+        // Look for lights on hidden cameras, once, off the main thread (each look is quick; missing ids just fail).
+        Thread({
+            // A hidden id that is just one lens of a listed camera shares that camera's flash: not a second light.
+            val lenses = listed.flatMap { id -> try { cm.getCameraCharacteristics(id).physicalCameraIds } catch (e: Throwable) { emptySet() } }.toSet()
+            val more = (0..31).map { it.toString() }.filter { it !in listed && it !in lenses }.mapNotNull { light(cm, it, true) }
+            if (more.isNotEmpty()) main.post { more.forEach { it.level = saved(app, it) }; lights = lights + more; tell() }
+        }, "lifeos-lights").apply { isDaemon = true }.start()
     }
-    val available get() = id != null
-    val isOn get() = on
-    fun toggle(ctx: Context) { init(ctx); val i = id ?: return; try { ctx.getSystemService(CameraManager::class.java)?.setTorchMode(i, !on) } catch (_: Exception) {} }
+    private fun light(cm: CameraManager, id: String, hidden: Boolean): Light? = try {
+        val c = cm.getCameraCharacteristics(id)
+        if (c.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) != true) null else {
+            val max = if (Build.VERSION.SDK_INT >= 33) c.get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL) ?: 1 else 1
+            val def = if (Build.VERSION.SDK_INT >= 33) c.get(CameraCharacteristics.FLASH_INFO_STRENGTH_DEFAULT_LEVEL) ?: max else 1
+            Light(id, c.get(CameraCharacteristics.LENS_FACING), max, def.coerceIn(1, max.coerceAtLeast(1)), hidden)
+        }
+    } catch (e: Throwable) { null }
+    private fun find(id: String) = lights.firstOrNull { it.id == id }
+    private fun tell() { val o = isOn; listeners.toList().forEach { it(o) } }
+    private fun saved(ctx: Context, l: Light) = Prefs.get(ctx).sp.getInt("torchLevel_" + l.id, l.defaultLevel).coerceIn(1, l.maxLevel.coerceAtLeast(1))
+
+    /** A name for each light: the flashlight, the front light, then any others. */
+    fun name(l: Light): String {
+        val backs = lights.filter { it.facing == CameraCharacteristics.LENS_FACING_BACK }
+        return when {
+            l === lights.firstOrNull() -> "Flashlight"
+            l.facing == CameraCharacteristics.LENS_FACING_FRONT -> "Front light"
+            l.facing == CameraCharacteristics.LENS_FACING_BACK && backs.size > 1 -> "Back light ${backs.indexOf(l) + 1}"
+            else -> "Light ${lights.indexOf(l) + 1}"
+        }
+    }
+
+    val available get() = lights.isNotEmpty()
+    val isOn get() = lights.any { it.on }
+    /** The quick toggle: turns everything off if any light is on, otherwise the main flashlight. */
+    fun toggle(ctx: Context) { init(ctx); if (isOn) lights.filter { it.on }.forEach { set(ctx, it, false) } else lights.firstOrNull()?.let { set(ctx, it, true) } }
+    fun set(ctx: Context, l: Light, on: Boolean) {
+        val cm = ctx.getSystemService(CameraManager::class.java) ?: return
+        try {
+            if (on && l.dimmable && Build.VERSION.SDK_INT >= 33) cm.turnOnTorchWithStrengthLevel(l.id, l.level.coerceIn(1, l.maxLevel))
+            else cm.setTorchMode(l.id, on)
+            if (l.hidden) { l.on = on; tell() }   // hidden cameras may not report their light's state, so note it here
+        } catch (e: Exception) { if (on) try { cm.setTorchMode(l.id, true); if (l.hidden) { l.on = true; tell() } } catch (_: Exception) {} }
+    }
+    /** Brightness 1..maxLevel; remembered for next time. Turns the light on if it's off. */
+    fun setLevel(ctx: Context, l: Light, level: Int) {
+        l.level = level.coerceIn(1, l.maxLevel.coerceAtLeast(1))
+        Prefs.get(ctx).sp.edit().putInt("torchLevel_" + l.id, l.level).apply()
+        if (Build.VERSION.SDK_INT >= 33 && l.dimmable) try { ctx.getSystemService(CameraManager::class.java)?.turnOnTorchWithStrengthLevel(l.id, l.level) } catch (_: Exception) {}
+    }
     fun listen(l: (Boolean) -> Unit) { listeners.add(l) }
     fun unlisten(l: (Boolean) -> Unit) { listeners.remove(l) }
+
+    /**
+     * What the phone says about its lights, for the "Light details" sheet: each light, its brightness range, and
+     * any maker-specific camera settings whose names mention a flash, ring or colour light (on vivo these would
+     * be how the Aura light is reached, if it's reachable at all).
+     */
+    fun details(ctx: Context): String {
+        val cm = ctx.getSystemService(CameraManager::class.java) ?: return "No camera service"
+        val sb = StringBuilder("${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n")
+        val rx = Regex("aura|ring|flash|torch|light|led|colou?r.?temp|cct|fill", RegexOption.IGNORE_CASE)
+        val listed = try { cm.cameraIdList.toList() } catch (e: Exception) { emptyList() }
+        for (id in (listed + (0..31).map { it.toString() }).distinct()) {
+            val c = try { cm.getCameraCharacteristics(id) } catch (e: Throwable) { continue }
+            val facing = when (c.get(CameraCharacteristics.LENS_FACING)) { CameraCharacteristics.LENS_FACING_BACK -> "back"; CameraCharacteristics.LENS_FACING_FRONT -> "front"; else -> "other" }
+            val flash = c.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            val max = if (Build.VERSION.SDK_INT >= 33) c.get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL) ?: 1 else 1
+            sb.append("\nCamera $id ($facing${if (id !in listed) ", hidden" else ""}): " + if (flash) "light, brightness levels $max" else "no light")
+            val keys = (c.keys.map { it.name } + c.availableCaptureRequestKeys.map { "request: " + it.name }).filter { rx.containsMatchIn(it) && !it.startsWith("android.") && !it.startsWith("request: android.") }
+            keys.take(30).forEach { sb.append("\n  · ").append(it) }
+        }
+        return sb.toString()
+    }
 }
 
 /** Media card for the active session. Needs notification access. */

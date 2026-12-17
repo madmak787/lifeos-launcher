@@ -996,6 +996,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "Light controls" to "With the flashlight on, Notifications shows every light your phone has, each with its own switch and a brightness slider where the phone allows",
             "Live calls, alarms and timers" to "Answer or decline calls, snooze or stop alarms and control timers with big buttons at the top of Notifications. A pill on the home status bar takes you back",
             "Smoother and lighter" to "Less battery in the background, steadier animations while you swipe, a smaller download, and a security fix for phone calls",
             "Lock screen wallpaper" to "Give the lock screen its own live wallpaper; it changes to your home style as you unlock. Settings → Live wallpaper → Lock screen",

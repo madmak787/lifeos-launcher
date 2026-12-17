@@ -78,6 +78,16 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Light controls in Notifications (v2.50)
+
+When the flashlight is on, Notifications shows a **Light** card (in the empty "all caught up" space, or at the top when there are notifications):
+- **Every light the phone has**, each with its own On / Off: the flashlight, a front light if there is one, and any other light the phone exposes, including ones on cameras it keeps out of the usual list (some makers put a second light there; a hidden id that's just another lens of the main camera is skipped, since it shares the same flash).
+- **Brightness slider** for each light that the phone allows to dim (Android 13 and later), remembered for next time. The quick toggle and gestures turn the flashlight on at your last brightness.
+- **All off** turns every light off at once.
+- **Light details** lists what the phone tells apps about its lights: each camera, whether it has a light, how many brightness levels, and any maker-specific settings whose names mention a flash, ring, LED or colour temperature. **Copy** puts it on the clipboard.
+
+About the vivo Aura light's colour: Android has no public way for an app to change a flash's colour; vivo controls the Aura light's colour temperature inside its own camera app. If your phone exposes the Aura light as a separate light, it appears in the card with its own switch (and brightness, if offered). If Light details shows a vivo-specific Aura or colour-temperature setting, share it and colour control can be tried in a later version.
+
 ### Live calls, alarms and timers in Notifications (v2.49)
 
 Calls, ringing alarms and timers now sit in a **Live now** section at the top of LIFE.OS Notifications, with big buttons, for any app:

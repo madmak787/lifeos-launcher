@@ -121,7 +121,10 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
     private val listener: () -> Unit = {
         if (isOpen) { removeCallbacks(rebuildSoon); postDelayed(rebuildSoon, (450 - (android.os.SystemClock.uptimeMillis() - lastRebuild)).coerceIn(16, 450)) }
     }
-    private val torchL: (Boolean) -> Unit = { if (isOpen) updateStates(true) }
+    // Light card: rebuilt only when a light turns on or off (or a new one is found), never while you drag brightness.
+    private var lightKey = ""
+    private fun lightsKey() = Torch.lights.joinToString(",") { it.id + (if (it.on) "1" else "0") }
+    private val torchL: (Boolean) -> Unit = { if (isOpen) { updateStates(true); if (lightsKey() != lightKey) listener() } }
     private val tick = object : Runnable { override fun run() { updateClock(); updateStates(true); if (isOpen) postDelayed(this, 15_000) } }
     private val volumeRx = object : android.content.BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { if (isOpen) refreshVolumes() } }
 
@@ -526,7 +529,9 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
         list.addView(head)
 
         live.forEach { list.addView(liveCard(it), LinearLayout.LayoutParams(-1, -2).apply { topMargin = Theme.dpi(4); bottomMargin = Theme.dpi(10) }) }
-        if (sigs.isEmpty() && held.isEmpty()) { if (live.isEmpty()) list.addView(CaughtUp(context), LinearLayout.LayoutParams(-1, Theme.dpi(150))); return }
+        lightKey = lightsKey()
+        if (Torch.isOn) list.addView(lightCard(), LinearLayout.LayoutParams(-1, -2).apply { topMargin = Theme.dpi(4); bottomMargin = Theme.dpi(10) })
+        if (sigs.isEmpty() && held.isEmpty()) { if (live.isEmpty() && !Torch.isOn) list.addView(CaughtUp(context), LinearLayout.LayoutParams(-1, Theme.dpi(150))); return }
         if (held.isNotEmpty()) list.addView(TextView(context).apply {
             Theme.style(this, p.text3, 14f); setPadding(Theme.dpi(8), Theme.dpi(12), 0, 0)
             text = "Held until focus ends · ${held.size} from " + held.map { appName(it.pkg) }.distinct().take(3).joinToString(", ") })
@@ -657,6 +662,78 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
         }
         v.setOnLongClickListener { menu(s, v); true }
         return v
+    }
+
+    /**
+     * While a light is on: every light the phone has, each with its own switch, and a brightness slider where the
+     * phone allows dimming (Android 13+). "Light details" shows what the phone reports about its lights.
+     */
+    private fun lightCard(): View {
+        val ctx = context
+        val warm = 0xFFFFD166.toInt()
+        val card = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(Theme.dpi(18), Theme.dpi(14), Theme.dpi(18), Theme.dpi(12))
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = Theme.dp(26f); setColor(p.surface); setStroke(Theme.dpi(2), Theme.withAlpha(warm, 0.6f)) }
+        }
+        val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        head.addView(TextView(ctx).apply { Theme.style(this, p.text1, 17f, Type.semibold); text = "Light" }, LinearLayout.LayoutParams(0, -2, 1f))
+        head.addView(pill("All off", false) { Torch.lights.filter { it.on }.forEach { Torch.set(context, it, false) } }, LinearLayout.LayoutParams(-2, Theme.dpi(34)))
+        card.addView(head)
+        for (l in Torch.lights) {
+            val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, Theme.dpi(12), 0, 0) }
+            row.addView(TextView(ctx).apply {
+                Theme.style(this, p.text1, 15f, Type.medium); maxLines = 1
+                text = Torch.name(l) + if (l.on && l.dimmable) "  ·  ${l.level * 100 / l.maxLevel}%" else ""
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(TextView(ctx).apply {
+                Theme.style(this, if (l.on) 0xFF000000.toInt() else p.text1, 14f, Type.semibold); text = if (l.on) "On" else "Off"; gravity = Gravity.CENTER
+                background = roundBg(if (l.on) warm else p.surface2, 17f); isClickable = true; contentDescription = "${Torch.name(l)} ${if (l.on) "on" else "off"}"
+                setOnClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); Torch.set(context, l, !l.on) }
+            }, LinearLayout.LayoutParams(Theme.dpi(64), Theme.dpi(34)))
+            card.addView(row)
+            if (l.on && l.dimmable) {
+                val label = row.getChildAt(0) as TextView
+                card.addView(android.widget.SeekBar(ctx).apply {
+                    max = l.maxLevel - 1; progress = (l.level - 1).coerceIn(0, max)
+                    progressTintList = android.content.res.ColorStateList.valueOf(warm); thumbTintList = progressTintList
+                    progressBackgroundTintList = android.content.res.ColorStateList.valueOf(p.surface2)
+                    contentDescription = "${Torch.name(l)} brightness"
+                    setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                        override fun onProgressChanged(b: android.widget.SeekBar, v: Int, user: Boolean) {
+                            if (!user) return
+                            Torch.setLevel(context, l, v + 1); label.text = Torch.name(l) + "  ·  ${(v + 1) * 100 / l.maxLevel}%"
+                        }
+                        override fun onStartTrackingTouch(b: android.widget.SeekBar) {}
+                        override fun onStopTrackingTouch(b: android.widget.SeekBar) {}
+                    })
+                }, LinearLayout.LayoutParams(-1, Theme.dpi(36)).apply { topMargin = Theme.dpi(4) })
+            } else if (l.on) card.addView(TextView(ctx).apply {
+                Theme.style(this, p.text3, 13f); setPadding(0, Theme.dpi(4), 0, 0)
+                text = if (Build.VERSION.SDK_INT < 33) "Brightness control needs Android 13 or later" else "This phone doesn't offer brightness levels for this light"
+            })
+        }
+        card.addView(TextView(ctx).apply {
+            Theme.style(this, p.accent, 13f, Type.medium); text = "Light details"; setPadding(0, Theme.dpi(12), 0, Theme.dpi(2)); isClickable = true
+            setOnClickListener { lightDetails() }
+        })
+        return card
+    }
+
+    /** What the phone reports about its lights, with Copy, so it can be shared to add more light controls later. */
+    private fun lightDetails() {
+        val sh = me.khanamir.lifeos.ui.Sheet(this).title("Light details", "What this phone tells apps about its lights. The colour of vivo's Aura light isn't part of Android, so only vivo's camera can change it unless the phone exposes a setting for it below")
+        val info = sh.noteView("Finding…")
+        sh.button("Copy") {
+            val t = info.text.toString()
+            context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("Light details", t))
+            Snack.show(this, "Copied")
+        }
+        sh.button("Done", primary = true) { sh.dismiss() }
+        sh.show()
+        me.khanamir.lifeos.call.CallPhotos.io.execute {
+            val t = try { Torch.details(context) } catch (e: Throwable) { "Couldn't read: ${e.message}" }
+            post { info.text = t }
+        }
     }
 
     /** Download, upload or install progress, as the app reports it. */

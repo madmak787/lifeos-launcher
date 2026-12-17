@@ -76,6 +76,11 @@ class Sheet(from: ViewGroup) {
         return this
     }
 
+    /** A note whose text can be changed later (and selected), e.g. filled in once something has been read. */
+    fun noteView(t: String): TextView = TextView(ctx).apply {
+        Theme.style(this, p.text3, 13f); text = t; setLineSpacing(Theme.dp(3), 1f); setPadding(0, Theme.dpi(8), 0, Theme.dpi(8)); setTextIsSelectable(true)
+    }.also { body.addView(it) }
+
     fun section(t: String): Sheet {
         body.addView(TextView(ctx).apply { Theme.style(this, p.text3, 13f, Type.medium); text = t; setPadding(0, Theme.dpi(20), 0, Theme.dpi(4)) })
         return this
