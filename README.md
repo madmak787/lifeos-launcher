@@ -78,6 +78,28 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Live calls, alarms and timers in Notifications (v2.49)
+
+Calls, ringing alarms and timers now sit in a **Live now** section at the top of LIFE.OS Notifications, with big buttons, for any app:
+
+| Live item | What you get |
+|---|---|
+| Incoming call (phone app, WhatsApp, Meet, Teams and others) | Caller and app, big **Decline** and **Answer** buttons |
+| Call in progress | Running call time, **Hang up**, and the app's other buttons such as Mute |
+| Ringing alarm or "time's up" | The clock app's own buttons, large: **Snooze** beside **Stop** / **Dismiss** |
+| Timer or stopwatch | The running time, ticking live, with its own buttons (Pause, Reset, +1 min…) |
+
+Tapping a live card opens the app's own screen for it (the full-screen call or alarm screen when there is one). Focus never holds these back, and they're always first, before conversations and other notifications.
+
+**Live pill on the home status bar:** with LIFE.OS's status bar on, a pill in the middle shows what's live: green "Incoming · name" or "name · 3:12" for calls, amber for an alarm (gently pulsing while it rings), or the timer's time. Tap it to go straight back to the call or timer, or, for a ringing call or alarm, to open Notifications with its big buttons. Android's own status bar is hidden on the home screen in this mode, which also hid its call chip; the pill takes its place. Calls from LIFE.OS's own phone app show here too.
+
+Why calls were hard before: apps using Android's call style (Android 12+) keep Answer, Decline and Hang up apart from the normal buttons, so LIFE.OS didn't see them. They're now read from there, with a fallback that recognises the buttons by name (Answer, Accept, Pick up, Join · Decline, Reject · Hang up, End call, Leave) for older apps.
+
+Also in Notifications:
+- **Buttons that open a screen now work on Android 14 and later.** LIFE.OS now tells Android the app may open its screen when you tap a notification button, as the system shade does; before, some buttons (like Answer, Open or View) could silently do nothing.
+- **Progress bars** for downloads, uploads, installs and backups, as the app reports them.
+- Notifications that update many times a second (a download, a timer) are gathered and applied together, about twice a second, so the open list doesn't keep rebuilding; calls and alarms still appear at once.
+
 ### Battery, smoothness, size and security pass (v2.48)
 
 A full review of the app for battery, lag, size and security. Nothing was removed.

@@ -18,6 +18,8 @@ import android.view.MotionEvent
 import android.view.View
 import me.khanamir.lifeos.data.AppRepository
 import me.khanamir.lifeos.feed.SignalService
+import me.khanamir.lifeos.feed.Signal
+import me.khanamir.lifeos.feed.Live
 import me.khanamir.lifeos.theme.Glyphs
 import me.khanamir.lifeos.theme.Theme
 import me.khanamir.lifeos.theme.Type
@@ -29,7 +31,14 @@ import java.time.format.DateTimeFormatter
  * network type, battery. Pull it down to open the system shade.
  * Network state uses ACCESS_NETWORK_STATE (normal permission); it reads only the connection type.
  */
-class StatusStrip(ctx: Context, private val onPull: () -> Unit) : View(ctx) {
+class StatusStrip(ctx: Context, private val onPull: () -> Unit, private val onLive: (Signal) -> Unit = {}) : View(ctx) {
+    // Live pill in the middle: a call, ringing alarm or running timer, so you can get back to it from the home screen
+    // (with Android's own status bar hidden, its call chip isn't there).
+    private val pillR = android.graphics.RectF(); private var pillFor: Signal? = null
+    private val pillT = Theme.text(0xFF000000.toInt(), 13f, Type.semibold, tabular = true).apply { textAlign = Paint.Align.CENTER }
+    private val pillBg = Paint(Paint.ANTI_ALIAS_FLAG)
+    private fun clock(ms: Long): String { val t = (ms / 1000).coerceAtLeast(0); val h = t / 3600; val m = t / 60 % 60; val sec = t % 60
+        return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec) }
     private val fg = 0xFFFFFFFF.toInt()
     private val tp = Theme.text(fg, 14f, Type.semibold, tabular = true).apply { setShadowLayer(Theme.dp(2), 0f, 0f, 0x80000000.toInt()) }
     private val bp = Theme.text(fg, 13f, Type.medium, tabular = true).apply { textAlign = Paint.Align.RIGHT; setShadowLayer(Theme.dp(2), 0f, 0f, 0x80000000.toInt()) }
@@ -81,6 +90,11 @@ class StatusStrip(ctx: Context, private val onPull: () -> Unit) : View(ctx) {
 
     override fun onDraw(c: Canvas) {
         val cy = height / 2f
+        val lv = SignalService.live(); pillFor = lv
+        if (lv != null) {   // where the pill goes, so the app icons can stop before it
+            val w0 = (pillT.measureText(lv.title) + Theme.dp(110)).coerceAtMost(width * 0.42f + Theme.dp(26))
+            pillR.set(width / 2f - w0 / 2, 0f, width / 2f + w0 / 2, height.toFloat())
+        }
         val time = LocalTime.now().format(DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm"))
         val f = tp.fontMetrics
         var x = paddingLeft.toFloat()
@@ -91,10 +105,33 @@ class StatusStrip(ctx: Context, private val onPull: () -> Unit) : View(ctx) {
         SignalService.signals.map { it.pkg }.distinct().take(4).forEach { pkg ->
             repo.findByPackage(pkg)?.let { e ->
                 val s = Theme.dpi(14)
+                if (lv != null && x + s > pillR.left - Theme.dp(6)) return@forEach   // leave room for the live pill
                 val bmp = repo.icon(e, s)
                 c.drawBitmap(bmp, x, cy - s / 2f, null); x += s + Theme.dp(6)
             }
         }
+        // Live pill.
+        if (lv != null) {
+            val now = System.currentTimeMillis()
+            val label = when (lv.live) {
+                Live.CALL_IN -> "Incoming · " + lv.title.ifBlank { "call" }
+                Live.ALARM -> "Alarm · " + lv.title.ifBlank { "ringing" }
+                Live.CALL_ON -> lv.title.ifBlank { "Call" } + " · " + clock(now - (if (lv.chrono > 0) lv.chrono else lv.time))
+                else -> if (lv.chrono > 0) clock(if (lv.countDown) lv.chrono - now else now - lv.chrono) else lv.title.ifBlank { "Timer" }
+            }
+            val ringing = lv.live == Live.CALL_IN || lv.live == Live.ALARM
+            val col = when (lv.live) { Live.CALL_IN, Live.CALL_ON -> 0xFF2FBF71.toInt(); Live.ALARM -> 0xFFFFB020.toInt(); else -> Theme.p.accent }
+            var text = label; val maxW = width * 0.42f
+            if (pillT.measureText(text) > maxW) text = text.take(pillT.breakText(text, true, maxW - pillT.measureText("…"), null).coerceAtLeast(1)) + "…"
+            val w = pillT.measureText(text) + Theme.dp(26); val ph = (height * 0.72f).coerceAtMost(Theme.dp(24))
+            pillR.set(width / 2f - w / 2, cy - ph / 2, width / 2f + w / 2, cy + ph / 2)
+            val pulse = if (ringing) 0.75f + 0.25f * kotlin.math.sin(android.os.SystemClock.uptimeMillis() / 160f) else 1f
+            pillBg.color = Theme.withAlpha(col, pulse)
+            c.drawRoundRect(pillR, ph / 2, ph / 2, pillBg)
+            c.drawText(text, pillR.centerX(), cy - (pillT.fontMetrics.ascent + pillT.fontMetrics.descent) / 2, pillT)
+            contentDescription = "$label. Tap to open"
+            if (isShown) { if (ringing) postInvalidateDelayed(50) else postInvalidateDelayed(1000) }
+        } else contentDescription = null
         var r = (width - paddingRight).toFloat()
         if (battery >= 0) {
             val t = "$battery%"
@@ -108,7 +145,12 @@ class StatusStrip(ctx: Context, private val onPull: () -> Unit) : View(ctx) {
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> downY = e.y
-            MotionEvent.ACTION_UP -> if (e.y - downY > Theme.dp(12) || e.eventTime - e.downTime < 250) onPull()
+            MotionEvent.ACTION_UP -> {
+                val lv = pillFor
+                val tap = e.y - downY <= Theme.dp(12) && e.eventTime - e.downTime < 400
+                if (lv != null && tap && e.x >= pillR.left - Theme.dp(10) && e.x <= pillR.right + Theme.dp(10)) { performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); onLive(lv) }
+                else if (e.y - downY > Theme.dp(12) || e.eventTime - e.downTime < 250) onPull()
+            }
         }
         return true
     }

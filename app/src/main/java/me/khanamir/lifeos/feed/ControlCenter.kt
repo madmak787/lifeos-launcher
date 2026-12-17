@@ -114,7 +114,13 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
     private var replying = false
     private var pendingRebuild = false
     private var built = ""
-    private val listener: () -> Unit = { if (isOpen) { if (replying) pendingRebuild = true else rebuild() } }
+    // Notification changes are gathered and applied together, at most about twice a second: a download updating its
+    // progress many times a second would otherwise rebuild the whole list nonstop while the panel is open.
+    private var lastRebuild = 0L
+    private val rebuildSoon = Runnable { if (isOpen) { if (replying) pendingRebuild = true else rebuild() } }
+    private val listener: () -> Unit = {
+        if (isOpen) { removeCallbacks(rebuildSoon); postDelayed(rebuildSoon, (450 - (android.os.SystemClock.uptimeMillis() - lastRebuild)).coerceIn(16, 450)) }
+    }
     private val torchL: (Boolean) -> Unit = { if (isOpen) updateStates(true) }
     private val tick = object : Runnable { override fun run() { updateClock(); updateStates(true); if (isOpen) postDelayed(this, 15_000) } }
     private val volumeRx = object : android.content.BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { if (isOpen) refreshVolumes() } }
@@ -493,14 +499,17 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
     // Notifications ------------------------------------------------------------------
 
     private fun rebuild() {
-        pendingRebuild = false
+        pendingRebuild = false; lastRebuild = android.os.SystemClock.uptimeMillis(); removeCallbacks(rebuildSoon)
         val enabled = SignalService.isEnabled(context)
         access.visibility = if (enabled) GONE else VISIBLE
         list.removeAllViews(); SwipeReveal.openRow = null
         if (!enabled) return
         val focus = Focus.active(prefs)
-        val held = if (focus) SignalService.signals.filter { me.khanamir.lifeos.data.Mindful.distractingPkg(context, it.pkg) } else emptyList()
-        val sigs = SignalService.signals - held.toSet()
+        // Calls, ringing alarms and timers are never held back by Focus and always sit at the top.
+        val held = if (focus) SignalService.signals.filter { it.live == Live.NONE && me.khanamir.lifeos.data.Mindful.distractingPkg(context, it.pkg) } else emptyList()
+        val all = SignalService.signals - held.toSet()
+        val live = all.filter { it.live != Live.NONE }.sortedBy { listOf(Live.CALL_IN, Live.ALARM, Live.CALL_ON, Live.TIMER).indexOf(it.live) }
+        val sigs = all - live.toSet()
         val ongoing = sigs.filter { it.ongoing && !it.silent }
         val convo = sigs.filter { it.conversation && !it.silent && !it.ongoing }
         val normal = sigs.filter { !it.conversation && !it.silent && !it.ongoing }
@@ -508,15 +517,16 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
 
         val head = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(Theme.dpi(4), Theme.dpi(26), 0, Theme.dpi(6)) }
         head.addView(TextView(context).apply { Theme.style(this, p.text1, 22f, Type.semibold); text = "Notifications" })
-        if (sigs.isNotEmpty()) head.addView(TextView(context).apply {
-            Theme.style(this, p.accent, 13f, Type.semibold); text = "${sigs.size}"; gravity = Gravity.CENTER; minWidth = Theme.dpi(26)
+        if (all.isNotEmpty()) head.addView(TextView(context).apply {
+            Theme.style(this, p.accent, 13f, Type.semibold); text = "${all.size}"; gravity = Gravity.CENTER; minWidth = Theme.dpi(26)
             setPadding(Theme.dpi(8), 0, Theme.dpi(8), 0); background = roundBg(p.accentSoft, 13f)
         }, LinearLayout.LayoutParams(-2, Theme.dpi(26)).apply { leftMargin = Theme.dpi(10) })
         head.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
         if (sigs.any { it.clearable }) head.addView(pill("Clear all", false) { clearAll() }, LinearLayout.LayoutParams(-2, Theme.dpi(38)))
         list.addView(head)
 
-        if (sigs.isEmpty() && held.isEmpty()) { list.addView(CaughtUp(context), LinearLayout.LayoutParams(-1, Theme.dpi(150))); return }
+        live.forEach { list.addView(liveCard(it), LinearLayout.LayoutParams(-1, -2).apply { topMargin = Theme.dpi(4); bottomMargin = Theme.dpi(10) }) }
+        if (sigs.isEmpty() && held.isEmpty()) { if (live.isEmpty()) list.addView(CaughtUp(context), LinearLayout.LayoutParams(-1, Theme.dpi(150))); return }
         if (held.isNotEmpty()) list.addView(TextView(context).apply {
             Theme.style(this, p.text3, 14f); setPadding(Theme.dpi(8), Theme.dpi(12), 0, 0)
             text = "Held until focus ends · ${held.size} from " + held.map { appName(it.pkg) }.distinct().take(3).joinToString(", ") })
@@ -617,6 +627,7 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
         if (s.title.isNotBlank()) body.addView(TextView(ctx).apply { Theme.style(this, p.text1, 15f, Type.semibold); text = s.title; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, Theme.dpi(2), 0, 0) })
         val txt = TextView(ctx).apply { Theme.style(this, p.text2, 14f); text = s.text; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setLineSpacing(Theme.dp(2), 1f) }
         if (s.text.isNotBlank()) body.addView(txt)
+        if (s.progressMax > 0 || s.indeterminate) body.addView(progressBar(s), LinearLayout.LayoutParams(-1, Theme.dpi(6)).apply { topMargin = Theme.dpi(8) })
         txt.post { if (txt.layout?.let { it.lineCount > 0 && it.getEllipsisCount(it.lineCount - 1) > 0 } == true) more.visibility = VISIBLE }
 
         // Inline reply, as in Android's own shade: type and send without leaving.
@@ -631,7 +642,7 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
                     setPadding(Theme.dpi(14), 0, Theme.dpi(14), 0); background = roundBg(if (isReply) p.accent else p.accentSoft, 17f)
                     setOnClickListener {
                         if (isReply) showReply(s, a, replyRow, sent)
-                        else { try { a.intent.send() } catch (_: Exception) {}; if (s.autoCancel) SignalService.dismiss(s) }
+                        else { SignalService.fire(context, a.intent); if (s.autoCancel) SignalService.dismiss(s) }
                     }
                 }, LinearLayout.LayoutParams(-2, Theme.dpi(34)).apply { rightMargin = Theme.dpi(8) })
             }
@@ -646,6 +657,97 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
         }
         v.setOnLongClickListener { menu(s, v); true }
         return v
+    }
+
+    /** Download, upload or install progress, as the app reports it. */
+    private fun progressBar(s: Signal): View = android.widget.ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply {
+        isIndeterminate = s.indeterminate || s.progressMax <= 0
+        if (!isIndeterminate) { max = s.progressMax; progress = s.progress.coerceIn(0, s.progressMax) }
+        progressTintList = android.content.res.ColorStateList.valueOf(p.accent); indeterminateTintList = progressTintList
+        progressBackgroundTintList = android.content.res.ColorStateList.valueOf(p.surface2)
+        contentDescription = if (isIndeterminate) "In progress" else "${s.progress * 100 / s.progressMax.coerceAtLeast(1)}%"
+    }
+
+    /**
+     * A live item, pinned at the top with big buttons: incoming call (Decline, Answer), call in progress (time,
+     * Hang up), ringing alarm (Snooze, Stop and the app's other buttons), timer or stopwatch (running time and its
+     * buttons). Tapping the card opens the app's own screen for it.
+     */
+    private fun liveCard(s: Signal): View {
+        val ctx = context
+        val col = when (s.live) { Live.CALL_IN, Live.CALL_ON -> 0xFF2FBF71.toInt(); Live.ALARM -> 0xFFFFB020.toInt(); else -> p.accent }
+        val card = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(Theme.dpi(18), Theme.dpi(16), Theme.dpi(18), Theme.dpi(16))
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = Theme.dp(26f); setColor(p.surface); setStroke(Theme.dpi(2), Theme.withAlpha(col, 0.7f)) }
+            isClickable = true
+        }
+        val top = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val e = repo.findByPackage(s.pkg)
+        val icon = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP; clipToOutline = true; outlineProvider = oval }
+        val large = try { s.largeIcon?.loadDrawable(ctx) } catch (ex: Exception) { null }
+        if (large != null) icon.setImageDrawable(large) else if (e != null) icon.setImageBitmap(repo.icon(e, Theme.dpi(52)))
+        top.addView(icon, LinearLayout.LayoutParams(Theme.dpi(52), Theme.dpi(52)).apply { rightMargin = Theme.dpi(14) })
+        val col2 = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        val kind = when (s.live) { Live.CALL_IN -> "Incoming call"; Live.CALL_ON -> "Call"; Live.ALARM -> "Alarm"; Live.TIMER -> "Timer"; else -> "" }
+        col2.addView(TextView(ctx).apply { Theme.style(this, col, 12f, Type.semibold); text = "${appName(s.pkg)} · $kind"; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+        col2.addView(TextView(ctx).apply { Theme.style(this, p.text1, 19f, Type.semibold); text = s.title.ifBlank { kind }; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+        if (s.chrono > 0) col2.addView(android.widget.Chronometer(ctx).apply {
+            Theme.style(this, p.text2, 15f, Type.medium); fontFeatureSettings = "tnum"
+            base = android.os.SystemClock.elapsedRealtime() - (System.currentTimeMillis() - s.chrono)
+            isCountDown = s.countDown; start()
+        }) else if (s.text.isNotBlank()) col2.addView(TextView(ctx).apply { Theme.style(this, p.text2, 14f); text = s.text; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
+        top.addView(col2, LinearLayout.LayoutParams(0, -2, 1f))
+        card.addView(top)
+        if (s.progressMax > 0 || s.indeterminate) card.addView(progressBar(s), LinearLayout.LayoutParams(-1, Theme.dpi(6)).apply { topMargin = Theme.dpi(10) })
+
+        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, Theme.dpi(16), 0, 0) }
+        fun round(glyph: String, label: String, bg: Int, rot: Float = 0f, go: () -> Unit) {
+            val cell = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+            val b = object : View(ctx) {
+                init { isClickable = true; contentDescription = label }
+                override fun onDraw(c: Canvas) {
+                    c.drawCircle(width / 2f, height / 2f, minOf(width, height) / 2f, Theme.fill(bg))
+                    c.save(); c.rotate(rot, width / 2f, height / 2f); me.khanamir.lifeos.phone.PhoneGlyphs.draw(c, glyph, width / 2f, height / 2f, Theme.dp(28), 0xFFFFFFFF.toInt()); c.restore()
+                }
+            }
+            b.setOnClickListener { b.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM); go() }
+            cell.addView(b, LinearLayout.LayoutParams(Theme.dpi(64), Theme.dpi(64)))
+            cell.addView(TextView(ctx).apply { Theme.style(this, p.text2, 13f, Type.medium); text = label; gravity = Gravity.CENTER; setPadding(0, Theme.dpi(6), 0, 0) })
+            row.addView(cell, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        fun pill(a: SignalAction, strong: Boolean) {
+            row.addView(TextView(ctx).apply {
+                Theme.style(this, if (strong) 0xFF000000.toInt() else p.text1, 15f, Type.semibold); text = a.title; gravity = Gravity.CENTER; maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(Theme.dpi(12), 0, Theme.dpi(12), 0)
+                background = roundBg(if (strong) col else p.surface2, 24f); isClickable = true
+                setOnClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM); SignalService.fire(context, a.intent); if (s.autoCancel) SignalService.dismiss(s) }
+            }, LinearLayout.LayoutParams(0, Theme.dpi(50), 1f).apply { leftMargin = Theme.dpi(4); rightMargin = Theme.dpi(4) })
+        }
+        val used = setOfNotNull(s.answer, s.decline, s.hangUp)
+        val rest = s.actions.filter { it.intent !in used && it.reply == null }
+        when (s.live) {
+            Live.CALL_IN -> {
+                if (s.decline != null) round(me.khanamir.lifeos.phone.PhoneGlyphs.END, "Decline", 0xFFE5484D.toInt()) { SignalService.fire(context, s.decline) }
+                if (s.answer != null) round(me.khanamir.lifeos.phone.PhoneGlyphs.CALL, "Answer", 0xFF2FBF71.toInt()) { SignalService.fire(context, s.answer); close() }
+                if (s.answer == null && s.decline == null) rest.forEach { pill(it, false) }
+            }
+            Live.CALL_ON -> {
+                rest.take(2).forEach { pill(it, false) }
+                if (s.hangUp != null) round(me.khanamir.lifeos.phone.PhoneGlyphs.END, "Hang up", 0xFFE5484D.toInt()) { SignalService.fire(context, s.hangUp) }
+            }
+            else -> {
+                // Alarm and timer: the app's own buttons, big. Stop / Dismiss stands out; Snooze sits beside it.
+                val stop = Regex("stop|dismiss|turn off|cancel", RegexOption.IGNORE_CASE)
+                rest.sortedBy { if (stop.containsMatchIn(it.title)) 1 else 0 }.forEach { pill(it, stop.containsMatchIn(it.title)) }
+            }
+        }
+        if (row.childCount > 0) card.addView(row)
+        card.setOnClickListener {
+            val pi = if (s.live == Live.CALL_IN || s.live == Live.ALARM) s.full ?: s.intent else s.intent ?: s.full
+            if (SignalService.fire(context, pi)) close() else repo.findByPackage(s.pkg)?.let { repo.launch(it); close() }
+        }
+        card.contentDescription = "$kind from ${appName(s.pkg)}: ${s.title}"
+        return card
     }
 
     private fun showReply(s: Signal, a: SignalAction, row: LinearLayout, sent: TextView) {
@@ -709,11 +811,7 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
         val pi = s.intent
         try {
             if (pi != null) {
-                if (Build.VERSION.SDK_INT >= 34) {
-                    val o = ActivityOptions.makeBasic()
-                    @Suppress("DEPRECATION") o.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
-                    pi.send(context, 0, null, null, null, null, o.toBundle())
-                } else pi.send()
+                if (!SignalService.fire(context, pi)) throw IllegalStateException("send")
                 if (s.autoCancel) SignalService.dismiss(s)
             } else repo.findByPackage(s.pkg)?.let { repo.launch(it) }
         } catch (e: Exception) { repo.findByPackage(s.pkg)?.let { repo.launch(it) } }

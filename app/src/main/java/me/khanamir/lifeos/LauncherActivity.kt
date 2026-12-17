@@ -375,7 +375,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         icons.clear(); homeBox.removeAllViews(); listHome = null; statusStrip = null; indicator = null
         layout.prune { repo.find(it) != null }
         if (prefs.statusBar == 1) {
-            statusStrip = StatusStrip(this) { expandShade() }.apply { setPadding(Theme.dpi(12), 0, Theme.dpi(12), 0) }
+            statusStrip = StatusStrip(this, { expandShade() }, { s -> openLive(s) }).apply { setPadding(Theme.dpi(12), 0, Theme.dpi(12), 0) }
             homeBox.addView(statusStrip, LinearLayout.LayoutParams(-1, Theme.dpi(32)))
         } else if (prefs.statusBar == 2) homeBox.addView(View(this), LinearLayout.LayoutParams(-1, Theme.dpi(8)))
         if (prefs.homeMode != 0) { buildListHome(); return }
@@ -939,6 +939,12 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
     }
 
     /** System shade (or quick settings). Uses the long-standing StatusBarManager methods; falls back to our panel. */
+    /** The live pill: back to a call or timer; for a ringing call or alarm, the panel with its big buttons on top. */
+    private fun openLive(s: me.khanamir.lifeos.feed.Signal) {
+        if (s.live == me.khanamir.lifeos.feed.Live.CALL_IN || s.live == me.khanamir.lifeos.feed.Live.ALARM) { notif.open(); return }
+        if (!me.khanamir.lifeos.feed.SignalService.fire(this, s.intent ?: s.full)) repo.findByPackage(s.pkg)?.let { repo.launch(it) }
+    }
+
     private fun expandShade(quick: Boolean = false) {
         try {
             @Suppress("WrongConstant") val sbs = getSystemService("statusbar")
@@ -990,6 +996,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "Live calls, alarms and timers" to "Answer or decline calls, snooze or stop alarms and control timers with big buttons at the top of Notifications. A pill on the home status bar takes you back",
             "Smoother and lighter" to "Less battery in the background, steadier animations while you swipe, a smaller download, and a security fix for phone calls",
             "Lock screen wallpaper" to "Give the lock screen its own live wallpaper; it changes to your home style as you unlock. Settings → Live wallpaper → Lock screen",
             "Caller photos" to "Their photo shows big over the call clip as a Poster, Card, Duotone or Halo, auto-fixed and cropped to the face. Phone → their name → Caller photo",
