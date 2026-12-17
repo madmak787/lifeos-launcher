@@ -78,6 +78,16 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Different live wallpapers on the lock screen and home screen (v2.47)
+
+Settings → Live wallpaper → **Lock screen** gives the lock screen its own style (for example Black hole while locked, Fireflies at home), or keeps it the same as home. The lock style shows while the phone is locked; the moment you unlock, the last frame of the lock style fades out over the home style in under half a second, and each style carries on where it was instead of restarting.
+
+How it knows which screen it's on: Android lets a single live wallpaper run on both screens, so LIFE.OS checks whether the phone is locked (on unlock, screen on and off, and twice a second while drawing, so a quick face or fingerprint unlock is caught). On Android 14 and later, if you applied LIFE.OS to only one screen, it uses the style for that screen. Apply it to **both** home and lock screen in Android's preview for separate styles to work.
+
+Limits: Video can't be one of two different styles (a video takes over the wallpaper's drawing surface and can't share it), so with a video on the home screen it plays on both. Some phones draw their own lock screen and don't show live wallpapers there at all; on those, only the home style is seen.
+
+Also fixed: the Pulse wallpaper could start listening to the music twice when settings changed, and not stop fully afterwards.
+
 ### Caller photos over the call clip (v2.46)
 
 The call screen can now show the caller's photo big, together with the moving clip, not instead of it. Pick a photo for someone in **Phone → their name → Caller photo**, or let it use the full-size photo from their contact card (Settings → Caller screen → Use contact photos; the call screen used to load only the small thumbnail). Works on LIFE.OS's own call screen and on the caller screen shown over your phone's own app.

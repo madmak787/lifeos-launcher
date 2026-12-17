@@ -533,8 +533,18 @@ class SettingsActivity : Activity() {
             CallLooks.allVideos(this).forEach { v -> sh.item(v.name, checked = v.uri == prefs.wpVideo) { prefs.wpVideo = v.uri; changed(); setWallpaper() } }
             sh.show()
         }
+        // Lock screen: its own style, or the same as home.
+        val lm = prefs.wpLockMode
+        if (m == WP.VIDEO) row("Lock screen", "Same as home", "A video wallpaper plays on both screens. Choose another home style to give the lock screen its own", onTap = null)
+        else row("Lock screen", if (lm in WP.ORDER && lm != WP.VIDEO) WP.name(lm) else "Same as home", "Shows while the phone is locked and changes to the home style the moment you unlock") {
+            val sh = Sheet(root).title("Lock screen wallpaper", "Apply LIFE.OS to both home and lock screen in Android's preview for this to work")
+            sh.item("Same as home screen", WP.name(m), checked = lm !in WP.ORDER || lm == WP.VIDEO) { prefs.wpLockMode = -1; changed() }
+            for (i in WP.ORDER) if (i != WP.VIDEO) sh.item(WP.name(i), about(i), checked = i == lm) { prefs.wpLockMode = i; changed() }
+            sh.note("Video isn't offered here: a video can't share the wallpaper with another style.")
+            sh.show()
+        }
         if (m != WP.VIDEO) toggle("Responds to tilt", prefs.wpMotion, "Uses the motion sensor only while the wallpaper is showing") { prefs.wpMotion = it }
-        row(if (active) "LIFE.OS wallpaper is on" else "Set as wallpaper", null, if (active) "Tap to preview or apply again. Changes apply live" else "Opens Android's preview; choose home, lock screen or both") { setWallpaper() }
+        row(if (active) "LIFE.OS wallpaper is on" else "Set as wallpaper", null, if (active) "Tap to preview or apply again. Changes apply live" else "Opens Android's preview; choose both home and lock screen to use a separate lock style") { setWallpaper() }
     }
 
     private fun setWallpaper() = startSafely(Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)

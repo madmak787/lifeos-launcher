@@ -980,6 +980,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "Lock screen wallpaper" to "Give the lock screen its own live wallpaper; it changes to your home style as you unlock. Settings → Live wallpaper → Lock screen",
             "Caller photos" to "Their photo shows big over the call clip as a Poster, Card, Duotone or Halo, auto-fixed and cropped to the face. Phone → their name → Caller photo",
             "Clear call ended screen" to "The call look stops the moment a call ends; a red hang-up animation plays and the screen closes in about 2 seconds",
             "Style switcher on the music screen" to "Arrows on the right edge change the look on the fly; tap the number for the full list",

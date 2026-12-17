@@ -43,6 +43,8 @@ class LifeWallpaper : WallpaperService() {
         const val CARDS = 4; const val VIDEO = 5
         /** Every style by its saved number, in the order the picker shows them. */
         val ORDER = Scene.ORDER + listOf(CARDS, VIDEO)
+        /** The style for the lock screen: its own if set (never Video, which can't share the surface), else home's. */
+        fun lockMode(home: Int, lock: Int) = if (lock in ORDER && lock != VIDEO && home != VIDEO) lock else home
         fun name(m: Int) = when (m) { CARDS -> "Flip cards"; VIDEO -> "Video"; else -> Scene.name(m) }
         fun cards(ctx: Context): List<String> = try { val a = JSONArray(Prefs.get(ctx).wpCards); (0 until a.length()).map { a.getString(it) } } catch (e: Exception) { emptyList() }
         fun setCards(ctx: Context, l: List<String>) { Prefs.get(ctx).wpCards = JSONArray(l).toString() }
@@ -62,52 +64,96 @@ class LifeWallpaper : WallpaperService() {
         private var mp: MediaPlayer? = null
         private var nextCheck = 0L
         private val frame = Runnable { draw() }
+        // Lock and home screen: each style keeps its own scene, so switching doesn't restart it.
+        private val scenes = HashMap<Int, Scene>()
+        private var km: android.app.KeyguardManager? = null; private var nextLockCheck = 0L; private var onLock = false
+        private var fadeBmp: Bitmap? = null; private var fadeAt = 0L; private var pulseOn = false
+        private val fadePaint = Paint(Paint.FILTER_BITMAP_FLAG)
+        private val screenRx = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context, i: android.content.Intent) { main.post { if (visible) start() } }
+        }
+        private var rxOn = false
 
         override fun onCreate(holder: SurfaceHolder) {
             super.onCreate(holder); setTouchEventsEnabled(false)
             prefs.sp.registerOnSharedPreferenceChangeListener(this)
             sm = getSystemService(SensorManager::class.java)
+            km = getSystemService(android.app.KeyguardManager::class.java)
+            try {
+                registerReceiver(screenRx, android.content.IntentFilter().apply { addAction(android.content.Intent.ACTION_USER_PRESENT); addAction(android.content.Intent.ACTION_SCREEN_ON); addAction(android.content.Intent.ACTION_SCREEN_OFF) })
+                rxOn = true
+            } catch (e: Exception) {}
         }
-        override fun onDestroy() { prefs.sp.unregisterOnSharedPreferenceChangeListener(this); stopAll(); super.onDestroy() }
+        override fun onDestroy() {
+            prefs.sp.unregisterOnSharedPreferenceChangeListener(this); stopAll()
+            if (rxOn) try { unregisterReceiver(screenRx) } catch (e: Exception) {}; rxOn = false
+            fadeBmp?.recycle(); fadeBmp = null
+            super.onDestroy()
+        }
+        override fun onWallpaperFlagsChanged(which: Int) { main.post { if (visible) start() } }
+
+        /** Is this showing on the lock screen? Android 14+ says so when the wallpaper is on one screen only;
+         *  set on both, it's the lock screen while the phone is locked. */
+        private fun lockShown(): Boolean {
+            if (android.os.Build.VERSION.SDK_INT >= 34) {
+                val f = try { wallpaperFlags } catch (e: Throwable) { -1 }
+                if (f == android.app.WallpaperManager.FLAG_LOCK) return true
+                if (f == android.app.WallpaperManager.FLAG_SYSTEM) return false
+            }
+            return km?.isKeyguardLocked == true
+        }
+        private fun target(): Int {
+            val home = prefs.wpMode.let { if (it in ORDER) it else 0 }
+            onLock = !isPreview && lockShown()
+            return if (onLock) lockMode(home, prefs.wpLockMode) else home
+        }
+        private fun pulse(on: Boolean) {
+            if (on == pulseOn) return
+            pulseOn = on; if (on) Spectrum.startOutput(this@LifeWallpaper) else Spectrum.stopOutput()
+        }
 
         override fun onSharedPreferenceChanged(sp: SharedPreferences?, key: String?) {
-            if (key != null && (key.startsWith("wp") || key.startsWith("accent") || key == "theme")) main.post { mode = -1; if (visible) start() }
+            if (key != null && (key.startsWith("wp") || key.startsWith("accent") || key == "theme")) main.post { mode = -1; scenes.clear(); if (visible) start() }
         }
 
         override fun onVisibilityChanged(v: Boolean) { visible = v; if (v) start() else pause() }
         override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-            w = width; h = height; scene?.size(w.toFloat(), h.toFloat()); cardBmp.clear(); if (visible) start()
+            w = width; h = height; scenes.values.forEach { it.size(w.toFloat(), h.toFloat()) }; cardBmp.clear(); if (visible) start()
         }
         override fun onSurfaceDestroyed(holder: SurfaceHolder) { visible = false; stopAll(); super.onSurfaceDestroyed(holder) }
 
         private fun start() {
-            val m = prefs.wpMode.let { if (it in ORDER) it else 0 }
-            if (m != mode) { setup(m) }
+            val m = target()
+            if (m != mode) {
+                // Unlocking (or locking) with a different style: the last frame of the old one fades out over the new.
+                if (mode != -1 && mode != VIDEO && m != VIDEO && w > 0) snapshot()
+                setup(m)
+            }
+            pulse(m == Scene.PULSE)
             if (m == VIDEO) { try { mp?.start() } catch (e: Exception) {}; return }
             if (prefs.wpMotion && !tiltOn) sm?.getDefaultSensor(Sensor.TYPE_GRAVITY)?.let { tiltOn = sm?.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) == true }
-            if (m == Scene.PULSE) Spectrum.startOutput(this@LifeWallpaper)
             main.removeCallbacks(frame); main.post(frame)
         }
 
         private fun pause() {
             main.removeCallbacks(frame)
             if (tiltOn) { sm?.unregisterListener(this); tiltOn = false }
-            if (mode == Scene.PULSE) Spectrum.stopOutput()
+            pulse(false)
             try { mp?.pause() } catch (e: Exception) {}
         }
 
         private fun stopAll() { pause(); try { mp?.release() } catch (e: Exception) {}; mp = null }
 
         private fun setup(m: Int) {
-            if (mode == Scene.PULSE && visible) Spectrum.stopOutput()
             try { mp?.release() } catch (e: Exception) {}; mp = null
-            mode = m; scene = null; cardBmp.clear(); cardIdx = 0
+            if (m == CARDS && mode != CARDS) { cardBmp.clear(); cardIdx = 0 }
+            mode = m; scene = null
             Theme.init(this@LifeWallpaper)
             inp.accent = Theme.p.accent
             when (m) {
                 VIDEO -> video()
                 CARDS -> {}
-                else -> scene = Scene.make(m).also { it.size(w.toFloat(), h.toFloat()) }
+                else -> scene = scenes.getOrPut(m) { Scene.make(m).also { it.size(w.toFloat(), h.toFloat()) } }
             }
         }
 
@@ -136,6 +182,8 @@ class LifeWallpaper : WallpaperService() {
         private fun draw() {
             if (!visible || w == 0 || mode == VIDEO) return
             val start = SystemClock.uptimeMillis()
+            // Catch unlocking even if the broadcast comes late (face or fingerprint unlock can be very quick).
+            if (start > nextLockCheck) { nextLockCheck = start + 500; if (target() != mode) { this.start(); return } }
             inp.t = (start - t0) / 1000f
             val ttx = (-(gx - bx) * 2.6f).coerceIn(-1f, 1f); val tty = ((gy - by) * 2.6f).coerceIn(-1f, 1f)
             inp.tx += (ttx - inp.tx) * 0.18f; inp.ty += (tty - inp.ty) * 0.18f
@@ -147,10 +195,28 @@ class LifeWallpaper : WallpaperService() {
             var c: Canvas? = null
             try {
                 c = holder.lockHardwareCanvas(); canvasUsed = true
-                if (c != null) { pen.c = c; if (mode == CARDS) cards(c) else scene?.draw(pen, inp) }
+                if (c != null) {
+                    pen.c = c; if (mode == CARDS) cards(c) else scene?.draw(pen, inp)
+                    fadeBmp?.let { b ->
+                        val k = 1f - (start - fadeAt) / 380f
+                        if (k <= 0f) { b.recycle(); fadeBmp = null }
+                        else { fadePaint.alpha = (k * 255).toInt(); c.drawBitmap(b, null, android.graphics.RectF(0f, 0f, w.toFloat(), h.toFloat()), fadePaint) }
+                    }
+                }
             } catch (e: Exception) {
             } finally { try { if (c != null) holder.unlockCanvasAndPost(c) } catch (e: Exception) {} }
             main.postDelayed(frame, max(4L, 33L - (SystemClock.uptimeMillis() - start)))
+        }
+
+        /** The current style's frame, at half size, to fade out over the next style. */
+        private fun snapshot() {
+            try {
+                fadeBmp?.recycle(); fadeBmp = null
+                val b = Bitmap.createBitmap((w / 2).coerceAtLeast(1), (h / 2).coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+                val c = Canvas(b); c.scale(0.5f, 0.5f)
+                pen.c = c; if (mode == CARDS) cards(c) else scene?.draw(pen, inp)
+                fadeBmp = b; fadeAt = SystemClock.uptimeMillis()
+            } catch (e: Throwable) { fadeBmp = null }
         }
 
         // Flip cards -----------------------------------------------------------------------------------------

@@ -113,6 +113,7 @@ class Prefs private constructor(ctx: Context) {
     var moments by b("moments", true)
     // Live wallpaper: 0..3 scenes, 4 flip cards, 5 video.
     var wpMode by i("wpMode", 0)
+    var wpLockMode by i("wpLockMode", -1)   // live wallpaper while locked: -1 same as home, else a style (not Video)
     var wpCards by s("wpCards", "[]")
     var wpVideo by s("wpVideo", "res:call_robot")
     var wpMotion by b("wpMotion", true)
