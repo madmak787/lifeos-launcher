@@ -412,6 +412,19 @@ class SettingsActivity : Activity() {
         val adm = Locker.isActive(this)
         row("Gesture lock", if (adm) "Allowed" else "Off", "Optional, like Nova and Lawnchair: lets a gesture lock the screen. Android asks for your PIN at the next unlock. Turn off before uninstalling") {
             if (adm) { Locker.disable(this); Snack.show(root, "Screen lock permission removed") } else Locker.lock(this)?.let { startSafely(it) } }
+        val I = me.khanamir.lifeos.lock.Intruder
+        val iOn = prefs.intruder
+        row("Intruder photo", when { !iOn -> "Off"; I.ready(this) -> "On"; !I.cameraOk(this) -> "Needs camera"; else -> "Needs permission" },
+            "After a wrong PIN, pattern or password, the front camera quietly takes a photo. When you next unlock, LIFE.OS shows who tried, to delete or keep. Android doesn't tell apps about failed fingerprint or face attempts. Photos stay on this phone") {
+            if (iOn && I.ready(this)) { prefs.intruder = false; Snack.show(root, "Intruder photo off"); recreate(); return@row }
+            prefs.intruder = true
+            when {
+                !I.cameraOk(this) -> requestPermissions(arrayOf(android.Manifest.permission.CAMERA), 43)
+                !I.watching(this) -> startSafely(I.adminIntent(this))
+                else -> Snack.show(root, "Intruder photo on")
+            }
+        }
+        if (I.kept(this).isNotEmpty()) row("Kept intruder photos", "${I.kept(this).size}", "Look through them or delete them") { me.khanamir.lifeos.lock.IntruderSheet.show(root, I.kept(this), kept = true) }
 
         section("Widgets")
         row("Birth date", if (prefs.birthEpochDay >= 0) LocalDate.ofEpochDay(prefs.birthEpochDay).toString() else "Not set", "For the Lifespan widget only") {
@@ -521,7 +534,7 @@ class SettingsActivity : Activity() {
         fun about(i: Int) = when (i) { WP.CARDS -> "Your photos. Flick the phone left or right to turn to the next"; WP.VIDEO -> "A muted, looping clip from your caller clips or videos"; else -> me.khanamir.lifeos.wallpaper.Scene.blurb(i) }
         row("Style", WP.name(m), about(m)) {
             val sh = Sheet(root).title("Wallpaper style")
-            for (i in WP.ORDER) sh.item(WP.name(i), about(i), checked = i == m) { prefs.wpMode = i; changed(); if (!active || i == WP.VIDEO || m == WP.VIDEO) setWallpaper() }
+            for (i in WP.ORDER) sh.item(WP.name(i), about(i), checked = i == m) { prefs.wpMode = i; micFor(i); changed(); if (!active || i == WP.VIDEO || m == WP.VIDEO) setWallpaper() }
             sh.show()
         }
         if (m == WP.CARDS) row("Photos", "${WP.cards(this).size} of 4") { cardsSheet() }
@@ -536,12 +549,17 @@ class SettingsActivity : Activity() {
         else row("Lock screen", if (lm in WP.ORDER && lm != WP.VIDEO) WP.name(lm) else "Same as home", "Shows while the phone is locked and changes to the home style the moment you unlock") {
             val sh = Sheet(root).title("Lock screen wallpaper", "Apply LIFE.OS to both home and lock screen in Android's preview for this to work")
             sh.item("Same as home screen", WP.name(m), checked = lm !in WP.ORDER || lm == WP.VIDEO) { prefs.wpLockMode = -1; changed() }
-            for (i in WP.ORDER) if (i != WP.VIDEO) sh.item(WP.name(i), about(i), checked = i == lm) { prefs.wpLockMode = i; changed() }
+            for (i in WP.ORDER) if (i != WP.VIDEO) sh.item(WP.name(i), about(i), checked = i == lm) { prefs.wpLockMode = i; micFor(i); changed() }
             sh.note("Video isn't offered here: a video can't share the wallpaper with another style.")
             sh.show()
         }
         if (m != WP.VIDEO) toggle("Responds to tilt", prefs.wpMotion, "Uses the motion sensor only while the wallpaper is showing") { prefs.wpMotion = it }
         row(if (active) "LIFE.OS wallpaper is on" else "Set as wallpaper", null, if (active) "Tap to preview or apply again. Changes apply live" else "Opens Android's preview; choose both home and lock screen to use a separate lock style") { setWallpaper() }
+    }
+
+    /** The AI wallpaper listens through the microphone: ask for it when it's chosen. */
+    private fun micFor(style: Int) {
+        if (style == me.khanamir.lifeos.wallpaper.Scene.AI && !me.khanamir.lifeos.standby.Spectrum.granted(this)) requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 42)
     }
 
     private fun setWallpaper() = startSafely(Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
@@ -709,6 +727,8 @@ class SettingsActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        // Intruder photo: after the camera, Android's admin screen if the "wrong attempts" part isn't allowed yet.
+        if (requestCode == 43 && me.khanamir.lifeos.lock.Intruder.cameraOk(this) && !me.khanamir.lifeos.lock.Intruder.watching(this)) startSafely(me.khanamir.lifeos.lock.Intruder.adminIntent(this))
         @Suppress("DEPRECATION") super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQ_CALL_PERMS) { if (CallLooks.phoneOk(this) && !CallLooks.overlayOk(this)) callPerms(); build() }
         me.khanamir.lifeos.widgets.Utility.onPermissionResult(this, requestCode)

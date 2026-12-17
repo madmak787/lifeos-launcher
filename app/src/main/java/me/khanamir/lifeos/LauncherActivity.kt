@@ -216,6 +216,11 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (prefs.rev != rev) { recreate(); return }
         applyRotation(); lastOrientation = resources.configuration.orientation
         repo.reloadAsync()
+        // Someone got the unlock wrong while you were away: show who, to delete or keep.
+        root.postDelayed({ if (resumed && getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked != true) {
+            val p = me.khanamir.lifeos.lock.Intruder.pending(this)
+            if (p.isNotEmpty() && !me.khanamir.lifeos.lock.IntruderSheet.showing) me.khanamir.lifeos.lock.IntruderSheet.show(root, p, kept = false)
+        } }, 400)
         // Morning greeting, night journal or weekly review: at most one, at most once a day.
         if (me.khanamir.lifeos.Rescue.safe(this)) root.postDelayed({ if (resumed) Snack.show(root, "Safe mode: widgets and extras are paused", "Exit") { me.khanamir.lifeos.Rescue.setSafe(this, false); recreate() } }, 600)
         else root.postDelayed({ if (resumed && !drawer.isOpen && !notif.isOpen && !feed.isOpen && !library.isOpen && !media.isOpen) try { me.khanamir.lifeos.widgets.Moments.check(root) { m -> Focus.start(prefs, m) } } catch (e: Exception) { me.khanamir.lifeos.data.Diag.caught("moments", e) } }, 700)
@@ -984,6 +989,8 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "AI live wallpaper" to "An assistant orb that reacts to voices around the phone, with a face scan and recording timer when someone talks. Great on the lock screen. Nothing is recorded",
+            "Intruder photo" to "Optional: a wrong PIN, pattern or password takes a quiet front-camera photo, shown to you after you unlock to delete or keep. Settings → Screen lock",
             "Play and Characters buttons" to "Games and characters open instantly from their own buttons in Notifications, next to Snake, instead of being pages after your home pages",
             "Battery: percent inside, and how long it lasts" to "The battery shows its percentage inside, filled to the charge. Notifications shows when it should run out, learned from how you use the phone, or when it'll be full",
             "Light controls" to "With the flashlight on, Notifications shows every light your phone has, each with its own switch and a brightness slider where the phone allows",

@@ -25,6 +25,8 @@ import kotlin.math.sqrt
 class Input {
     var t = 0f; var tx = 0f; var ty = 0f
     var bands = FloatArray(48); var pulse = 0f; var playing = false
+    // AI scene: voice level (0..1), whether someone's speaking, recent levels, and whether the microphone is live.
+    var voice = 0f; var speaking = false; val voiceHist = FloatArray(48); var micLive = false
     var accent = 0xFF7AA7FF.toInt()
 }
 
@@ -40,15 +42,16 @@ abstract class Scene {
     companion object {
         // Numbers are saved in settings: 4 and 5 are Flip cards and Video, so newer scenes start at 6.
         const val PRISM = 0; const val GALAXY = 1; const val AURORA = 2; const val PULSE = 3
-        const val MESH = 6; const val RAIN = 7; const val BLACKHOLE = 8; const val DAYLIGHT = 9; const val FIREFLIES = 10
+        const val MESH = 6; const val RAIN = 7; const val BLACKHOLE = 8; const val DAYLIGHT = 9; const val FIREFLIES = 10; const val AI = 11
         /** Scene numbers in the order the picker lists them. */
-        val ORDER = listOf(PRISM, GALAXY, AURORA, PULSE, MESH, RAIN, BLACKHOLE, DAYLIGHT, FIREFLIES)
-        fun name(i: Int) = when (i) { PRISM -> "Prism"; GALAXY -> "Galaxy"; AURORA -> "Aurora"; PULSE -> "Pulse"; MESH -> "Mesh"; RAIN -> "Rain"; BLACKHOLE -> "Black hole"; DAYLIGHT -> "Daylight"; FIREFLIES -> "Fireflies"; else -> "Prism" }
+        val ORDER = listOf(PRISM, GALAXY, AURORA, PULSE, AI, MESH, RAIN, BLACKHOLE, DAYLIGHT, FIREFLIES)
+        fun name(i: Int) = when (i) { PRISM -> "Prism"; GALAXY -> "Galaxy"; AURORA -> "Aurora"; PULSE -> "Pulse"; MESH -> "Mesh"; RAIN -> "Rain"; BLACKHOLE -> "Black hole"; DAYLIGHT -> "Daylight"; FIREFLIES -> "Fireflies"; AI -> "AI"; else -> "Prism" }
         fun blurb(i: Int) = when (i) {
             PRISM -> "Glass ribbons that catch the light as you tilt the phone"
             GALAXY -> "A slowly turning spiral galaxy; tilt to look around it"
             AURORA -> "Northern lights over dark mountains, drifting all night"
             PULSE -> "Moves with your music: a breathing orb, sound rays and ripples on every beat"
+            AI -> "Looks like an assistant listening: reacts to voices around the phone and puts on a face scan. Uses the microphone; nothing is recorded or kept"
             MESH -> "Soft colour fields melting into each other, slowly changing palette"
             RAIN -> "Rain on the window over blurred city lights; drops run the way you tilt"
             BLACKHOLE -> "A glowing disk whirling round a black hole, its far side bent over the top"
@@ -58,7 +61,7 @@ abstract class Scene {
         }
         fun isScene(i: Int) = i in ORDER
         fun make(i: Int): Scene = when (i) {
-            GALAXY -> Galaxy(); AURORA -> Aurora(); PULSE -> Pulse(); MESH -> Mesh(); RAIN -> Rain(); BLACKHOLE -> BlackHole(); DAYLIGHT -> Daylight(); FIREFLIES -> Fireflies()
+            GALAXY -> Galaxy(); AURORA -> Aurora(); PULSE -> Pulse(); MESH -> Mesh(); RAIN -> Rain(); BLACKHOLE -> BlackHole(); DAYLIGHT -> Daylight(); FIREFLIES -> Fireflies(); AI -> Ai()
             else -> Prism()
         }
     }
@@ -290,6 +293,95 @@ class Pulse : Scene() {
         val hh = when (mx) { r -> ((g - b) / d) % 6; g -> (b - r) / d + 2; else -> (r - g) / d + 4 }
         return (hh / 6f + 1f) % 1f
     }
+}
+
+/**
+ * AI: looks like an assistant that's listening. An orb in turning segmented rings and a voice line that move with
+ * the voices around the phone (very sensitive, tuned to speech). When someone talks it switches to "voice detected",
+ * and if they keep talking a face-scan frame with a recording timer appears. It's all on screen: the sound is only
+ * measured, never recorded or kept, and no camera is used.
+ */
+class Ai : Scene() {
+    private val cyan = 0xFF35E0FF.toInt(); private val violet = 0xFF8A5CFF.toInt(); private val red = 0xFFFF3B4E.toInt()
+    private var spin = FloatArray(3); private var lastT = 0f
+    private var talkStart = -1f; private var lastTalk = -100f; private var recStart = -1f
+    private val lines = listOf("Voiceprint: unknown", "Analysing speech…", "Matching owner: no", "Saving to secure log")
+    override fun draw(p: Pen, i: Input) {
+        val dt = (i.t - lastT).coerceIn(0f, 0.1f); lastT = i.t
+        // When the microphone isn't live, a gentle made-up level keeps it looking alive.
+        val v = if (i.micLive) i.voice else 0.05f + 0.04f * sin(i.t * 1.7f) * sin(i.t * 0.6f)
+        val talking = i.micLive && i.speaking
+        if (talking) { if (talkStart < 0) talkStart = i.t; lastTalk = i.t } else if (i.t - lastTalk > 1.2f) talkStart = -1f
+        val alert = (1f - ((i.t - lastTalk) / 4f)).coerceIn(0f, 1f)   // stays on for a few seconds after speech
+        val scanning = talkStart >= 0 && i.t - talkStart > 1.5f || (alert > 0f && recStart >= 0)
+        if (scanning && recStart < 0) recStart = i.t
+        if (alert <= 0f) recStart = -1f
+        val u = min(w, h); val cx = w / 2 + i.tx * w * 0.02f; val cy = h * 0.42f + i.ty * h * 0.015f
+        p.rect(0f, 0f, w, h, f.radial(cx, cy, h * 0.85f, Col.mix(0xFF07131C.toInt(), 0xFF1A0710.toInt(), alert * 0.6f), 0xFF020306.toInt()))
+        // Rings of segments, turning faster as voices get louder.
+        val R = u * (0.13f + 0.05f * v)
+        for (k in 0 until 3) {
+            spin[k] += dt * (0.25f + 2.2f * v) * (if (k % 2 == 0) 1f else -1.3f)
+            val rIn = R * (1.55f + 0.42f * k); val rOut = rIn + u * (0.006f + 0.004f * k) + u * 0.01f * v
+            val segs = 28 + k * 10; val fillPart = 0.55f + 0.25f * ((k + 1) % 2)
+            val c = Col.mix(Col.mix(cyan, violet, k / 2f), red, alert * 0.5f)
+            for (q in 0 until segs) {
+                if ((q * 7 + k * 3) % 11 == 0) continue   // a few gaps make it look like a readout
+                val a0 = spin[k] + q * 2 * PI.toFloat() / segs; val a1 = a0 + fillPart * 2 * PI.toFloat() / segs
+                quad(p, cx + cos(a0) * rIn, cy + sin(a0) * rIn, cx + cos(a0) * rOut, cy + sin(a0) * rOut, cx + cos(a1) * rOut, cy + sin(a1) * rOut, cx + cos(a1) * rIn, cy + sin(a1) * rIn,
+                    f.solid(Col.alpha(c, 0.35f + 0.5f * v + 0.15f * (k == 0).toF()), add = true))
+            }
+        }
+        // Orb.
+        p.oval(cx, cy, R * 3f, R * 3f, f.radial(cx, cy, R * 3f, Col.alpha(Col.mix(cyan, red, alert * 0.6f), 0.22f + 0.4f * v), 0x00000000, add = true))
+        p.oval(cx, cy, R, R, f.radialN(cx - R * 0.25f, cy - R * 0.3f, R * 1.4f, intArrayOf(0xFFFFFFFF.toInt(), Col.mix(cyan, red, alert * 0.4f), Col.shade(violet, 0.6f), 0xFF05070C.toInt()), floatArrayOf(0f, 0.25f, 0.7f, 1f)))
+        p.oval(cx, cy, R * (0.35f + 0.35f * v), R * (0.35f + 0.35f * v), f.radial(cx, cy, R * (0.35f + 0.35f * v), 0xCCFFFFFF.toInt(), 0x00FFFFFF, add = true))
+        // Voice line: three waves across the screen, swelling with the voice.
+        val ly = h * 0.68f
+        for (k in 0 until 3) {
+            val amp = u * (0.012f + 0.11f * v) * (1f - k * 0.25f); val fr = 2.2f + k * 1.3f; val sp = 3f + k * 1.7f
+            val n = 60
+            var x0 = 0f; var y0 = ly
+            for (q in 0..n) {
+                val xx = q / n.toFloat(); val env = sin(xx * PI.toFloat())
+                val x1 = xx * w; val y1 = ly + sin(xx * fr * 2 * PI.toFloat() + i.t * sp + k) * amp * env
+                if (q > 0) quad(p, x0, y0 - 1.2f, x1, y1 - 1.2f, x1, y1 + 1.2f, x0, y0 + 1.2f, f.solid(Col.alpha(if (k == 1) violet else Col.mix(cyan, red, alert * 0.5f), 0.75f - k * 0.18f), add = true))
+                x0 = x1; y0 = y1
+            }
+        }
+        // Recent voice levels as a small bar meter.
+        val bw = u * 0.006f; val gap = u * 0.004f; val total = i.voiceHist.size * (bw + gap); var bx = (w - total) / 2
+        for (q in i.voiceHist.indices) {
+            val lv = if (i.micLive) i.voiceHist[q] else 0.05f + 0.04f * sin(i.t * 2 + q * 0.5f)
+            val bh = u * (0.006f + 0.07f * lv)
+            p.rect(bx, h * 0.78f - bh, bx + bw, h * 0.78f, f.solid(Col.alpha(Col.mix(cyan, red, alert * 0.5f), 0.4f + 0.6f * lv), add = true)); bx += bw + gap
+        }
+        // Status.
+        val blink = if ((i.t * 1.6f).toInt() % 2 == 0) 1f else 0.35f
+        val status = if (alert > 0f) "VOICE DETECTED · ANALYSING" else "AI ACTIVE · LISTENING"
+        val sc = if (alert > 0f) red else cyan
+        val tw = status.length * u * 0.036f * 0.56f   // rough width of the line, to sit the dot just before it
+        p.oval(w / 2 - tw / 2 - u * 0.03f, h * 0.84f - u * 0.012f, u * 0.011f, u * 0.011f, f.solid(Col.alpha(sc, blink)))
+        p.text(status, w / 2 + u * 0.01f, h * 0.84f, u * 0.036f, 1, 0, f.solid(Col.alpha(0xFFFFFFFF.toInt(), 0.9f)))
+        if (alert > 0f) p.text(lines[((i.t / 1.4f).toInt()) % lines.size], w / 2, h * 0.875f, u * 0.03f, 0, 0, f.solid(Col.alpha(0xFFFFFFFF.toInt(), 0.6f * alert)))
+        // Face scan with a recording timer while someone keeps talking.
+        if (recStart >= 0) {
+            val a = alert; val bx0 = w * 0.2f; val bx1 = w * 0.8f; val by0 = cy - u * 0.42f; val by1 = cy + u * 0.42f; val L = u * 0.09f; val th = u * 0.008f
+            val fc = f.solid(Col.alpha(red, 0.9f * a))
+            for ((x, y, sx, sy) in listOf(Q(bx0, by0, 1f, 1f), Q(bx1, by0, -1f, 1f), Q(bx0, by1, 1f, -1f), Q(bx1, by1, -1f, -1f))) {
+                p.rect(min(x, x + sx * L), min(y, y + sy * th), max(x, x + sx * L), max(y, y + sy * th), fc)
+                p.rect(min(x, x + sx * th), min(y, y + sy * L), max(x, x + sx * th), max(y, y + sy * L), fc)
+            }
+            val sy = by0 + (by1 - by0) * ((i.t * 0.6f) % 1f)
+            p.rect(bx0, sy - u * 0.002f, bx1, sy + u * 0.002f, f.linear(bx0, sy, bx1, sy, Col.alpha(red, 0f), Col.alpha(red, 0.7f * a)))
+            val secs = (i.t - recStart).toInt()
+            p.oval(bx0 + u * 0.03f, by0 - u * 0.05f, u * 0.012f, u * 0.012f, f.solid(Col.alpha(red, blink * a)))
+            p.text("REC  %02d:%02d".format(secs / 60, secs % 60), bx0 + u * 0.06f, by0 - u * 0.038f, u * 0.034f, 2, -1, f.solid(Col.alpha(0xFFFFFFFF.toInt(), 0.9f * a)))
+            p.text("CAPTURING FACE", bx1, by0 - u * 0.038f, u * 0.03f, 1, 1, f.solid(Col.alpha(red, 0.9f * a)))
+        }
+    }
+    private data class Q(val x: Float, val y: Float, val sx: Float, val sy: Float)
+    private fun Boolean.toF() = if (this) 1f else 0f
 }
 
 /** Mesh: soft colour fields drifting into each other, a minimal gradient that slowly changes palette. */

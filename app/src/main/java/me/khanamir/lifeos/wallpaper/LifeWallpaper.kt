@@ -107,6 +107,12 @@ class LifeWallpaper : WallpaperService() {
             onLock = !isPreview && lockShown()
             return if (onLock) lockMode(home, prefs.wpLockMode) else home
         }
+        // AI scene: the microphone runs only while it's on screen.
+        private var voiceOn = false
+        private fun voice(on: Boolean) {
+            if (on == voiceOn) return
+            voiceOn = on; if (on) VoiceMeter.start(this@LifeWallpaper) else VoiceMeter.stop()
+        }
         private fun pulse(on: Boolean) {
             if (on == pulseOn) return
             pulseOn = on; if (on) Spectrum.startOutput(this@LifeWallpaper) else Spectrum.stopOutput()
@@ -130,6 +136,7 @@ class LifeWallpaper : WallpaperService() {
                 setup(m)
             }
             pulse(m == Scene.PULSE)
+            voice(m == Scene.AI)
             if (m == VIDEO) { try { mp?.start() } catch (e: Exception) {}; return }
             if (prefs.wpMotion && !tiltOn) sm?.getDefaultSensor(Sensor.TYPE_GRAVITY)?.let { tiltOn = sm?.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) == true }
             main.removeCallbacks(frame); main.post(frame)
@@ -138,7 +145,7 @@ class LifeWallpaper : WallpaperService() {
         private fun pause() {
             main.removeCallbacks(frame)
             if (tiltOn) { sm?.unregisterListener(this); tiltOn = false }
-            pulse(false)
+            pulse(false); voice(false)
             try { mp?.pause() } catch (e: Exception) {}
         }
 
@@ -190,6 +197,11 @@ class LifeWallpaper : WallpaperService() {
             if (mode == Scene.PULSE) {
                 if (start > nextCheck) { inp.playing = PlayingNow.any(this@LifeWallpaper); nextCheck = start + 1000 }
                 Spectrum.step(inp.playing, inp.t); Spectrum.bands.copyInto(inp.bands); inp.pulse = Spectrum.pulse
+            }
+            if (mode == Scene.AI) {
+                val d = VoiceMeter.det
+                inp.micLive = voiceOn && VoiceMeter.allowed && !VoiceMeter.blocked && d.heard
+                inp.voice = d.level; inp.speaking = d.speaking; d.ordered(inp.voiceHist)
             }
             val holder = surfaceHolder
             var c: Canvas? = null

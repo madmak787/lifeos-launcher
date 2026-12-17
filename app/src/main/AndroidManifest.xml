@@ -32,6 +32,8 @@
     <!-- Music snake: real music bars from Android's audio Visualizer, which sits behind the microphone permission.
          Optional and off until you turn it on; nothing is recorded or stored. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.CAMERA" />                   <!-- intruder photo (off unless you turn it on) -->
+    <uses-feature android:name="android.hardware.camera.front" android:required="false" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Music snake on lock: wakes the screen to the snake when you lock the phone while music plays. -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
@@ -141,6 +143,16 @@
             android:excludeFromRecents="true"
             android:taskAffinity="me.khanamir.lifeos.standby"
             android:theme="@style/Theme.LifeOS.Standby" />
+
+        <!-- Intruder photo: opens invisibly over the lock screen for a moment to take one front-camera photo. -->
+        <activity
+            android:name=".lock.IntruderActivity"
+            android:exported="false"
+            android:showWhenLocked="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity="me.khanamir.lifeos.intruder"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" />
 
         <!-- Play and Characters screens, opened from their buttons in Notifications (they used to be home pages). -->
         <activity

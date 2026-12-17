@@ -19,7 +19,7 @@ Please open a private report through **Security → Report a vulnerability** on 
 | Host widgets you choose, and offer its own Clock and Glance widgets to any home or lock screen | Read what other widgets show |
 | Draw a live wallpaper while it's on screen, reading the motion sensor only then (Pulse also uses the sound visualizer if you allowed "Real music bars") | Run the wallpaper, sensor or visualizer while the wallpaper isn't visible |
 | Run in the background only for what you turned on: the music player (while playing), hourly weather and speed updates (while those widgets are placed), job alerts and the weekly backup | Anything else in the background |
-| Lock the screen, if you allow the optional device admin (force-lock policy only) | Wipe the phone, change passwords, disable cameras or read data |
+| Lock the screen, and hear about wrong unlock attempts for the intruder photo, if you allow the optional device admin (force-lock and watch-login policies only) | Wipe the phone, change passwords, disable cameras or read data |
 
 ## Verifying a download
 
@@ -45,6 +45,20 @@ Every future version is signed with the same certificate. If an update ever show
 - `gradle-wrapper.jar` is validated against Gradle's published checksums on every CI run.
 - Releases are built only by `.github/workflows/build.yml` from a tagged commit; the signing key lives in repository secrets, never in the repository.
 - R8 minification is off so the shipped bytecode can be compared against this source.
+
+## AI wallpaper microphone (v2.53)
+The AI live wallpaper listens through the microphone only while it's on screen, to make it react to voices. Each
+32 ms of sound is filtered to the voice band, turned into a loudness number in memory and thrown away: nothing is
+recorded, saved or sent anywhere, and no camera is used by the wallpaper. "Voice detected", "Capturing face" and the
+REC timer it shows are on-screen effects only. Android shows its green microphone dot while it listens.
+
+## Intruder photo (v2.53)
+Off unless you turn it on in Settings, Screen lock. It needs the camera permission and the device admin's
+watch-login policy, which tells LIFE.OS that a wrong PIN, pattern or password was entered (Android doesn't report
+failed fingerprint or face attempts). After a wrong attempt LIFE.OS opens an invisible screen over the lock screen
+for about a second and takes one front-camera photo (at most one every 20 seconds). It's saved only in LIFE.OS's
+private app storage. The next time you unlock and come to the home screen it's shown to you with Delete, which
+removes it at once, or Keep. Photos are never uploaded, shared or put in backups (backups are off).
 
 ## Microphone for room music (v2.16)
 With "Dance to music in the room" on and the microphone permission granted, the music visualizer reads the

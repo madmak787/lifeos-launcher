@@ -78,6 +78,16 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### AI wallpaper and intruder photo (v2.53)
+
+**AI live wallpaper** (Settings → Live wallpaper → Style or Lock screen → AI). It looks like an assistant that's listening: a glowing orb inside turning segmented rings, a voice line and a level meter that move with the voices around the phone, and "AI ACTIVE · LISTENING" at the bottom. When someone talks it switches to red with "VOICE DETECTED · ANALYSING" and lines like "Voiceprint: unknown"; if they keep talking, a face-scan frame with a sweeping line, "CAPTURING FACE" and a blinking REC timer appear, staying a few seconds after they stop. Set it as the lock-screen style to put off anyone who picks up your phone.
+- It's much more sensitive to voices than Pulse is to music: it listens on Android's voice-recognition input, counts only the voice band (300 Hz to 3.4 kHz), and measures against the room's own background noise, which it keeps learning, so a quiet voice a few metres away registers while a steady fan or traffic rumble doesn't.
+- Nothing is recorded: each moment of sound becomes a loudness number in memory and is dropped. The scan and REC timer are on-screen effects; the wallpaper uses no camera. It listens only while it's on screen, and Android shows its microphone dot. Choosing it asks for the microphone if needed. If Android keeps the microphone from a wallpaper on your phone, the scene still moves gently, just without reacting.
+
+**Intruder photo** (Settings → Screen lock, off until you turn it on). After a wrong PIN, pattern or password on the lock screen, the front camera quietly takes a photo (no shutter sound; at most one every 20 seconds). The next time you unlock and come to the home screen, LIFE.OS shows "Someone tried to unlock your phone" with the photos, the time and the number of wrong attempts: **Delete** removes them from the phone at once, **Keep** saves them (Settings → Screen lock → Kept intruder photos). Close the sheet without choosing and it's shown again next time.
+- Turning it on asks for the camera, then Android's device admin screen to allow the "notice wrong unlock attempts" part (needed again even if gesture lock was already allowed, since this update adds it).
+- Android tells apps about wrong PINs, patterns and passwords only, not failed fingerprint or face attempts. To take the photo, LIFE.OS opens an invisible screen over the lock screen for about a second; Android shows its camera dot meanwhile. Photos stay in LIFE.OS's private storage and are never uploaded.
+
 ### Play and Characters open from Notifications (v2.52)
 
 Play (games) and Characters are no longer pages after your home pages. Each now has its own button in Notifications, next to Snake: **Play** opens the game shelf and **Characters** opens your characters, instantly, over your wallpaper as before, with a close button (or Back) to return. Both buttons are added to your tiles automatically, right after Snake; move or hide them like any other tile. Games, saves, recent games and the characters you picked are all kept.
