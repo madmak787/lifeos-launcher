@@ -147,7 +147,7 @@ object CallNotify {
                 .setDeleteIntent(PendingIntent.getBroadcast(ctx, 22, Intent(ctx, CallActionReceiver::class.java).setAction(ACT_SEEN), FLAGS))
             val n = number
             if (!n.isNullOrBlank()) {
-                b.addAction(Notification.Action.Builder(null, "Call back", PendingIntent.getActivity(ctx, 23, Intent(ctx, DialerActivity::class.java).putExtra(DialerActivity.EXTRA_CALL, n).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), FLAGS)).build())
+                b.addAction(Notification.Action.Builder(null, "Call back", PendingIntent.getActivity(ctx, 23, DialerActivity.callIntent(ctx, n).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), FLAGS)).build())
                 b.addAction(Notification.Action.Builder(null, "Message", PendingIntent.getActivity(ctx, 24, Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(n))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), FLAGS)).build())
             }
             nm(ctx)?.notify(ID_MISSED, b.build())
@@ -165,7 +165,7 @@ object CallNotify {
     }
     fun showReminder(ctx: Context, number: String, name: String) {
         channels(ctx)
-        val call = PendingIntent.getActivity(ctx, number.hashCode() + 1, Intent(ctx, DialerActivity::class.java).putExtra(DialerActivity.EXTRA_CALL, number).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), FLAGS)
+        val call = PendingIntent.getActivity(ctx, number.hashCode() + 1, DialerActivity.callIntent(ctx, number).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), FLAGS)
         val b = Notification.Builder(ctx, CH_REMIND).setSmallIcon(icon(ctx)).setContentTitle("Call back $name").setContentText(if (name != number) number else "You asked to be reminded")
             .setContentIntent(call).setAutoCancel(true).setCategory(Notification.CATEGORY_REMINDER)
             .addAction(Notification.Action.Builder(null, "Call now", call).build())

@@ -71,18 +71,28 @@ class StandbyView(ctx: Context) : View(ctx) {
     override fun onDetachedFromWindow() { try { context.unregisterReceiver(tick) } catch (_: Exception) {}; SignalService.removeListener(sig); super.onDetachedFromWindow() }
 
     private val faces = Faces(); private val pen = me.khanamir.lifeos.call.AndroidPen()
+    // Worked out once a minute rather than on every frame of the moving faces (30 a second).
+    private val fDate = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault())
+    private val fHH = DateTimeFormatter.ofPattern("HH"); private val fhh = DateTimeFormatter.ofPattern("hh"); private val fmm = DateTimeFormatter.ofPattern("mm")
+    private val fHm = DateTimeFormatter.ofPattern("HH:mm"); private val fhm = DateTimeFormatter.ofPattern("h:mm")
+    private var minuteSeen = -1L; private var dateText = ""; private var h24Seen = false
+    private val wordsP by lazy { Theme.text(0xFFE6E7EA.toInt(), 34f, Type.medium).apply { textAlign = Paint.Align.CENTER } }
+    private fun minuteCheck(now: LocalDateTime) {
+        val m = System.currentTimeMillis() / 60_000
+        if (m != minuteSeen) { minuteSeen = m; dateText = now.format(fDate); h24Seen = DateFormat.is24HourFormat(context) }
+    }
     private val born = android.os.SystemClock.uptimeMillis()
 
     override fun onDraw(c: Canvas) {
         val cx = width / 2f + shiftX; var y = height * 0.36f + shiftY
-        val now = LocalDateTime.now()
+        val now = LocalDateTime.now(); minuteCheck(now)
         val st = prefs.standbyStyle
         if (st >= Faces.FIRST) {
             // New faces: drawn through the shared pen; the moving ones redraw at 30 fps, Orbit every second.
             pen.c = c
             val acc = Theme.p.accent
             y = faces.draw(pen, st, width.toFloat(), height.toFloat(), cx, y, now.hour, now.minute, now.second + now.nano / 1e9f,
-                DateFormat.is24HourFormat(context), now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault())), acc,
+                h24Seen, dateText, acc,
                 (android.os.SystemClock.uptimeMillis() - born) / 1000f) + Theme.dp(8)
             if (isShown) { if (Faces.animated(st)) postInvalidateDelayed(33) else if (st == 6) postInvalidateDelayed(1000) }
             info(c, cx, y, dateDone = true)
@@ -90,24 +100,24 @@ class StandbyView(ctx: Context) : View(ctx) {
         }
         val clockCol = if (prefs.standbyAccentClock) Theme.p.accent else 0xFFE6E7EA.toInt()
         big.color = clockCol
-        val h24 = DateFormat.is24HourFormat(context)
+        val h24 = h24Seen
         when (prefs.standbyStyle) {
             1 -> { val r = minOf(width, height) * 0.28f; drawAnalog(c, cx, y, r, now); y += r + Theme.dp(40) }
             2 -> { // stacked hours over minutes
                 big.textSize = minOf(Theme.sp(150f), width * 0.42f)
-                val hh = now.format(DateTimeFormatter.ofPattern(if (h24) "HH" else "hh")); val mm = now.format(DateTimeFormatter.ofPattern("mm"))
+                val hh = now.format(if (h24) fHH else fhh); val mm = now.format(fmm)
                 c.drawText(hh, cx, y - big.textSize * 0.08f, big)
                 c.drawText(mm, cx, y + big.textSize * 0.82f, big.apply { color = Theme.withAlpha(clockCol, 0.6f) })
                 y += big.textSize * 0.82f + Theme.dp(40)
             }
             3 -> { // words
-                val wp = Theme.text(clockCol, 34f, Type.medium).apply { textAlign = Paint.Align.CENTER }
+                val wp = wordsP.apply { color = clockCol }
                 words(now).forEachIndexed { i, w -> c.drawText(w, cx, y - Theme.dp(40) + i * Theme.dp(46), wp) }
                 y += Theme.dp(80)
             }
             else -> {
                 big.textSize = minOf(Theme.sp(110f), width * 0.26f)
-                c.drawText(now.format(DateTimeFormatter.ofPattern(if (h24) "HH:mm" else "h:mm")), cx, y, big)
+                c.drawText(now.format(if (h24) fHm else fhm), cx, y, big)
                 y += Theme.dp(44)
             }
         }
@@ -117,7 +127,7 @@ class StandbyView(ctx: Context) : View(ctx) {
     /** Date, alarm, battery, music, life line and notification icons under the clock. */
     private fun info(c: Canvas, cx: Float, y0: Float, dateDone: Boolean) {
         var y = y0; val now = LocalDateTime.now()
-        if (prefs.standbyDate && !dateDone) { c.drawText(now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault())), cx, y, mid); y += Theme.dp(30) }
+        if (prefs.standbyDate && !dateDone) { c.drawText(dateText, cx, y, mid); y += Theme.dp(30) }
         val parts = ArrayList<String>()
         if (prefs.standbyAlarm) nextAlarm(context)?.let { parts.add("Alarm $it") }
         if (prefs.standbyBattery && battery >= 0) parts.add(if (charging) "Charging $battery%" else "$battery%")

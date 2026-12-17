@@ -74,7 +74,7 @@ class AppIconView(ctx: Context, var entry: AppEntry, val item: Item?, private va
     private val prefs = Prefs.get(ctx)
     private val repo = AppRepository.get(ctx)
     private val labelP = IconPaints.label(Theme.p.dark).apply { if (labelColor != null) { color = labelColor; clearShadowLayer() } }
-    private val dot = Theme.fill(Theme.p.accent)
+    private val dot = Theme.newFill(Theme.p.accent)
     private val badgeT = Theme.text(Theme.p.onAccent, 10f, Type.semibold, tabular = true).apply { textAlign = Paint.Align.CENTER }
     private var downY = 0f; private var downX = 0f; private var swiped = false
     private val slop = ViewConfiguration.get(ctx).scaledTouchSlop * 2
@@ -158,8 +158,8 @@ class FolderIconView(ctx: Context, val item: Item, private val cb: HomeCallbacks
     private val prefs = Prefs.get(ctx)
     private val repo = AppRepository.get(ctx)
     private val labelP = IconPaints.label(Theme.p.dark)
-    private val plate = Theme.fill(Theme.withAlpha(if (Theme.p.dark) 0xFFFFFFFF.toInt() else 0xFF000000.toInt(), 0.18f))
-    private val dot = Theme.fill(Theme.p.accent)
+    private val plate = Theme.newFill(Theme.withAlpha(if (Theme.p.dark) 0xFFFFFFFF.toInt() else 0xFF000000.toInt(), 0.18f))
+    private val dot = Theme.newFill(Theme.p.accent)
     private val badgeT = Theme.text(Theme.p.onAccent, 10f, Type.semibold, tabular = true).apply { textAlign = Paint.Align.CENTER }
     private var downY = 0f; private var swiped = false
     private val slop = ViewConfiguration.get(ctx).scaledTouchSlop * 2

@@ -302,7 +302,7 @@ class ResizeFrame(ctx: Context, private val page: CellLayout, private val item: 
                   private val cols: Int, private val rows: Int, private val done: (Boolean) -> Unit) : View(ctx) {
     private var x0 = item.x; private var y0 = item.y; private var w0 = item.w; private var h0 = item.h
     private var edge = -1   // 0 left 1 top 2 right 3 bottom
-    private val handle = Theme.fill(Theme.p.accent)
+    private val handle = Theme.newFill(Theme.p.accent)
     private val line = Theme.stroke(Theme.p.accent, 2f)
     init { isClickable = true }
 

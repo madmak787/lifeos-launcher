@@ -97,7 +97,15 @@ class AppRepository private constructor(private val ctx: Context) {
 
     /** Rescan off the main thread; publish only if the app list actually changed. */
     @Volatile private var scanning = false
-    fun reloadAsync() {
+    private var scannedAt = 0L; private var scannedLoc: String? = null
+    /** A full rescan, at most once a minute: installs, updates and removals already arrive live through
+     *  LauncherApps, so this is only a safety net (it used to run every time you came back to the home screen). */
+    fun reloadAsync(force: Boolean = false) {
+        val now = android.os.SystemClock.uptimeMillis()
+        val loc = ctx.resources.configuration.locales[0]?.toLanguageTag()   // app names change with the phone's language
+        if (!force && scannedAt != 0L && now - scannedAt < 60_000 && loc == scannedLoc) return
+        scannedLoc = loc
+        scannedAt = now
         if (scanning) return
         scanning = true
         me.khanamir.lifeos.feed.Net.io.execute {

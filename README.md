@@ -78,6 +78,30 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Battery, smoothness, size and security pass (v2.48)
+
+A full review of the app for battery, lag, size and security. Nothing was removed.
+
+**Battery**
+- The music screens (Groove, Snake and the nine visualizers) now stop the sound visualizer and the microphone whenever they're not on screen, for example after pressing Home, and start again when you come back. Before, a music screen left in the background kept listening.
+- The home screen no longer redraws its widgets for clock and battery updates while another app is in front; it catches up once when you return. Battery updates (which arrive every few seconds while charging) only redraw when the level or charging state actually changes.
+- Coming back to the home screen no longer rescans every installed app each time. Installs, updates and removals already arrive live from Android, so the full rescan is now a safety net at most once a minute (and at once if you change the phone's language).
+
+**Smoothness**
+- "What's playing" is now looked up off the main thread and cached. The animated home background and the music screens used to ask Android directly from their drawing code every 2 to 3 seconds, which could cost a frame during a swipe. The album art is fetched again only when the song changes.
+- Groove made about 16 new gradients, a path and lists on every frame; they're now made once and moved with a matrix, so nothing new is created while it plays. The visualizer bars, the animated home background and the standby clocks got the same treatment; clocks and dates are worked out once a minute instead of every frame.
+- The shared fill paint used by most drawing code is reused on the main thread instead of being created on every draw.
+- The characters' common clips (idle, walk, run, jump) open in the background as soon as they're on the page, and the pictures in the Characters list are prepared in the background, so neither stalls a frame.
+
+**Size**
+- The release build now removes unused code from the bundled Kotlin library. LIFE.OS's own classes are kept whole and nothing is renamed, so the shipped code stays readable for anyone auditing it and crash logs keep real names.
+- Fonts trimmed to the alphabets and symbols actually needed (Latin, Greek, Cyrillic, punctuation, currency including ₹, arrows, maths and shapes), keeping the weight and size axes and tabular figures. Every character the app's own text uses is still covered.
+- The 30 tones were re-made from their source at a lower but still clean bit rate; Robo's "hit" clip, which was a byte-for-byte copy of its "no" clip, is now one file used for both.
+
+**Security and privacy**
+- Fixed: another app could ask LIFE.OS Phone to place a call straight away by sending it a number in its internal "call now" extra, using LIFE.OS's call permission without asking you. "Call now" requests now need a private key that only LIFE.OS's own missed-call notifications carry; a request from anywhere else only fills in the number for you to call yourself.
+- Checked and fine: backups are off; the network is HTTPS only with system certificates and a fixed list of hosts; the in-app browser has no file access and can't hand off to other apps; notification actions use locked PendingIntents (the one editable one, quick reply, is addressed to LIFE.OS only); the MMS file provider refuses paths outside its folder; system-facing receivers check the call log rather than trusting what they're sent; nothing personal is written to the system log; and no keys or passwords are in the repository or its history.
+
 ### Different live wallpapers on the lock screen and home screen (v2.47)
 
 Settings → Live wallpaper → **Lock screen** gives the lock screen its own style (for example Black hole while locked, Fireflies at home), or keeps it the same as home. The lock style shows while the phone is locked; the moment you unlock, the last frame of the lock style fades out over the home style in under half a second, and each style carries on where it was instead of restarting.

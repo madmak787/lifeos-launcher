@@ -156,7 +156,17 @@ object Theme {
     }
 
     // Paint helpers ----------------------------------------------------------------
-    fun fill(c: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c; style = Paint.Style.FILL }
+    /** A fill paint for drawing right away. On the main thread it's one reused paint per colour (reset each call),
+     *  so drawing code that asks for it on every frame makes nothing new; keep it only for the call it's used in.
+     *  For a paint to keep and change, use [newFill]. */
+    fun fill(c: Int): Paint {
+        if (android.os.Looper.myLooper() !== android.os.Looper.getMainLooper()) return newFill(c)
+        val p = fills.getOrPut(c) { if (fills.size > 256) fills.clear(); Paint(Paint.ANTI_ALIAS_FLAG) }
+        p.reset(); p.isAntiAlias = true; p.style = Paint.Style.FILL; p.color = c
+        return p
+    }
+    private val fills = HashMap<Int, Paint>()
+    fun newFill(c: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c; style = Paint.Style.FILL }
     fun stroke(c: Int, wDp: Float = 1f) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = c; style = Paint.Style.STROKE; strokeWidth = dp(wDp); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
     }

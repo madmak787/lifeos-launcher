@@ -33,7 +33,7 @@ class CanvasG : G {
     private val strokeA = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; blendMode = BlendMode.PLUS }
     private val dotP = Paint(Paint.FILTER_BITMAP_FLAG).apply { blendMode = BlendMode.PLUS }
     private val textP = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Type.medium }
-    private val gradP = Paint()
+    private val gradP = Paint(); private val grads = HashMap<Long, Shader>(); private val gm = Matrix()
     private val path = Path(); private val r = RectF()
     private val m = Matrix(); private val fbP = Paint(Paint.FILTER_BITMAP_FLAG)
     /** Previous frame, for feedback screens (null when drawing straight to the screen). */
@@ -43,7 +43,12 @@ class CanvasG : G {
     override fun rect(l: Float, t: Float, r0: Float, b: Float, c0: Int, add: Boolean) { val p = if (add) fillA else fillN; p.color = c0; c?.drawRect(l, t, r0, b, p) }
     override fun vgrad(l: Float, t: Float, r0: Float, b: Float, c0: Int, c1: Int, add: Boolean) {
         if (b - t < 0.5f) return
-        gradP.shader = android.graphics.LinearGradient(0f, t, 0f, b, c0, c1, Shader.TileMode.CLAMP); gradP.blendMode = if (add) BlendMode.PLUS else null
+        // One unit-height gradient per colour pair, kept and stretched into place with a matrix: the bars of a
+        // spectrum repeat the same colours every frame, so nothing new is made while it plays.
+        val key = (c0.toLong() shl 32) or (c1.toLong() and 0xFFFFFFFFL)
+        val sh = grads.getOrPut(key) { if (grads.size > 400) grads.clear(); android.graphics.LinearGradient(0f, 0f, 0f, 1f, c0, c1, Shader.TileMode.CLAMP) }
+        gm.setScale(1f, b - t); gm.postTranslate(0f, t); sh.setLocalMatrix(gm)
+        gradP.shader = sh; gradP.blendMode = if (add) BlendMode.PLUS else null
         c?.drawRect(l, t, r0, b, gradP); gradP.shader = null
     }
     override fun line(x0: Float, y0: Float, x1: Float, y1: Float, width: Float, c0: Int, add: Boolean) { val p = if (add) strokeA else strokeN; p.color = c0; p.strokeWidth = width; c?.drawLine(x0, y0, x1, y1, p) }
@@ -112,8 +117,10 @@ class VizView(ctx: Context, val style: Int, private val demo: Boolean = false) :
     private val small = Theme.text(0x80FFFFFF.toInt(), 14f).apply { textAlign = Paint.Align.CENTER }
 
     init { setBackgroundColor(Color.BLACK) }
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); Spectrum.start(context) }
-    override fun onDetachedFromWindow() { Spectrum.stop(); buf?.recycle(); prevBuf?.recycle(); buf = null; prevBuf = null; bufC = null; prevC = null; super.onDetachedFromWindow() }
+    private val listening = Listening(this); private val fit = Fit()
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); titleAt = 0; listening.update() }
+    override fun onWindowVisibilityChanged(v: Int) { super.onWindowVisibilityChanged(v); titleAt = 0; listening.update() }
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); listening.update(); buf?.recycle(); prevBuf?.recycle(); buf = null; prevBuf = null; bufC = null; prevC = null }
 
     override fun onDraw(c: Canvas) {
         try {
@@ -123,8 +130,8 @@ class VizView(ctx: Context, val style: Int, private val demo: Boolean = false) :
             stage.front(c, width, height, tt)
             if (prefs.snakeClock && viz.overlay) {
                 val land = width > height
-                c.drawText(LocalTime.now().format(DateTimeFormatter.ofPattern(if (android.text.format.DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm")), width / 2f, height * (if (land) 0.12f else 0.08f), clockP)
-                title?.let { var s = it; while (small.measureText(s) > width * 0.85f && s.length > 4) s = s.dropLast(2); c.drawText(if (s != it) "$s…" else s, width / 2f, height * 0.965f, small) }
+                c.drawText(ClockText.now(context), width / 2f, height * (if (land) 0.12f else 0.08f), clockP)
+                title?.let { c.drawText(fit.of(it, small, width * 0.85f), width / 2f, height * 0.965f, small) }
             }
         } catch (e: Exception) { me.khanamir.lifeos.data.Diag.caught("viz", e) }
         if (me.khanamir.lifeos.data.Power.calm(context)) postInvalidateDelayed(50) else postInvalidateOnAnimation()
@@ -133,7 +140,11 @@ class VizView(ctx: Context, val style: Int, private val demo: Boolean = false) :
     private fun frame(c: Canvas) {
         val now = SystemClock.uptimeMillis(); val dt = ((now - last) / 1000f).coerceIn(0.001f, 0.05f); last = now
         val t = (now - t0) / 1000f
-        if (now - titleAt > 2000) { title = PlayingNow.title(context); media = demo || title != null || Player.playing; Mic.wanted = title == null && !Player.playing; titleAt = now }
+        if (now - titleAt > 500) {
+            val sn = PlayingNow.snapshot(context)
+            if (sn.ready) { title = sn.title; media = demo || title != null || Player.playing; Mic.wanted = title == null && !Player.playing } else media = demo || Player.playing
+            titleAt = now
+        }
         val playing = media || Spectrum.micLive
         Spectrum.step(playing, t)
         a.t = t; a.dt = dt; a.title = title

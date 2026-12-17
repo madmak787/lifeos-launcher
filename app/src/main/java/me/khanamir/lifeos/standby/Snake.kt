@@ -182,12 +182,71 @@ object PlayingNow {
         if (media.isEmpty()) return cfgs.isEmpty()
         return media.any { it.audioAttributes.contentType != android.media.AudioAttributes.CONTENT_TYPE_MOVIE }
     }
+    /** What's playing, fetched off the main thread and cached, so drawing code can ask every frame without a
+     *  cross-process call. [Snap.ready] stays false until the first answer is in. The artwork is fetched again only
+     *  when the song changes (or it had none yet), not every time. */
+    class Snap(val ready: Boolean, val title: String?, val art: android.graphics.Bitmap?)
+    @Volatile private var snap = Snap(false, null, null)
+    @Volatile private var snapAt = 0L
+    private val busy = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val io = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "lifeos-nowplaying").apply { isDaemon = true } }
+    fun snapshot(ctx: Context, maxAge: Long = 1500, withArt: Boolean = false): Snap {
+        if (SystemClock.uptimeMillis() - snapAt > maxAge && busy.compareAndSet(false, true)) {
+            val app = ctx.applicationContext; val old = snap
+            io.execute {
+                try {
+                    val t = title(app)
+                    val a = if (t == null || !withArt) null else if (t == old.title && old.art != null) old.art else art(app)
+                    snap = Snap(true, t, a)
+                } catch (e: Throwable) { snap = Snap(true, null, null) }
+                finally { snapAt = SystemClock.uptimeMillis(); busy.set(false) }
+            }
+        }
+        return snap
+    }
     /** Artwork of what's playing, if the app shares it. */
     fun art(ctx: Context): android.graphics.Bitmap? = try {
         val msm = ctx.getSystemService(MediaSessionManager::class.java)
         val md = msm?.getActiveSessions(SignalService.component(ctx))?.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }?.metadata
         md?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ART) ?: md?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART) ?: md?.getBitmap(android.media.MediaMetadata.METADATA_KEY_DISPLAY_ICON)
     } catch (e: Exception) { null }
+}
+
+/** The clock as "HH:mm" or "h:mm", worked out once a minute instead of on every frame. Main thread only. */
+object ClockText {
+    private var minute = -1L; private var text = ""
+    private val f24 = DateTimeFormatter.ofPattern("HH:mm"); private val f12 = DateTimeFormatter.ofPattern("h:mm")
+    fun now(ctx: Context): String {
+        val m = System.currentTimeMillis() / 60_000
+        if (m != minute) { minute = m; text = LocalTime.now().format(if (android.text.format.DateFormat.is24HourFormat(ctx)) f24 else f12) }
+        return text
+    }
+}
+
+/** A line shortened with "…" to fit a width, remembered until the text or width changes. */
+class Fit {
+    private var src: String? = null; private var w = -1f; private var out = ""
+    fun of(s: String, p: Paint, max: Float): String {
+        if (s == src && max == w) return out
+        src = s; w = max
+        if (p.measureText(s) <= max) { out = s; return out }
+        val n = p.breakText(s, true, (max - p.measureText("…")).coerceAtLeast(0f), null)
+        out = s.take(n.coerceAtLeast(1)) + "…"; return out
+    }
+}
+
+/**
+ * Starts the music listener (sound visualizer, and the microphone when allowed) only while [v] is on screen:
+ * a music screen left in the background no longer keeps listening or using the battery.
+ */
+class Listening(private val v: View) {
+    private var on = false
+    fun update() {
+        val want = v.isAttachedToWindow && v.windowVisibility == View.VISIBLE
+        if (want == on) return
+        on = want
+        if (want) { Spectrum.start(v.context); v.invalidate() } else Spectrum.stop()
+    }
 }
 
 /**
@@ -215,8 +274,10 @@ class MusicSnakeView(ctx: Context, private val demo: Boolean = false) : View(ctx
 
     init { setBackgroundColor(Color.BLACK); setLayerType(LAYER_TYPE_HARDWARE, null) }
 
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); Spectrum.start(context) }
-    override fun onDetachedFromWindow() { Spectrum.stop(); super.onDetachedFromWindow() }
+    private val listening = Listening(this); private val fit = Fit()
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); titleAt = 0; listening.update() }
+    override fun onWindowVisibilityChanged(v: Int) { super.onWindowVisibilityChanged(v); titleAt = 0; listening.update() }
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); listening.update() }
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         hx = w / 2f; hy = h / 2f; ang = (Math.random() * 2 * PI).toFloat()
@@ -232,7 +293,11 @@ class MusicSnakeView(ctx: Context, private val demo: Boolean = false) : View(ctx
         val now = SystemClock.uptimeMillis()
         val dt = ((now - last) / 1000f).coerceIn(0f, 0.05f); last = now
         val t = (now - t0) / 1000f
-        if (now - titleAt > 2000) { title = PlayingNow.title(context); media = demo || title != null || Player.playing; Mic.wanted = title == null && !Player.playing; titleAt = now }
+        if (now - titleAt > 500) {
+            val sn = PlayingNow.snapshot(context)
+            if (sn.ready) { title = sn.title; media = demo || title != null || Player.playing; Mic.wanted = title == null && !Player.playing } else media = demo || Player.playing
+            titleAt = now
+        }
         playing = media || Spectrum.micLive
         Spectrum.step(playing, t)
         val energy = Spectrum.bass()
@@ -240,8 +305,8 @@ class MusicSnakeView(ctx: Context, private val demo: Boolean = false) : View(ctx
 
         // Clock and song, quiet, at the top and bottom.
         if (prefs.snakeClock) {
-            c.drawText(LocalTime.now().format(DateTimeFormatter.ofPattern(if (android.text.format.DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm")), width / 2f, height * 0.12f, clockP)
-            title?.let { var s = it; while (small.measureText(s) > width * 0.85f && s.length > 4) s = s.dropLast(2); c.drawText(if (s != it) "$s…" else s, width / 2f, height * 0.93f, small) }
+            c.drawText(ClockText.now(context), width / 2f, height * 0.12f, clockP)
+            title?.let { c.drawText(fit.of(it, small, width * 0.85f), width / 2f, height * 0.93f, small) }
         }
 
         val n = filled
@@ -337,8 +402,37 @@ class GrooveView(ctx: Context, private val demo: Boolean = false) : View(ctx) {
         )
     }
     init { setBackgroundColor(Color.BLACK); setLayerType(LAYER_TYPE_HARDWARE, null) }
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); Spectrum.start(context) }
-    override fun onDetachedFromWindow() { Spectrum.stop(); super.onDetachedFromWindow() }
+    private val listening = Listening(this); private val fit = Fit()
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); titleAt = 0; listening.update() }
+    override fun onWindowVisibilityChanged(v: Int) { super.onWindowVisibilityChanged(v); titleAt = 0; listening.update() }
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); listening.update() }
+
+    // Gradients made once and reused: rebuilt only when the colours (palette cross-fade) or the width change, and
+    // moved with a matrix, instead of about 16 new ones on every frame.
+    private val pcs = IntArray(6); private var gradKey = 0; private var gradW = -1
+    private val ribbonG = arrayOfNulls<android.graphics.Shader>(6); private val lineG = arrayOfNulls<android.graphics.Shader>(6)
+    private var sweepG: android.graphics.Shader? = null; private var discG: android.graphics.Shader? = null
+    private val haloG = arrayOfNulls<android.graphics.Shader>(16)
+    private val gm = android.graphics.Matrix(); private val clip = android.graphics.Path(); private val artR = RectF()
+    private val groups = FloatArray(6)
+    private val env = FloatArray(65) { i -> Math.pow(sin(i / 64.0 * PI), 1.6).toFloat() }
+    private fun grads() {
+        var key = width; for (k in 0 until 6) { pcs[k] = pc(k); key = key * 31 + pcs[k] }
+        if (key == gradKey && width == gradW) return
+        gradKey = key; gradW = width; val w = width.toFloat()
+        for (k in 0 until 6) {
+            ribbonG[k] = android.graphics.LinearGradient(0f, 0f, w, 0f, intArrayOf(alpha(pc(k), 0), alpha(pc(k), 70), alpha(pc(k + 1), 90), alpha(pc(k + 2), 0)), null, android.graphics.Shader.TileMode.CLAMP)
+            lineG[k] = android.graphics.LinearGradient(0f, 0f, w, 0f, intArrayOf(alpha(pc(k), 0), alpha(pc(k), 230), alpha(pc(k + 1), 230), alpha(pc(k + 2), 0)), null, android.graphics.Shader.TileMode.CLAMP)
+        }
+        sweepG = android.graphics.SweepGradient(0f, 0f, intArrayOf(pc(0), pc(1), pc(2), pc(3), pc(4), pc(0)), null)
+        discG = android.graphics.RadialGradient(0f, 0f, 1000f, intArrayOf(pc(1), pc(0), alpha(pc(4), 255)), null, android.graphics.Shader.TileMode.CLAMP)
+        haloG.fill(null)
+    }
+    /** Halo for a beat strength step (16 steps of 60..150 alpha), unit size at the origin. */
+    private fun halo(pulse: Float): android.graphics.Shader {
+        val q = (pulse.coerceIn(0f, 1f) * 15).toInt()
+        return haloG[q] ?: android.graphics.RadialGradient(0f, 0f, 1000f, intArrayOf(alpha(pc(0), 60 + q * 6), alpha(pc(2), 25), 0), floatArrayOf(0f, 0.45f, 1f), android.graphics.Shader.TileMode.CLAMP).also { haloG[q] = it }
+    }
 
     private fun pc(i: Int): Int {   // palette colour, cross-fading after a palette change
         val a = PALETTES[palette][((i % 5) + 5) % 5]; val b = PALETTES[(palette + PALETTES.size - 1) % PALETTES.size][((i % 5) + 5) % 5]
@@ -357,7 +451,11 @@ class GrooveView(ctx: Context, private val demo: Boolean = false) : View(ctx) {
     private fun frame(c: Canvas) {
         val now = SystemClock.uptimeMillis(); val dt = ((now - last) / 1000f).coerceIn(0f, 0.05f); last = now
         val t = (now - t0) / 1000f
-        if (now - titleAt > 2000) { title = PlayingNow.title(context); art = PlayingNow.art(context); media = demo || title != null || Player.playing; Mic.wanted = title == null && !Player.playing; titleAt = now }
+        if (now - titleAt > 500) {
+            val sn = PlayingNow.snapshot(context, withArt = true)
+            if (sn.ready) { title = sn.title; art = sn.art; media = demo || title != null || Player.playing; Mic.wanted = title == null && !Player.playing } else media = demo || Player.playing
+            titleAt = now
+        }
         playing = media || Spectrum.micLive
         Spectrum.step(playing, t)
         val pulse = Spectrum.pulse; val bass = Spectrum.bass()
@@ -379,7 +477,8 @@ class GrooveView(ctx: Context, private val demo: Boolean = false) : View(ctx) {
         val base = min(width, height) * (if (land) 0.17f else 0.19f) * core
 
         // Halo that breathes with the beat.
-        val halo = android.graphics.RadialGradient(cx, cy, base * 3.2f, intArrayOf(alpha(pc(0), (60 + pulse * 90).toInt()), alpha(pc(2), 25), 0), floatArrayOf(0f, 0.45f, 1f), android.graphics.Shader.TileMode.CLAMP)
+        grads()
+        val halo = halo(pulse); gm.setScale(base * 3.2f / 1000f, base * 3.2f / 1000f); gm.postTranslate(cx, cy); halo.setLocalMatrix(gm)
         fill.shader = halo; c.drawCircle(cx, cy, base * 3.2f, fill); fill.shader = null
 
         // Dust drifting up with the highs.
@@ -396,8 +495,8 @@ class GrooveView(ctx: Context, private val demo: Boolean = false) : View(ctx) {
 
         // Colour-wheel ring of 96 mirrored bars.
         val n = 96; val maxLen = min(width, height) * (if (land) 0.2f else 0.24f); val r0 = base * 1.12f
-        val sweep = android.graphics.SweepGradient(cx, cy, intArrayOf(pc(0), pc(1), pc(2), pc(3), pc(4), pc(0)), null)
-        matrix.setRotate(spinA * 0.5f, cx, cy); sweep.setLocalMatrix(matrix)
+        val sweep = sweepG!!
+        matrix.setRotate(spinA * 0.5f); matrix.postTranslate(cx, cy); sweep.setLocalMatrix(matrix)
         bar.shader = sweep; bar.strokeWidth = (2 * PI.toFloat() * r0 / n) * 0.5f
         for (i in 0 until n) {
             val half = i % (n / 2); val m = if (i < n / 2) half else n / 2 - 1 - half
@@ -417,35 +516,35 @@ class GrooveView(ctx: Context, private val demo: Boolean = false) : View(ctx) {
 
         // Centre: album art turning like a record, or a glowing disc.
         val disc = base * 0.96f
-        c.save(); val clip = android.graphics.Path(); clip.addCircle(cx, cy, disc, android.graphics.Path.Direction.CW); c.clipPath(clip)
+        c.save(); clip.rewind(); clip.addCircle(cx, cy, disc, android.graphics.Path.Direction.CW); c.clipPath(clip)
         val bm = art
-        if (bm != null) { c.save(); c.rotate(spinA, cx, cy); c.drawBitmap(bm, null, RectF(cx - disc, cy - disc, cx + disc, cy + disc), fill); c.restore()
+        if (bm != null) { c.save(); c.rotate(spinA, cx, cy); artR.set(cx - disc, cy - disc, cx + disc, cy + disc); c.drawBitmap(bm, null, artR, fill); c.restore()
             fill.color = 0x55000000; c.drawCircle(cx, cy, disc, fill)
             line.blendMode = null; line.color = 0x22FFFFFF; line.strokeWidth = Theme.dp(1f); for (k in 1..4) c.drawCircle(cx, cy, disc * (0.35f + k * 0.15f), line); line.blendMode = android.graphics.BlendMode.PLUS }
-        else { fill.shader = android.graphics.RadialGradient(cx - disc * 0.3f, cy - disc * 0.3f, disc * 1.6f, intArrayOf(pc(1), pc(0), alpha(pc(4), 255)), null, android.graphics.Shader.TileMode.CLAMP); c.drawCircle(cx, cy, disc, fill); fill.shader = null }
+        else { val dg = discG!!; gm.setScale(disc * 1.6f / 1000f, disc * 1.6f / 1000f); gm.postTranslate(cx - disc * 0.3f, cy - disc * 0.3f); dg.setLocalMatrix(gm); fill.shader = dg; c.drawCircle(cx, cy, disc, fill); fill.shader = null }
         c.restore()
         fill.color = Color.BLACK; c.drawCircle(cx, cy, disc * (0.14f + bass * 0.05f), fill)
         line.strokeWidth = Theme.dp(1.5f); line.color = alpha(Color.WHITE, (60 + pulse * 120).toInt()); c.drawCircle(cx, cy, disc, line)
 
         // Six silk ribbons: bass is the big slow wave, highs the fine fast ones; tapered at both ends.
         val wy = height * (if (land) 0.84f else 0.8f) + nod * Theme.dp(6)
-        val groups = listOf(group(0, 4), group(4, 9), group(9, 16), group(16, 24), group(24, 34), group(34, 48))
+        groups[0] = group(0, 4); groups[1] = group(4, 9); groups[2] = group(9, 16); groups[3] = group(16, 24); groups[4] = group(24, 34); groups[5] = group(34, 48)
         val steps = 64
         for (k in 0 until 6) {
             val level = groups[k]; val amp = Theme.dp(10) + level * Theme.dp(if (land) 46f else 64f) * (1f + pulse * 0.35f)
             val freq = 1.4f + k * 0.55f; val speed = 0.9f + k * 0.35f; val ph = k * 1.3f
             path.reset()
-            for (i in 0..steps) { val u = i / steps.toFloat(); val env = Math.pow(sin(u * PI).toDouble(), 1.6).toFloat()
+            for (i in 0..steps) { val u = i / steps.toFloat(); val env = env[i]
                 val y = wy - env * amp * sin(u * freq * 2 * PI.toFloat() + t * speed + ph); if (i == 0) path.moveTo(0f, y) else path.lineTo(u * width, y) }
-            for (i in steps downTo 0) { val u = i / steps.toFloat(); val env = Math.pow(sin(u * PI).toDouble(), 1.6).toFloat()
+            for (i in steps downTo 0) { val u = i / steps.toFloat(); val env = env[i]
                 val y = wy + env * amp * 0.35f * sin(u * freq * 2 * PI.toFloat() + t * speed + ph + 0.8f); path.lineTo(u * width, y) }
             path.close()
-            ribbon.shader = android.graphics.LinearGradient(0f, 0f, width.toFloat(), 0f, intArrayOf(alpha(pc(k), 0), alpha(pc(k), 70), alpha(pc(k + 1), 90), alpha(pc(k + 2), 0)), null, android.graphics.Shader.TileMode.CLAMP)
+            ribbon.shader = ribbonG[k]
             c.drawPath(path, ribbon)
             path.reset()
-            for (i in 0..steps) { val u = i / steps.toFloat(); val env = Math.pow(sin(u * PI).toDouble(), 1.6).toFloat()
+            for (i in 0..steps) { val u = i / steps.toFloat(); val env = env[i]
                 val y = wy - env * amp * sin(u * freq * 2 * PI.toFloat() + t * speed + ph); if (i == 0) path.moveTo(0f, y) else path.lineTo(u * width, y) }
-            line.shader = android.graphics.LinearGradient(0f, 0f, width.toFloat(), 0f, intArrayOf(alpha(pc(k), 0), alpha(pc(k), 230), alpha(pc(k + 1), 230), alpha(pc(k + 2), 0)), null, android.graphics.Shader.TileMode.CLAMP)
+            line.shader = lineG[k]
             line.strokeWidth = Theme.dp(1.6f + (5 - k) * 0.25f); c.drawPath(path, line); line.shader = null
         }
         ribbon.shader = null
@@ -456,8 +555,8 @@ class GrooveView(ctx: Context, private val demo: Boolean = false) : View(ctx) {
         sparks.forEach { glow.color = alpha(pc(it[5].toInt()), (it[4] * 255).toInt()); c.drawCircle(it[0], it[1], Theme.dp(2.4f), glow) }
 
         if (prefs.snakeClock) {
-            c.drawText(LocalTime.now().format(DateTimeFormatter.ofPattern(if (android.text.format.DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm")), cx, height * (if (land) 0.12f else 0.1f), clockP)
-            title?.let { var s = it; while (small.measureText(s) > width * 0.85f && s.length > 4) s = s.dropLast(2); c.drawText(if (s != it) "$s…" else s, cx, height * 0.96f, small) }
+            c.drawText(ClockText.now(context), cx, height * (if (land) 0.12f else 0.1f), clockP)
+            title?.let { c.drawText(fit.of(it, small, width * 0.85f), cx, height * 0.96f, small) }
         }
     }
 }

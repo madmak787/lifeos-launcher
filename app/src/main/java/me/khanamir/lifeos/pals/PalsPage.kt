@@ -34,13 +34,23 @@ class PalsPage(ctx: Context) : FrameLayout(ctx) {
     }
 
     private val faces = HashMap<String, Bitmap?>()
-    /** The first frame of a character's idle clip, as its picture in the collection. */
-    private fun face(d: PalDef): Bitmap? = faces.getOrPut(d.id) {
+    // The pictures for the Characters list are made in the background once this page is on screen, so the list
+    // opens without a pause (it used to decode all nine as it opened).
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        val todo = PalDefs.ALL.filter { !faces.containsKey(it.id) }
+        if (todo.isNotEmpty()) PalsView.io.execute {
+            for (d in todo) { val b = decodeFace(d); post { if (!faces.containsKey(d.id)) faces[d.id] = b } }
+        }
+    }
+    private fun decodeFace(d: PalDef): Bitmap? {
         val id = resources.getIdentifier("pal_${d.id}_idle", "raw", context.packageName)
-        if (id == 0) null else try {
+        return if (id == 0) null else try {
             ImageDecoder.decodeBitmap(ImageDecoder.createSource(resources, id)) { dec, _, _ -> dec.setTargetSize(d.w / 2, d.h / 2) }
         } catch (e: Exception) { null }
     }
+    /** The first frame of a character's idle clip, as its picture in the collection. */
+    private fun face(d: PalDef): Bitmap? = faces.getOrPut(d.id) { decodeFace(d) }
 
     private fun collection() {
         val s = Sheet(this).title("Characters", "Choose who lives on this page, up to $MAX at once. Drag one to pick it up, throw it, tap to play, double-tap to pet. Tap the floor to call one over. Shake the phone and they all jump.")

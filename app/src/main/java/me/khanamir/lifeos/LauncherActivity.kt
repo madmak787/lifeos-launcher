@@ -180,8 +180,10 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (intent?.action == me.khanamir.lifeos.feed.JobAlerts.ACTION_OPEN) root.post { feed.openJobs() }
     }
 
-    override fun onStart() { super.onStart(); try { widgetHost.startListening() } catch (_: Exception) {} }
-    override fun onStop() { super.onStop(); try { widgetHost.stopListening() } catch (_: Exception) {} }
+    // While another app is in front, clock and battery updates aren't redrawn; one refresh on return catches up.
+    private var shown = false; private var batKey = -1
+    override fun onStart() { super.onStart(); shown = true; try { widgetHost.startListening() } catch (_: Exception) {}; if (::pager.isInitialized) refreshWidgets() }
+    override fun onStop() { super.onStop(); shown = false; try { widgetHost.stopListening() } catch (_: Exception) {} }
 
     /** Follow Android's auto-rotate (and its lock, in whichever orientation you locked it), or a fixed choice. */
     private fun applyRotation() {
@@ -491,6 +493,14 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
     private val tick = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             if (i.action == Intent.ACTION_POWER_CONNECTED && prefs.standbyCharging && resumed) { runAction(Actions.STANDBY); return }
+            // Battery broadcasts come every few seconds while charging (voltage, temperature): redraw only when the
+            // level or charging state shown actually changes.
+            if (i.action == Intent.ACTION_BATTERY_CHANGED) {
+                val k = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) * 8 + i.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0)
+                if (k == batKey) return
+                batKey = k
+            }
+            if (!shown) return
             refreshWidgets()
         }
     }
@@ -980,6 +990,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "Smoother and lighter" to "Less battery in the background, steadier animations while you swipe, a smaller download, and a security fix for phone calls",
             "Lock screen wallpaper" to "Give the lock screen its own live wallpaper; it changes to your home style as you unlock. Settings → Live wallpaper → Lock screen",
             "Caller photos" to "Their photo shows big over the call clip as a Poster, Card, Duotone or Halo, auto-fixed and cropped to the face. Phone → their name → Caller photo",
             "Clear call ended screen" to "The call look stops the moment a call ends; a red hang-up animation plays and the screen closes in about 2 seconds",

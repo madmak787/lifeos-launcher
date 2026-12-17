@@ -27,6 +27,10 @@ class LivingBackground(ctx: Context) : View(ctx) {
     private val prefs = Prefs.get(ctx)
     private val t0 = SystemClock.uptimeMillis()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    // The colours change with the time of day, so the five glows are made once a minute and moved with a matrix,
+    // not made again 30 times a second.
+    private var palMinute = -1L; private var pal = IntArray(5); private var glowFor = -1L
+    private val glows = arrayOfNulls<Shader>(5); private val gm = android.graphics.Matrix()
     private var music = false; private var musicAt = 0L
     var running = false
         set(v) { if (field != v) { field = v; if (v) invalidate() } }
@@ -59,8 +63,10 @@ class LivingBackground(ctx: Context) : View(ctx) {
         val mode = prefs.livingBg
         if (mode == 0 || width == 0) return
         val now = SystemClock.uptimeMillis(); val t = (now - t0) / 1000f
-        if (now - musicAt > 3000) { music = try { PlayingNow.any(context) } catch (e: Exception) { false }; musicAt = now }
-        val pal = palette()
+        // What's playing comes from a cached answer fetched off the main thread (no system call while drawing).
+        if (now - musicAt > 1000) { music = try { me.khanamir.lifeos.media.Player.playing || PlayingNow.snapshot(context, 3000).title != null } catch (e: Exception) { false }; musicAt = now }
+        val minute = System.currentTimeMillis() / 60_000
+        if (minute != palMinute) { palMinute = minute; pal = palette() }
         if (mode == 2) c.drawColor(blend(pal[1], 0xFF05060A.toInt(), 0.82f))
         val m = min(width, height).toFloat()
         val breath = if (music) 1f + 0.07f * sin(t * PI.toFloat() * 2f * 1.9f) else 1f + 0.03f * sin(t * 0.6f)
@@ -72,7 +78,11 @@ class LivingBackground(ctx: Context) : View(ctx) {
             val r = m * (0.55f + 0.12f * i / 4f) * breath
             val col = pal[i]
             val a = (alpha * 255).toInt()
-            paint.shader = RadialGradient(cx, cy, r, intArrayOf((col and 0x00FFFFFF) or (a shl 24), (col and 0x00FFFFFF) or ((a / 3) shl 24), 0), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+            val key = palMinute * 4 + mode
+            if (glowFor != key) { for (k in 0 until 5) glows[k] = null; glowFor = key }
+            val g = glows[i] ?: RadialGradient(0f, 0f, 1000f, intArrayOf((col and 0x00FFFFFF) or (a shl 24), (col and 0x00FFFFFF) or ((a / 3) shl 24), 0), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP).also { glows[i] = it }
+            gm.setScale(r / 1000f, r / 1000f); gm.postTranslate(cx, cy); g.setLocalMatrix(gm)
+            paint.shader = g
             c.drawCircle(cx, cy, r, paint)
         }
         paint.shader = null

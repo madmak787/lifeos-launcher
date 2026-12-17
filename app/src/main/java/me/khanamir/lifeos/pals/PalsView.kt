@@ -30,6 +30,12 @@ import kotlin.math.sqrt
  * touches to whoever is under your finger. Several can be on screen; they greet each other when they meet.
  */
 class PalsView(ctx: Context) : View(ctx), SensorEventListener {
+    companion object {
+        internal val io = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "lifeos-pals").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
+        /** Clips that are the same picture as another: one file in the app, used for both. */
+        val ALIAS = mapOf("robot_hit" to "robot_no")
+    }
+
     private val sm = ctx.getSystemService(SensorManager::class.java)
     private val rnd = Random()
     private val t0 = SystemClock.uptimeMillis()
@@ -62,6 +68,29 @@ class PalsView(ctx: Context) : View(ctx), SensorEventListener {
             pals.add(Pal(d, x, rnd).also { it.idle(now(), rnd.nextFloat() * 2f) })
         }
         layoutPals(); invalidate()
+        prefetch(defs)
+    }
+
+    /** The clips every character uses all the time, opened in the background so the first walk or jump doesn't
+     *  stall a frame. The rest still open the first time they're needed, as before. */
+    private val pre = java.util.concurrent.ConcurrentHashMap<String, Drawable>()
+    private fun prefetch(defs: List<PalDef>) {
+        val want = defs.flatMap { d -> listOf("idle", "walk", "run", "air").filter { d.has(it) && clips[d.id]?.containsKey(it) != true }.map { d to it } }
+        if (want.isEmpty()) return
+        PalsView.io.execute {
+            for ((d, name) in want) {
+                val key = d.id + "/" + name
+                if (pre.containsKey(key)) continue
+                val id = resId(d.id, name)
+                if (id == 0) continue
+                try { pre[key] = ImageDecoder.decodeDrawable(ImageDecoder.createSource(resources, id)).also { if (it is AnimatedImageDrawable) it.repeatCount = if (d.loop(name)) AnimatedImageDrawable.REPEAT_INFINITE else 0 } }
+                catch (e: Exception) { }
+            }
+        }
+    }
+    private fun resId(pal: String, clip: String): Int {
+        val n = "${pal}_$clip"
+        return resources.getIdentifier("pal_" + (ALIAS[n] ?: n), "raw", context.packageName)
     }
 
     private fun layoutPals() {
@@ -77,7 +106,8 @@ class PalsView(ctx: Context) : View(ctx), SensorEventListener {
     }
 
     private fun drawable(p: Pal, name: String): Drawable? = clips.getOrPut(p.def.id) { HashMap() }.getOrPut(name) {
-        val id = resources.getIdentifier("pal_${p.def.id}_$name", "raw", context.packageName)
+        pre.remove(p.def.id + "/" + name)?.let { return@getOrPut it }
+        val id = resId(p.def.id, name)
         if (id == 0) null else try {
             ImageDecoder.decodeDrawable(ImageDecoder.createSource(resources, id)).also {
                 if (it is AnimatedImageDrawable) it.repeatCount = if (p.def.loop(name)) AnimatedImageDrawable.REPEAT_INFINITE else 0

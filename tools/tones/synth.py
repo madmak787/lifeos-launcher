@@ -1,5 +1,6 @@
 """Original soft tones for LIFE.OS: mallet, plucked and glass timbres, composed here (no samples).
-Writes 44.1 kHz mono WAVs to out/, then ffmpeg makes OGG Vorbis."""
+Writes 44.1 kHz mono WAVs to out/, then ffmpeg makes OGG Vorbis at quality 2 (about 70 kbit/s mono, plenty for
+these soft tones): for f in out/*.wav; do ffmpeg -i $f -c:a libvorbis -q:a 2 res/raw/tone_$(basename $f .wav).ogg; done"""
 import numpy as np, os, wave
 SR = 44100
 OUT = '/tmp/tones/out'; os.makedirs(OUT, exist_ok=True)

@@ -99,7 +99,7 @@ class ListHome(ctx: Context, private val cb: HomeCallbacks, private val minimal:
         var count = 0; set(v) { field = v; invalidate() }
         private val lp = HomeStyle.legible(Theme.text(HomeStyle.fg, 24f, Type.medium))
         private val pp = HomeStyle.legible(Theme.text(HomeStyle.fg2, 13f))
-        private val dot = Theme.fill(Theme.p.accent)
+        private val dot = Theme.newFill(Theme.p.accent)
         init { isClickable = true; isLongClickable = true; contentDescription = entry.label; setPadding(Theme.dpi(24), 0, Theme.dpi(8), 0) }
         override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), Theme.dpi(if (preview != null) 72 else 56))
         override fun onDraw(c: Canvas) {

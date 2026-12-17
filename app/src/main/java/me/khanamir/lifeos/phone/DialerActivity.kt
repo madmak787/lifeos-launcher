@@ -51,7 +51,18 @@ import me.khanamir.lifeos.ui.roundBg
  */
 class DialerActivity : Activity() {
     companion object {
-        const val EXTRA_TAB = "tab"; const val EXTRA_CALL = "call"; const val EXTRA_ADD = "add"
+        const val EXTRA_TAB = "tab"; const val EXTRA_CALL = "call"; const val EXTRA_ADD = "add"; const val EXTRA_KEY = "key"
+        /**
+         * Private key for "call this number now" requests. The dialer is open to other apps (it has to handle tel:
+         * links), so a call is placed straight away only when the request carries this key, which only LIFE.OS's
+         * own notifications have. Anything else just fills in the number for you to call yourself.
+         */
+        fun key(ctx: android.content.Context): String {
+            val p = Prefs.get(ctx)
+            return p.intentKey.ifEmpty { java.security.SecureRandom().let { r -> ByteArray(16).also { r.nextBytes(it) } }.joinToString("") { "%02x".format(it) }.also { p.intentKey = it } }
+        }
+        /** Intent for a notification's "Call back": places the call when tapped. */
+        fun callIntent(ctx: android.content.Context, number: String) = Intent(ctx, DialerActivity::class.java).putExtra(EXTRA_CALL, number).putExtra(EXTRA_KEY, key(ctx))
         const val TAB_FAV = 0; const val TAB_RECENTS = 1; const val TAB_CONTACTS = 2; const val TAB_KEYPAD = 3
         private const val REQ_PERMS = 51; private const val REQ_ROLE = 52; private const val REQ_PHOTO = 53
         /** Bottom bar: calls (with the keypad) first, then contacts and favourites. */
@@ -107,7 +118,12 @@ class DialerActivity : Activity() {
         addMode = i.getBooleanExtra(EXTRA_ADD, false)
         val tel = if (i.action == Intent.ACTION_DIAL || i.action == Intent.ACTION_VIEW) i.data?.takeIf { it.scheme == "tel" }?.schemeSpecificPart else null
         when {
-            i.getStringExtra(EXTRA_CALL) != null -> { val n = i.getStringExtra(EXTRA_CALL)!!; i.removeExtra(EXTRA_CALL); setTab(TAB_RECENTS); h.post { Dial.call(this, root, n, PhoneBook.lookup(this, n)?.name) } }
+            i.getStringExtra(EXTRA_CALL) != null -> {
+                val n = i.getStringExtra(EXTRA_CALL)!!; val ok = i.getStringExtra(EXTRA_KEY) == key(this)
+                i.removeExtra(EXTRA_CALL); i.removeExtra(EXTRA_KEY); setTab(TAB_RECENTS)
+                if (ok) h.post { Dial.call(this, root, n, PhoneBook.lookup(this, n)?.name) }
+                else { setDock(true); numberV.text = n.filter { it.isDigit() || it in "+*#,;" }.take(40); onNumberChanged() }   // from another app: you press call
+            }
             tel != null -> { setTab(TAB_RECENTS); setDock(true); numberV.text = tel; onNumberChanged() }
             i.action == Intent.ACTION_DIAL -> { setTab(TAB_RECENTS); setDock(true) }
             i.hasExtra(EXTRA_TAB) -> setTab(i.getIntExtra(EXTRA_TAB, TAB_RECENTS))

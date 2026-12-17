@@ -47,9 +47,12 @@ android {
 
     buildTypes {
         release {
-            // No obfuscation: the shipped bytecode stays readable for anyone auditing it.
-            isMinifyEnabled = false
+            // Shrinks only the bundled Kotlin library (about half the code size). No obfuscation: LIFE.OS's own
+            // classes are kept whole with their real names (see proguard-rules.pro), so the shipped bytecode stays
+            // readable for anyone auditing it. Resources aren't shrunk: characters and tones are looked up by name.
+            isMinifyEnabled = true
             isShrinkResources = false
+            proguardFiles(getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro")
             val release = signingConfigs.getByName("release")
             signingConfig = if (release.storeFile != null) release else signingConfigs.getByName("debug")
         }
