@@ -119,6 +119,8 @@ class Prefs private constructor(ctx: Context) {
     // Caller screen (off until turned on; see call/CallScreen.kt).
     var callScreen by b("callScreen", false)
     var callTorch by b("callTorch", false)
+    var callPhotoStyle by i("callPhotoStyle", 1)        // caller photo look for every call: 0 Off, 1 Poster, 2 Card, 3 Duotone, 4 Halo
+    var callPhotoContacts by b("callPhotoContacts", true) // use the contact card's full-size photo when you haven't picked one
     var callSpeak by b("callSpeak", false)
     var callMix by s("callMix", me.khanamir.lifeos.call.CallLooks.DEFAULT_MIX)
     var callVideos by s("callVideos", "[]")

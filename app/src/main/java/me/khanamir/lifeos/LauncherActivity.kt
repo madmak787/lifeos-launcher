@@ -980,6 +980,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "Caller photos" to "Their photo shows big over the call clip as a Poster, Card, Duotone or Halo, auto-fixed and cropped to the face. Phone → their name → Caller photo",
             "Clear call ended screen" to "The call look stops the moment a call ends; a red hang-up animation plays and the screen closes in about 2 seconds",
             "Style switcher on the music screen" to "Arrows on the right edge change the look on the fly; tap the number for the full list",
             "11 music visualizers" to "Swipe the music screen left or right to change the look, long-press for the list. Vortex and Kaleido zoom into their own picture forever. Auto-change picks a new one every 32 beats",

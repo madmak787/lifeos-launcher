@@ -78,6 +78,27 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Caller photos over the call clip (v2.46)
+
+The call screen can now show the caller's photo big, together with the moving clip, not instead of it. Pick a photo for someone in **Phone → their name → Caller photo**, or let it use the full-size photo from their contact card (Settings → Caller screen → Use contact photos; the call screen used to load only the small thumbnail). Works on LIFE.OS's own call screen and on the caller screen shown over your phone's own app.
+
+Every photo is fixed up automatically, so a dull or dark snap still looks right over a bright clip:
+- **Levels:** the darkest 1% goes to black and the brightest 1% to white (stretched at most ×1.7), dark photos get a lift, and colour is raised 12%.
+- **Face crop:** Android's built-in face finder places the face where each look wants it (no extra libraries; nothing leaves the phone).
+- **Sharpness guard:** a photo under 360 px on its short side is always shown as a Halo, so it never looks blurry when stretched.
+
+Five looks, set for everyone in Settings → Caller screen → Caller photo look, or per person:
+
+| Look | What it does |
+|---|---|
+| Poster | Full-width photo at the top that fades into the clip below the shoulders, drifting in slowly |
+| Card | Rounded photo card with a soft shadow, floating and tilting a little over the clip |
+| Duotone | Photo in two tones taken from its own main colour, screen-blended so the clip shows through the dark parts |
+| Halo | Round photo with a turning colour ring and rings that pulse while it rings |
+| Off | Only the small round photo by the name |
+
+The ideas come from iOS Contact Posters (photo styles such as Duotone and Color Wash). Their "depth effect" puts the person in front of the name; that needs a machine-learning cut-out, which LIFE.OS doesn't do because it uses only Android itself, so the photo is blended with soft fades instead. During a call in progress, Card and Halo shrink up out of the way of the buttons; the keypad fades the photo back. **Preview** in the photo sheet shows the caller screen with that person's photo and clip. Photos you pick are copied, turned upright and kept privately in the app's own storage on your phone; they're never uploaded or put in the repository.
+
 ### Call ended is now unmistakable, and closes fast (v2.45.2)
 
 When a call ends, the call look (character or clip) stops at once instead of carrying on dimmed behind "Call ended", which made it look like the call was still going. The screen goes dark, a red end-call badge drops in with the handset tipping down, a ring spreads out from it and the signal line goes flat, with a short "hang-up" buzz. "Call ended · time" turns red, and a thin bar along the bottom shows the screen closing by itself in about 2 seconds. Call again, Message, Note and Save still work in that time. A touch gives one short extra moment (it used to add 6 seconds on every touch), writing a note keeps it open until you're done, and a dropped call that Android hasn't cleared yet no longer keeps the screen up.

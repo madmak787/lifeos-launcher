@@ -410,6 +410,7 @@ class CallScreenActivity : Activity() {
     private val h = Handler(Looper.getMainLooper())
     private var tts: TextToSpeech? = null; private var torchId: String? = null; private var torchOn = false
     private var preview = false
+    private lateinit var photo: CallerPhotoView
     private var over = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -440,6 +441,9 @@ class CallScreenActivity : Activity() {
         }.apply { setBackgroundColor(Color.BLACK) }
         val style = intent.getStringExtra("style") ?: CallLooks.pick(this, number)
         setStage(style)
+        // Caller's photo over the clip (the clip stays at index 0, even when it swaps to a fallback).
+        photo = CallerPhotoView(this)
+        root.addView(photo, 1, FrameLayout.LayoutParams(-1, -1))
         // Scrims keep the text readable over any stage or video.
         root.addView(View(this).apply { background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xCC000000.toInt(), 0x00000000)) }, FrameLayout.LayoutParams(-1, Theme.dpi(260), Gravity.TOP))
         root.addView(View(this).apply { background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0xDD000000.toInt(), 0x00000000)) }, FrameLayout.LayoutParams(-1, Theme.dpi(300), Gravity.BOTTOM))
@@ -487,7 +491,11 @@ class CallScreenActivity : Activity() {
     fun setNumber(n: String) { if (number.isNullOrBlank()) { number = n; showCaller() } }
 
     private fun showCaller() {
-        if (preview) { nameV.text = intent.getStringExtra("name") ?: "Ayesha"; subV.text = "Mobile"; return }
+        if (preview) {
+            nameV.text = intent.getStringExtra("name") ?: "Ayesha"; subV.text = intent.getStringExtra("number") ?: "Mobile"
+            photo.bind(intent.getStringExtra("number"), intent.getIntExtra("look", -1).takeIf { it >= 0 }); return
+        }
+        photo.bind(number)
         val n = number
         var name: String? = null; var type: String? = null
         if (!n.isNullOrBlank() && CallLooks.contactsOk(this)) try {

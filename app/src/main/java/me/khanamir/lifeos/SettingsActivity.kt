@@ -659,7 +659,7 @@ class SettingsActivity : Activity() {
     private var pendingContact: Pair<String, String>? = null   // name, number waiting for a new video
 
     private fun callScreen() {
-        section("Caller screen", key = "call", note = "When a call rings, a dancing clip plays full screen behind the caller's name. Swipe up to answer, tap red to decline, or decline with a quick text. A random clip on each call, or a fixed one for a contact. Needs phone access and Display over other apps; nothing is recorded or sent.")
+        section("Caller screen", key = "call", note = "When a call rings, a dancing clip plays full screen behind the caller's name, with their photo in the look you choose. Swipe up to answer, tap red to decline, or decline with a quick text. A random clip on each call, or a fixed one for a contact. Needs phone access and Display over other apps; nothing is recorded or sent.")
         val phoneDefault = me.khanamir.lifeos.phone.PhoneRole.isDefault(this)
         if (phoneDefault) row("Used by LIFE.OS Phone", null, "LIFE.OS is your phone app, so these clips play on its own call screen. No overlay or extra permission needed", onTap = null)
         else toggle("Caller screen", prefs.callScreen, "Over your phone's own app. Or make LIFE.OS your phone app (Phone, above) for its own call screen") { on -> prefs.callScreen = on; if (on) callPerms() }
@@ -681,6 +681,10 @@ class SettingsActivity : Activity() {
             row("Random mix", "$inMix in the mix", "Which clips a random pick chooses from") { mixSheet() }
         }
         row("Per contact", CallLooks.contacts(this).size.let { if (it == 0) "None" else "$it" }, "Give someone their own clip") { contactsSheet() }
+        val P = me.khanamir.lifeos.call.CallPhotos
+        row("Caller photo look", P.NAMES[prefs.callPhotoStyle.coerceIn(0, P.NAMES.size - 1)], "How their photo shows over the clip. Pick a photo or a different look for someone in Phone → their name → Caller photo") {
+            choose("Caller photo look", P.NAMES.indices.map { "${P.NAMES[it]}: ${P.ABOUT[it]}" }, prefs.callPhotoStyle) { prefs.callPhotoStyle = it } }
+        toggle("Use contact photos", prefs.callPhotoContacts, "The full-size photo from their contact card when you haven't picked one. Small photos show as a Halo so they stay sharp") { prefs.callPhotoContacts = it }
         row("Preview", null, "See the caller screen with any clip") {
             val sh = Sheet(root).title("Preview which clip?")
             sh.item("As on a call", if (prefs.callDefault.isBlank()) "A random pick" else CallLooks.label(this, prefs.callDefault)) { preview(CallLooks.pick(this, null)) }

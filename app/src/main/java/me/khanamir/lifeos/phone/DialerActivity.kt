@@ -53,7 +53,7 @@ class DialerActivity : Activity() {
     companion object {
         const val EXTRA_TAB = "tab"; const val EXTRA_CALL = "call"; const val EXTRA_ADD = "add"
         const val TAB_FAV = 0; const val TAB_RECENTS = 1; const val TAB_CONTACTS = 2; const val TAB_KEYPAD = 3
-        private const val REQ_PERMS = 51; private const val REQ_ROLE = 52
+        private const val REQ_PERMS = 51; private const val REQ_ROLE = 52; private const val REQ_PHOTO = 53
         /** Bottom bar: calls (with the keypad) first, then contacts and favourites. */
         private val BAR = listOf(Triple(TAB_RECENTS, "Calls", PhoneGlyphs.RECENT), Triple(TAB_CONTACTS, "Contacts", PhoneGlyphs.PERSON), Triple(TAB_FAV, "Favourites", PhoneGlyphs.STAR))
     }
@@ -147,6 +147,15 @@ class DialerActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQ_ROLE) { updateBanner(); if (PhoneRole.isDefault(this)) Snack.show(root, "Life Call is your phone app now") }
+        if (requestCode == REQ_PHOTO) {
+            val (num, title) = photoFor ?: return; photoFor = null
+            val uri = data?.data ?: return
+            if (resultCode != RESULT_OK) return
+            me.khanamir.lifeos.call.CallPhotos.io.execute {
+                val ok = me.khanamir.lifeos.call.CallPhotos.save(this, num, uri)
+                runOnUiThread { if (!isFinishing) { if (ok) Snack.show(root, "Photo set for $title", "Preview") { previewCall(num, title) } else Snack.show(root, "Couldn't use that picture") } }
+            }
+        }
     }
 
     private fun load() {
@@ -526,6 +535,7 @@ class DialerActivity : Activity() {
         s.item("Note", Notes.get(this, number) ?: "Shows on the call screen when they call", glyph = Glyphs.EDIT) { Notes.edit(root, number, title) }
         val clip = CallLooks.forNumber(this, number)?.style
         s.item("Caller clip", clip?.let { CallLooks.label(this, it) } ?: "As every call", glyph = Glyphs.PLAY) { clipSheet(number, title) }
+        s.item("Caller photo", me.khanamir.lifeos.call.CallPhotos.summary(this, number, who?.photo != null), glyph = Glyphs.STAR) { photoSheet(number, title, who?.photo != null) }
         if (sims.size > 1) s.item("SIM for this number", SimMemory.get(this, number)?.let { id -> sims.firstOrNull { it.handle.id == id }?.label } ?: "Your default", glyph = Glyphs.CELL) {
             val t = Sheet(root).title("SIM for $title")
             t.item("Your default", checked = SimMemory.get(this, number) == null) { SimMemory.set(this, number, null) }
@@ -545,6 +555,32 @@ class DialerActivity : Activity() {
                 load()
             }
         } else if (!PhoneRole.isDefault(this)) s.item("Block", "Available once LIFE.OS is your phone app", glyph = Glyphs.LOCK) {}
+    }
+
+    private var photoFor: Pair<String, String>? = null   // number, title waiting for a picked picture
+    /** Their photo on the call screen: pick one, use the contact's, choose the look, preview. */
+    private fun photoSheet(number: String, title: String, contactPhoto: Boolean) {
+        val P = me.khanamir.lifeos.call.CallPhotos
+        val own = P.hasOwn(this, number); val cur = P.styleOf(this, number)
+        val s = Sheet(root).title("Caller photo for $title", "Shows big on the call screen, over the clip. Brightness, contrast and the crop around the face are fixed automatically")
+        s.item(if (own) "Choose a different photo" else "Choose a photo", "From your gallery", glyph = Glyphs.PLUS) {
+            photoFor = number to title
+            val i = if (android.os.Build.VERSION.SDK_INT >= 33) Intent(android.provider.MediaStore.ACTION_PICK_IMAGES) else Intent(Intent.ACTION_GET_CONTENT).setType("image/*")
+            try { @Suppress("DEPRECATION") startActivityForResult(i, REQ_PHOTO) } catch (e: Exception) { Snack.show(root, "No photo picker on this phone") }
+        }
+        if (own) s.item("Remove my photo", if (contactPhoto) "Goes back to their contact photo" else "Back to the small round picture", danger = true, glyph = Glyphs.TRASH) { P.remove(this, number); Snack.show(root, "Photo removed") }
+        else if (!contactPhoto) s.note("They have no contact photo, so the call screen shows their initials until you choose one.")
+        s.section("Look")
+        val def = Prefs.get(this).callPhotoStyle.coerceIn(0, P.NAMES.size - 1)
+        s.item("As every call", P.NAMES[def] + ". Change it in Settings → Caller screen", checked = cur == null) { P.setStyle(this, number, null) }
+        P.NAMES.indices.forEach { i -> s.item(P.NAMES[i], P.ABOUT[i], checked = cur == i) { P.setStyle(this, number, i) } }
+        s.button("Preview") { s.dismiss(); previewCall(number, title) }
+        s.button("Done", primary = true) { s.dismiss() }
+        s.show()
+    }
+    private fun previewCall(number: String, title: String) {
+        try { startActivity(Intent(this, me.khanamir.lifeos.call.CallScreenActivity::class.java).putExtra("preview", true).putExtra("name", title).putExtra("number", number)
+            .putExtra("style", CallLooks.pick(this, number))) } catch (e: Exception) { Snack.show(root, "Couldn't open the preview") }
     }
 
     private fun clipSheet(number: String, title: String) {

@@ -54,6 +54,7 @@ class InCallActivity : Activity() {
     private val h = Handler(Looper.getMainLooper())
     private val p get() = Theme.p
     private lateinit var root: FrameLayout
+    private lateinit var photo: me.khanamir.lifeos.call.CallerPhotoView
     private var stage: View? = null; private var video: LoopVideo? = null; private var stageFor: String? = null
     private lateinit var statusV: TextView; private lateinit var nameV: TextView; private lateinit var subV: TextView; private lateinit var avatar: Avatar
     private lateinit var chips: LinearLayout
@@ -117,6 +118,9 @@ class InCallActivity : Activity() {
             override fun dispatchDraw(c: Canvas) { try { super.dispatchDraw(c) } catch (e: Throwable) { Diag.caught("call screen draw", e) } }
             override fun dispatchTouchEvent(e: MotionEvent): Boolean { if (endedShown) touchedEnded = true; return super.dispatchTouchEvent(e) }
         }.apply { setBackgroundColor(0xFF0B0C10.toInt()) }
+        // Caller's photo, between the clip (added under it at index 0) and the scrims and text.
+        photo = me.khanamir.lifeos.call.CallerPhotoView(this).apply { onShown = { big -> if (::avatar.isInitialized) avatar.visibility = if (big) View.GONE else View.VISIBLE } }
+        root.addView(photo, FrameLayout.LayoutParams(-1, -1))
         // Scrims keep text readable over any clip.
         root.addView(View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xCC000000.toInt(), 0x00000000)) }, FrameLayout.LayoutParams(-1, Theme.dpi(320), Gravity.TOP))
         root.addView(View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0xEE000000.toInt(), 0x00000000)) }, FrameLayout.LayoutParams(-1, Theme.dpi(460), Gravity.BOTTOM))
@@ -276,6 +280,7 @@ class InCallActivity : Activity() {
         updateStatus()
         proximity(!ringingOnly && !keypadOpen && (route == CallAudioState.ROUTE_EARPIECE || route == CallAudioState.ROUTE_WIRED_HEADSET) && st != Call.STATE_HOLDING)
         stage?.alpha = if (ringingOnly) 1f else 0.6f
+        photo.ringing = ringingOnly; photo.compact = !ringingOnly; photo.alpha = if (keypadOpen) 0.15f else 1f
     }
 
     private fun updateStatus() {
@@ -306,6 +311,7 @@ class InCallActivity : Activity() {
         nameV.text = name
         subV.text = if (conf) "" else listOfNotNull(who?.label, if (who != null || own != null) n else null).joinToString(" · ").ifEmpty { if (n.isNullOrBlank()) "Number hidden" else "" }
         avatar.set(if (who != null || own != null) name else null, who?.photo)
+        photo.bind(if (conf) null else n)
         chips.removeAllViews()
         Notes.get(this, n)?.let { chips.addView(chip("Note: $it")) }
         val spam = if (conf) null else Spam.check(this, n, c.details.handlePresentation)
