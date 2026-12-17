@@ -78,6 +78,16 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Handheld player, game rumble and a turn key (v2.56)
+
+The game player is now drawn as a pocket console: the picture sits behind a dark glass bezel (caption stripes, a power light that dims when paused) in a moulded shell with a top seam, the LIFE.OS badge and a speaker grille. Upright it is a tall pocket console; sideways it is a wide one with grips.
+- **Shells**: Midnight, Classic, Atomic and Crimson, or **Minimal** for the earlier flat see-through buttons (Menu → Shell, remembered).
+- **Buttons that move**: domed A and B (plus Turbo A, Turbo B and A+B) sink when pressed and rise back; the raised D-pad tilts toward the direction you press and has a centre dimple and moulded arrows; slanted rubber Select and Start; Save, Load, Fast and Menu are rubber keys under the screen.
+- **Smoother D-pad**: a direction holds a few degrees past its edge, so a thumb near a boundary no longer flickers between two directions; a light tick when the direction changes.
+- **Thumb stick** (Menu → Controls): appears where the thumb lands, the knob follows it up to the rim, the base follows if the thumb slides far, and both glide back when you let go. Eight directions with the same hold.
+- **Turn key**: a small round key turns the game sideways or upright even with the phone's auto-rotate off (a dot shows the turn is held). Long-press it, or Menu → Screen turn, to follow the phone again.
+- **Game rumble** (Menu → Game rumble: light, strong or off): a deep double thud for crashes and explosions, a thud for hits, a click for shots and a tick for jumps, on NES and Game Boy. Old consoles had no rumble, so it is worked out from the sound chip: low, long noise bursts are crashes, short sharp ones are shots, a rising square-wave sweep is a jump. Hits at a steady beat or in fast runs are music drums and are left out. Off during fast forward and while paused.
+
 ### Games screen, redesigned (v2.55)
 
 Play now looks like a games screen: an animated arcade backdrop (a striped sun setting over a purple sky, twinkling stars, hills, a neon grid floor running towards you, and original pixel sprites floating up: an alien, a coin, a heart, a slime, a potion, a game pad, a star). It runs only while on screen and holds still when the phone is calming animations.

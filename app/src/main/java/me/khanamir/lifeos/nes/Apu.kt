@@ -9,6 +9,8 @@ import java.io.DataOutputStream
  */
 class Apu(private val nes: Nes, private val rate: Int = 44100) {
     var sink: ((Float) -> Unit)? = null
+    /** Game rumble: told when a noise burst or a rising sweep starts (see [me.khanamir.lifeos.retro.Rumble]). */
+    var rumble: me.khanamir.lifeos.retro.Rumble? = null
     private var cycle = 0L
     private var framePeriod = 4; private var frameValue = 0; private var frameIrq = true; private var fcCycle = 0
     private val p1 = Pulse(1); private val p2 = Pulse(2); private val tri = Triangle(); private val noise = Noise(); private val dmc = Dmc()
@@ -84,7 +86,11 @@ class Apu(private val nes: Nes, private val rate: Int = 44100) {
         fun control(v: Int) { duty = (v shr 6) and 3; lengthOn = (v shr 5) and 1 == 0; envLoop = !lengthOn; envOn = (v shr 4) and 1 == 0; envPeriod = v and 15; constVol = v and 15; envStart = true }
         fun sweep(v: Int) { sweepOn = (v shr 7) and 1 == 1; sweepPeriod = ((v shr 4) and 7) + 1; sweepNeg = (v shr 3) and 1 == 1; sweepShift = v and 7; sweepReload = true }
         fun timerLow(v: Int) { timerPeriod = (timerPeriod and 0xFF00) or v }
-        fun timerHigh(v: Int) { if (enabled) length = LENGTH[v shr 3]; timerPeriod = (timerPeriod and 0x00FF) or ((v and 7) shl 8); envStart = true; dutyValue = 0 }
+        fun timerHigh(v: Int) {
+            if (enabled) length = LENGTH[v shr 3]; timerPeriod = (timerPeriod and 0x00FF) or ((v and 7) shl 8); envStart = true; dutyValue = 0
+            // Rising sweep on a fresh note (period getting shorter): the classic jump sound.
+            if (enabled && sweepOn && sweepNeg && sweepShift > 0 && lengthOn) rumble?.sweepUp(if (envOn) 15 else constVol)
+        }
         fun stepTimer() { if (timerValue == 0) { timerValue = timerPeriod; dutyValue = (dutyValue + 1) % 8 } else timerValue-- }
         fun stepEnvelope() {
             if (envStart) { envVolume = 15; envValue = envPeriod; envStart = false }
@@ -118,11 +124,19 @@ class Apu(private val nes: Nes, private val rate: Int = 44100) {
 
     private inner class Noise {
         var enabled = false; var mode = false; var shiftReg = 1; var lengthOn = true; var length = 0
-        var timerPeriod = 0; var timerValue = 0
+        var timerPeriod = 0; var timerValue = 0; var periodIndex = 0
         var envOn = false; var envLoop = false; var envStart = false; var envPeriod = 0; var envValue = 0; var envVolume = 0; var constVol = 0
         fun control(v: Int) { lengthOn = (v shr 5) and 1 == 0; envLoop = !lengthOn; envOn = (v shr 4) and 1 == 0; envPeriod = v and 15; constVol = v and 15; envStart = true }
-        fun period(v: Int) { mode = v and 0x80 != 0; timerPeriod = NOISE[v and 0x0F] }
-        fun lengthLoad(v: Int) { if (enabled) length = LENGTH[v shr 3]; envStart = true }
+        fun period(v: Int) { mode = v and 0x80 != 0; periodIndex = v and 0x0F; timerPeriod = NOISE[periodIndex] }
+        fun lengthLoad(v: Int) {
+            if (enabled) length = LENGTH[v shr 3]; envStart = true
+            // A noise burst starts. Looping ones (engines, wind) are left out; the rest go to rumble.
+            val r = rumble
+            if (r != null && enabled && lengthOn) {
+                val long = if (envOn) envPeriod >= 5 else length >= 40
+                r.noise(if (envOn) 15 else constVol, periodIndex >= 10, long)
+            }
+        }
         fun stepTimer() {
             if (timerValue == 0) { timerValue = timerPeriod; val sh = if (mode) 6 else 1; val b1 = shiftReg and 1; val b2 = (shiftReg shr sh) and 1; shiftReg = (shiftReg shr 1) or ((b1 xor b2) shl 14) }
             else timerValue--

@@ -10,6 +10,8 @@ import java.io.DataOutputStream
  */
 class GbApu(private val rate: Int = 44100) {
     var sink: ((Float) -> Unit)? = null
+    /** Game rumble: told when a noise burst or a rising sweep starts (see [me.khanamir.lifeos.retro.Rumble]). */
+    var rumble: me.khanamir.lifeos.retro.Rumble? = null
     val wave = ByteArray(16)
     private val reg = IntArray(0x17)   // FF10..FF26 as written
     private var power = true
@@ -135,7 +137,9 @@ class GbApu(private val rate: Int = 44100) {
             0xFF11 -> { sq1.duty = v shr 6; sq1.len = 64 - (v and 63) }
             0xFF12 -> { sq1.envInit = v shr 4; sq1.envUp = v and 8 != 0; sq1.envPer = v and 7; sq1.dac = v and 0xF8 != 0; if (!sq1.dac) sq1.on = false }
             0xFF13 -> sq1.freq = (sq1.freq and 0x700) or v
-            0xFF14 -> { sq1.freq = (sq1.freq and 0xFF) or ((v and 7) shl 8); lenEnable(sq1, v); if (v and 0x80 != 0) sq1.trigger() }
+            0xFF14 -> { sq1.freq = (sq1.freq and 0xFF) or ((v and 7) shl 8); lenEnable(sq1, v); if (v and 0x80 != 0) { sq1.trigger()
+                // Rising sweep on a fresh note: the classic jump sound.
+                if (sq1.on && sq1.swPer > 0 && !sq1.swDown && sq1.swShift > 0 && !sq1.envUp) rumble?.sweepUp(sq1.envInit) } }
             0xFF16 -> { sq2.duty = v shr 6; sq2.len = 64 - (v and 63) }
             0xFF17 -> { sq2.envInit = v shr 4; sq2.envUp = v and 8 != 0; sq2.envPer = v and 7; sq2.dac = v and 0xF8 != 0; if (!sq2.dac) sq2.on = false }
             0xFF18 -> sq2.freq = (sq2.freq and 0x700) or v
@@ -154,7 +158,10 @@ class GbApu(private val rate: Int = 44100) {
             0xFF22 -> { nShift = v shr 4; nWide = v and 8 == 0; nDiv = v and 7 }
             0xFF23 -> {
                 val en = v and 0x40 != 0; if (!nLenOn && en && fsStep and 1 == 1 && nLen > 0) { if (--nLen == 0 && v and 0x80 == 0) nOn = false }; nLenOn = en
-                if (v and 0x80 != 0) { nOn = nDac; if (nLen == 0) nLen = if (nLenOn && fsStep and 1 == 1) 63 else 64; lfsr = 0x7FFF; nVol = nEnvInit; nEnvT = nEnvPer; nTimer = nPeriod() }
+                if (v and 0x80 != 0) { nOn = nDac; if (nLen == 0) nLen = if (nLenOn && fsStep and 1 == 1) 63 else 64; lfsr = 0x7FFF; nVol = nEnvInit; nEnvT = nEnvPer; nTimer = nPeriod()
+                    // A noise burst starts. Never-ending ones (no fade, no length) are left out; the rest go to rumble.
+                    val r = rumble
+                    if (r != null && nOn && !nEnvUp && (nEnvPer > 0 || nLenOn)) r.noise(nEnvInit, (NOISE_DIV[nDiv] shl nShift) >= 1024, if (nEnvPer > 0) nEnvPer >= 3 else nLen >= 40) }
             }
             0xFF24 -> nr50 = v
             0xFF25 -> nr51 = v

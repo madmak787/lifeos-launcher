@@ -13,6 +13,8 @@ interface Console {
     val screen: IntArray
     var buttons: Int
     var sink: ((Float) -> Unit)?
+    /** Game rumble worked out from sound effects ([Rumble]); null for none. */
+    var rumble: Rumble?
     fun runFrame()
     fun reset()
     val hasBattery: Boolean
@@ -45,6 +47,7 @@ class NesConsole(val nes: Nes) : Console {
     override val screen: IntArray get() = nes.ppu.screen
     override var buttons: Int get() = nes.pad1.buttons; set(v) { nes.pad1.buttons = v }
     override var sink: ((Float) -> Unit)? get() = nes.apu.sink; set(v) { nes.apu.sink = v }
+    override var rumble: Rumble? get() = nes.apu.rumble; set(v) { nes.apu.rumble = v }
     override fun runFrame() = nes.runFrame()
     override fun reset() = nes.reset()
     override val hasBattery get() = nes.hasBattery

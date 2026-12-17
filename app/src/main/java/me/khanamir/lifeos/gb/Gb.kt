@@ -206,6 +206,7 @@ class Gb(rom: ByteArray, sampleRate: Int = 44100) : Console {
             if (pressed != 0) { irq(4); cpu.stopped = false }
         }
     override var sink: ((Float) -> Unit)? get() = apu.sink; set(v) { apu.sink = v }
+    override var rumble: me.khanamir.lifeos.retro.Rumble? get() = apu.rumble; set(v) { apu.rumble = v }
     override fun runFrame() {
         val f = ppu.frame
         val budget = 70224 * (if (doubleSpeed) 2 else 1)
