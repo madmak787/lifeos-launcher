@@ -82,11 +82,8 @@ class Prefs private constructor(ctx: Context) {
     var speedEveryHours by i("speedEvery", 2) // 0 = only when tapped
     var speedWifiOnly by b("speedWifiOnly", true)
     var useFahrenheit by b("useF", false)
-    var gamesPage by b("gamesPage", true)     // Play page after the home pages
-    var buddyPage by b("buddyPage22", true)  // the character page, after Play
     var keypadSound by s("keypadSound", "soft")   // dialer keypad: "soft" (LIFE.OS taps) or "classic" (phone beeps)
     var palCast by s("palCast", "robot,fox")  // characters on the Characters page, in order (pals.PalDefs ids)
-    var extraOrder by s("extraOrder", "games,buddy")  // order of the pages after home
     var autoBackupUri by s("autoBackupUri", "")   // file picked for the weekly backup (content:// URI)
     var lyricsAnyScript by b("lyricsAnyScript", false)   // false: only Hindi (Devanagari) and English/Roman lyrics
     var djMode by i("djMode", 1)              // 0 off, 1 full-screen flood (the screen is the light), 2 beams
@@ -106,6 +103,7 @@ class Prefs private constructor(ctx: Context) {
     var ccWide by s("ccWide", "ringer,dnd,focus")
     var ccV2 by b("ccV2", false)
     var snakeLockV2 by b("snakeLockV2", false)
+    var extrasToTiles by b("extrasToTiles", false)   // Play / Characters buttons added to Notifications once
     var snakeButton by s("snakeButton", "open")   // Snake button: "open" (snake on screen, no lock) or "lock" (locks the phone and shows it over the lock screen)   // v2.43.3: automatic snake-on-lock switched off once; you turn it on if you want it
     var ccSliders by b("ccSliders", true)
     var ccCritters by b("ccCritters", true)

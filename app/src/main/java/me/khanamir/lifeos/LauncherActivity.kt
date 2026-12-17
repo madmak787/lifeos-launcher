@@ -120,6 +120,13 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         Theme.init(this)
         prefs = Prefs.get(this); repo = AppRepository.get(this)
         if (!prefs.snakeLockV2) { prefs.snakeOnLock = false; prefs.snakeLockV2 = true }   // the snake on every lock is now opt-in again
+        // Play and Characters moved from home pages to buttons in Notifications: add them once, right after Snake.
+        if (!prefs.extrasToTiles) {
+            val t = prefs.ccTiles.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+            val at = (t.indexOf("snake") + 1).takeIf { it > 0 } ?: t.size
+            listOf("pals", "play").forEach { if (it !in t) t.add(at.coerceAtMost(t.size), it) }
+            prefs.ccTiles = t.joinToString(","); prefs.extrasToTiles = true
+        }
         awm = AppWidgetManager.getInstance(this); widgetHost = AppWidgetHost(this, HOST_ID)
         rev = prefs.rev
         HomeStyle.onWallpaper = prefs.wallpaper
@@ -218,7 +225,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         applyStatusBar(); refreshWidgets(); updateBadges(); drawer.refresh(); homeRecents?.refresh(); if (notif.isOpen) notif.refreshAll()
         guide?.refresh()
     }
-    override fun onPause() { super.onPause(); idleH.removeCallbacks(idleRun); gamesPage?.left(); resumed = false; drag.cancel(); media.onPause(); living.running = false }
+    override fun onPause() { super.onPause(); idleH.removeCallbacks(idleRun); resumed = false; drag.cancel(); media.onPause(); living.running = false }
 
     // Snake when home is left alone ------------------------------------------------------------
     // While music (not a video) plays and nobody touches the home screen for the chosen time, the snake opens.
@@ -290,7 +297,6 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
             feed.isOpen -> feed.back()
             media.isOpen -> media.back()
             library.isOpen -> library.back()
-            gamesPage?.back() == true -> {}
             listHome?.closePanels() == true -> {}
             else -> if (prefs.homeMode == 0) pager.snapTo(homeIndex())
         }
@@ -390,16 +396,10 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
             pager.addView(g)
         }
         pager.homeCount = layout.pages.size
-        // Extra pages after home: Play (NES games) and Characters. Kept across rebuilds so a game in progress survives.
-        val extras = extraPages()
-        extras.forEach { v -> (v.parent as? android.view.ViewGroup)?.removeView(v); pager.addView(v) }
-        pager.onPageChanged = { p ->
-            indicator?.page = p
-            if (gamesPage != null && p == pager.homeCount + extras.indexOf(gamesPage as View)) gamesPage?.arrived() else gamesPage?.left()
-            buddyPage?.visibleNow = (buddyPage != null && p == pager.homeCount + extras.indexOf(buddyPage as View))
-        }
+        // Play and Characters are their own screens now, opened from their buttons in Notifications.
+        pager.onPageChanged = { p -> indicator?.page = p }
         homeBox.addView(pager, LinearLayout.LayoutParams(-1, 0, 1f))
-        indicator = PageIndicator(this).apply { count = layout.pages.size + extras.size; page = pager.current; contentDescription = "Pages. Long-press to arrange"; setOnLongClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); managePages(); true } }
+        indicator = PageIndicator(this).apply { count = layout.pages.size; page = pager.current; contentDescription = "Pages. Long-press to arrange"; setOnLongClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); managePages(); true } }
         if (firstHomeBuild) { firstHomeBuild = false; val h = homeIndex(); if (h != 0) pager.post { pager.snapTo(h, false) } }
         homeBox.addView(indicator, LinearLayout.LayoutParams(-1, Theme.dpi(20)))
         if (prefs.searchBar) homeBox.addView(searchPill(), LinearLayout.LayoutParams(-1, Theme.dpi(52)).apply { setMargins(Theme.dpi(8), Theme.dpi(4), Theme.dpi(8), Theme.dpi(8)) })
@@ -415,19 +415,6 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         homeBox.addView(dock, LinearLayout.LayoutParams(-1, Theme.dpi(84)).apply { leftMargin = Theme.dpi(4); rightMargin = Theme.dpi(4) })
         pager.snapTo(pager.current.coerceAtMost(pager.childCount - 1), animate = false)
         updateBadges()
-    }
-
-    private var gamesPage: me.khanamir.lifeos.nesui.NesPage? = null
-    private var buddyPage: me.khanamir.lifeos.pals.PalsPage? = null
-    private fun extraPages(): List<View> {
-        val out = ArrayList<View>()
-        val safe = me.khanamir.lifeos.Rescue.safe(this)
-        if (prefs.gamesPage && !safe) { if (gamesPage == null) gamesPage = me.khanamir.lifeos.nesui.NesPage(this) } else gamesPage = null
-        if (prefs.buddyPage && !safe) { if (buddyPage == null) buddyPage = me.khanamir.lifeos.pals.PalsPage(this) } else buddyPage = null
-        // Order from Settings → Extra pages.
-        val order = prefs.extraOrder.split(",").map { it.trim() }.let { if ("games" in it && "buddy" in it) it else listOf("games", "buddy") }
-        order.forEach { id -> when (id) { "games" -> gamesPage?.let { out.add(it) }; "buddy" -> buddyPage?.let { out.add(it) } } }
-        return out
     }
 
     private fun buildListHome() {
@@ -997,6 +984,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "Play and Characters buttons" to "Games and characters open instantly from their own buttons in Notifications, next to Snake, instead of being pages after your home pages",
             "Battery: percent inside, and how long it lasts" to "The battery shows its percentage inside, filled to the charge. Notifications shows when it should run out, learned from how you use the phone, or when it'll be full",
             "Light controls" to "With the flashlight on, Notifications shows every light your phone has, each with its own switch and a brightness slider where the phone allows",
             "Live calls, alarms and timers" to "Answer or decline calls, snooze or stop alarms and control timers with big buttons at the top of Notifications. A pill on the home status bar takes you back",
@@ -1010,7 +998,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
             "Snake button: lock or not" to "Choose whether the Snake button locks the phone or just opens the snake",
             "Characters interact" to "With two or more on the page they chat in speech bubbles, play-fight, show off and race",
             "Soft tones" to "Ringtones, message sounds and gentle alarms made for LIFE.OS, plus soft keypad taps. Settings → Sounds",
-            "Game Boy and Game Boy Color" to "Play .gb and .gbc games on the Play page with the same controller; includes Libbet and the Magic Floor",
+            "Game Boy and Game Boy Color" to "Play .gb and .gbc games in Play with the same controller; includes Libbet and the Magic Floor",
             "Back to the game list" to "Multi-game carts: leave a game from the menu and pick another",
             "Bolt and Cubey" to "Two more characters for the Characters page",
             "New characters" to "A robot, a fox, a knight, a mage, a rogue, a barbarian and a skeleton. Put up to four on the Characters page together; they wander, sit, wave to each other, and you can throw them",

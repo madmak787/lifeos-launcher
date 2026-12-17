@@ -16,6 +16,12 @@
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
         <item name="android:textCursorDrawable">@null</item>
     </style>
+    <!-- Over the wallpaper, like the home screen (Play and Characters screens). -->
+    <style name="Theme.LifeOS.Wall" parent="Theme.LifeOS">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowShowWallpaper">true</item>
+        <item name="android:windowIsTranslucent">false</item>
+    </style>
     <style name="Theme.LifeOS.Standby" parent="android:Theme.Material.NoActionBar.Fullscreen">
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>

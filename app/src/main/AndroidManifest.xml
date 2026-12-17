@@ -142,6 +142,22 @@
             android:taskAffinity="me.khanamir.lifeos.standby"
             android:theme="@style/Theme.LifeOS.Standby" />
 
+        <!-- Play and Characters screens, opened from their buttons in Notifications (they used to be home pages). -->
+        <activity
+            android:name=".extras.PlayActivity"
+            android:exported="false"
+            android:label="Play"
+            android:excludeFromRecents="true"
+            android:taskAffinity="me.khanamir.lifeos.play"
+            android:theme="@style/Theme.LifeOS.Wall" />
+        <activity
+            android:name=".extras.PalsActivity"
+            android:exported="false"
+            android:label="Characters"
+            android:excludeFromRecents="true"
+            android:taskAffinity="me.khanamir.lifeos.pals"
+            android:theme="@style/Theme.LifeOS.Wall" />
+
         <!-- NES player: its own task so Home doesn't end the game; keeps your place when you leave. -->
         <activity
             android:name=".nesui.NesActivity"

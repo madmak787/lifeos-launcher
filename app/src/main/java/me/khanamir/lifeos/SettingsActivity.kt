@@ -310,12 +310,9 @@ class SettingsActivity : Activity() {
             Thread { val n = me.khanamir.lifeos.sound.Tones.ALL.count { me.khanamir.lifeos.sound.Tones.install(this, it) != null }
                 runOnUiThread { Snack.show(root, if (n > 0) "$n tones added to your phone's sound lists" else "Couldn't add the tones") } }.start() }
 
-        section("Extra pages", note = "Pages after your home pages: Play (NES, Game Boy and Game Boy Color games, with saves for each game) and Characters (up to four animated characters on your wallpaper). Turn each on or off and choose their order.")
-        toggle("Play page", prefs.gamesPage) { prefs.gamesPage = it; prefs.bump() }
-        toggle("Characters page", prefs.buddyPage) { prefs.buddyPage = it; prefs.bump() }
-        row("On the page", me.khanamir.lifeos.pals.PalsPage.names(prefs), "Choose who is on it with the Characters chip on the page", onTap = null)
-        row("Order", if (prefs.extraOrder.startsWith("buddy")) "Characters, then Play" else "Play, then Characters", "Which comes first after your home pages") {
-            choose("Order", listOf("Play, then Characters", "Characters, then Play"), if (prefs.extraOrder.startsWith("buddy")) 1 else 0) { prefs.extraOrder = if (it == 1) "buddy,games" else "games,buddy"; prefs.bump() } }
+        section("Play and Characters", note = "Their own screens, opened from their buttons in Notifications (next to Snake): Play has NES, Game Boy and Game Boy Color games with saves for each game; Characters shows up to four animated characters on your wallpaper. They're no longer pages after your home pages. To move or hide their buttons, edit the tiles in Notifications.")
+        row("Open Play", null, "Your games") { me.khanamir.lifeos.extras.ExtraScreen.open(this, me.khanamir.lifeos.extras.PlayActivity::class.java) }
+        row("Open Characters", me.khanamir.lifeos.pals.PalsPage.names(prefs), "Choose who is on it with the Characters chip on that screen") { me.khanamir.lifeos.extras.ExtraScreen.open(this, me.khanamir.lifeos.extras.PalsActivity::class.java) }
 
         section("Moments", note = "At most one a day, dismissed with a tap: a morning greeting with today's tasks, a one-question journal at night (saved to Notes), and a weekly review on Sunday evening.")
         toggle("Morning, night and weekly moments", prefs.moments) { prefs.moments = it }

@@ -78,6 +78,12 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Play and Characters open from Notifications (v2.52)
+
+Play (games) and Characters are no longer pages after your home pages. Each now has its own button in Notifications, next to Snake: **Play** opens the game shelf and **Characters** opens your characters, instantly, over your wallpaper as before, with a close button (or Back) to return. Both buttons are added to your tiles automatically, right after Snake; move or hide them like any other tile. Games, saves, recent games and the characters you picked are all kept.
+
+Settings → Extra pages (the on/off switches and the order) is gone; in its place, **Play and Characters** has shortcuts to open either screen. The home page dots now count only your home pages.
+
 ### Battery: percentage inside, and when it runs out (v2.51)
 
 **Battery icon:** in the Notifications header and on the home status bar, the battery is now filled as far as the charge and has its percentage written inside it. The number is dark where it sits on the fill and light on the empty part, so it reads at any level. The fill turns red at 15% and below, green with a bolt while charging.
