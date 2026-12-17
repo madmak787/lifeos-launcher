@@ -22,6 +22,8 @@ import me.khanamir.lifeos.ui.roundBg
  */
 abstract class ExtraScreen : Activity() {
     abstract fun page(): View
+    /** True when the page has its own close button in its header (so the corner one doesn't cover its title). */
+    open val ownClose = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -30,9 +32,9 @@ abstract class ExtraScreen : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
         val root = FrameLayout(this)
         // A soft shade over the wallpaper so the page reads as its own screen.
-        root.addView(View(this).apply { setBackgroundColor(0x59000000) }, FrameLayout.LayoutParams(-1, -1))
+        if (!ownClose) root.addView(View(this).apply { setBackgroundColor(0x59000000) }, FrameLayout.LayoutParams(-1, -1))
         root.addView(page(), FrameLayout.LayoutParams(-1, -1))
-        root.addView(GlyphButton(this, Glyphs.CLOSE, 0xFFFFFFFF.toInt()).apply {
+        if (!ownClose) root.addView(GlyphButton(this, Glyphs.CLOSE, 0xFFFFFFFF.toInt()).apply {
             background = roundBg(0x33000000, 18f); contentDescription = "Close"; setOnClickListener { finish() }
         }, FrameLayout.LayoutParams(Theme.dpi(36), Theme.dpi(36), Gravity.TOP or Gravity.START).apply { topMargin = Theme.dpi(42); leftMargin = Theme.dpi(14) })
         setContentView(root)
@@ -46,10 +48,11 @@ abstract class ExtraScreen : Activity() {
     }
 }
 
-/** Play: the game shelf (NES, Game Boy) with your saves and recent games. */
+/** Play: the game shelf (NES, Game Boy) with your saves and recent games, on its own arcade backdrop. */
 class PlayActivity : ExtraScreen() {
     private var shelf: NesPage? = null
-    override fun page(): View = NesPage(this).also { shelf = it }
+    override val ownClose = true
+    override fun page(): View = NesPage(this) { finish() }.also { shelf = it }
     override fun onResume() { super.onResume(); shelf?.arrived() }
     override fun onPause() { super.onPause(); shelf?.left() }
 }

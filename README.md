@@ -78,6 +78,15 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Games screen, redesigned (v2.55)
+
+Play now looks like a games screen: an animated arcade backdrop (a striped sun setting over a purple sky, twinkling stars, hills, a neon grid floor running towards you, and original pixel sprites floating up: an alien, a coin, a heart, a slime, a potion, a game pad, a star). It runs only while on screen and holds still when the phone is calming animations.
+- **Header**: a back button sits in the header now, so it no longer covers the "Games" title, and the page keeps clear of the status bar whatever its size. Help and **+ Add** are on the right.
+- **Continue**: the last game, big, with its screenshot and a Play button.
+- **Library**: Recent or A–Z, and a button to switch between **grid** and **list** (remembered). With both NES and Game Boy games, chips filter **All / NES / Game Boy**.
+- **Grid**: every thumbnail the same shape so rows line up; two across upright, more on a wider screen. Each shows a console badge (NES red, GB green, GBC purple), the title and Resume / Included / Not played yet.
+- **List**: thumbnail, title, where you are ("Resume · 15 hours ago") and a Play button on each row.
+
 ### Config, reorganised (v2.54)
 
 Config was one very long page. It now opens on a **search box** and ten categories, most-used first; tap one to see just its settings, and the back arrow (or Back) returns to the list:
