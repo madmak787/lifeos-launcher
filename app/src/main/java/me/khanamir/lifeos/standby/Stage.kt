@@ -51,22 +51,25 @@ object Mic {
     @Volatile var wanted = false
     @Volatile private var run = false
     private var th: Thread? = null
+    /** Bumped on every start and stop, so a loop left over from a quick stop-then-start ends itself. */
+    @Volatile private var gen = 0
 
     fun start(ctx: Context) {
         if (th != null || !Spectrum.granted(ctx) || !Prefs.get(ctx).snakeMic) return
         run = true
-        th = Thread({ loop() }, "lifeos-mic").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1; start() }
+        val my = ++gen
+        th = Thread({ loop(my) }, "lifeos-mic").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1; start() }
     }
-    fun stop() { run = false; th = null; wanted = false }
+    fun stop() { run = false; gen++; th = null; wanted = false }
 
     @SuppressLint("MissingPermission")   // checked in start()
-    private fun loop() {
+    private fun loop(my: Int) {
         val sr = 22050; val n = 1024
         var rec: AudioRecord? = null
         val buf = ShortArray(n); val re = FloatArray(n); val im = FloatArray(n)
         val win = FloatArray(n) { (0.5 - 0.5 * cos(2 * PI * it / (n - 1))).toFloat() }
         try {
-            while (run) {
+            while (run && gen == my) {
                 if (!wanted) { rec?.let { try { it.stop() } catch (_: Exception) {}; it.release() }; rec = null; Thread.sleep(300); continue }
                 if (rec == null) {
                     val minB = AudioRecord.getMinBufferSize(sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -75,7 +78,7 @@ object Mic {
                     r.startRecording(); rec = r
                 }
                 var got = 0
-                while (got < n && run) { val k = rec.read(buf, got, n - got); if (k <= 0) break; got += k }
+                while (got < n && run && gen == my) { val k = rec.read(buf, got, n - got); if (k <= 0) break; got += k }
                 if (got < n) { Thread.sleep(50); continue }
                 for (i in 0 until n) { re[i] = buf[i] / 32768f * win[i]; im[i] = 0f }
                 fft(re, im)

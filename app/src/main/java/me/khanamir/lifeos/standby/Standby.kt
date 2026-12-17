@@ -210,7 +210,7 @@ class StandbyActivity : Activity() {
         }
     }
 
-    override fun onDestroy() { idle.removeCallbacks(watch); if (screenOffReg) try { unregisterReceiver(screenOff) } catch (_: Exception) {}; screenOffReg = false; super.onDestroy() }
+    override fun onDestroy() { idle.removeCallbacksAndMessages(null); if (screenOffReg) try { unregisterReceiver(screenOff) } catch (_: Exception) {}; screenOffReg = false; super.onDestroy() }
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
         super.onRequestPermissionsResult(code, perms, res)
@@ -234,7 +234,9 @@ class StandbyActivity : Activity() {
         setShowWhenLocked(overLock)
         if (!overLock) try { registerReceiver(screenOff, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF)); screenOffReg = true } catch (_: Exception) {}
         if (fromLock) { setTurnScreenOn(true); SnakeOnLock.clear(this); idle.postDelayed(watch, 4000) }
-        val v: View = if (!snake) StandbyView(this) else if (prefs.musicStyle == 1) MusicSnakeView(this, demo) else GrooveView(this, demo)
+        val styles = Viz.NAMES.size
+        if (prefs.musicStyle !in 0 until styles) prefs.musicStyle = 0
+        var v: View = if (!snake) StandbyView(this) else VizView.make(this, prefs.musicStyle, demo)
         val frame = android.widget.FrameLayout(this)
         frame.addView(v, android.widget.FrameLayout.LayoutParams(-1, -1))
         if (!snake) v.setOnClickListener { finish() }
@@ -269,17 +271,64 @@ class StandbyActivity : Activity() {
             val bar = MediaBar(this)
             frame.addView(bar, android.widget.FrameLayout.LayoutParams(-1, Theme.dpi(84), android.view.Gravity.BOTTOM).apply { setMargins(Theme.dpi(8), 0, Theme.dpi(8), Theme.dpi(78)) })
             val hint = android.widget.TextView(this).apply {
-                Theme.style(this, 0xCCFFFFFF.toInt(), 14f, me.khanamir.lifeos.theme.Type.medium); text = "Double-tap to close"; alpha = 0f
+                Theme.style(this, 0xCCFFFFFF.toInt(), 14f, me.khanamir.lifeos.theme.Type.medium); text = "Swipe to change · Double-tap to close"; alpha = 0f
                 setPadding(Theme.dpi(16), Theme.dpi(8), Theme.dpi(16), Theme.dpi(8)); background = me.khanamir.lifeos.ui.roundBg(0x55000000, 18f) }
             frame.addView(hint, android.widget.FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL).apply { topMargin = Theme.dpi(48) })
+            // The style's name, shown for a moment whenever it changes.
+            val label = android.widget.TextView(this).apply {
+                Theme.style(this, 0xFFFFFFFF.toInt(), 16f, me.khanamir.lifeos.theme.Type.medium); alpha = 0f; gravity = android.view.Gravity.CENTER
+                setPadding(Theme.dpi(18), Theme.dpi(8), Theme.dpi(18), Theme.dpi(8)); background = me.khanamir.lifeos.ui.roundBg(0x66000000, 18f) }
+            frame.addView(label, android.widget.FrameLayout.LayoutParams(-2, -2, android.view.Gravity.CENTER).apply { bottomMargin = Theme.dpi(120) })
+            lateinit var touch: View.OnTouchListener
+            fun show(style: Int, announce: Boolean) {
+                val s = ((style % styles) + styles) % styles
+                if (s == prefs.musicStyle && v.parent != null && !announce) return
+                prefs.musicStyle = s
+                // Old view out first, so the music listener stops before the new one starts it again.
+                val idx = frame.indexOfChild(v).coerceAtLeast(0)
+                frame.removeView(v)
+                v = VizView.make(this, s, demo); v.setOnTouchListener(touch)
+                frame.addView(v, idx, android.widget.FrameLayout.LayoutParams(-1, -1))
+                label.text = "${s + 1}/$styles  ${Viz.NAMES[s]}"
+                label.animate().cancel(); label.alpha = 1f; label.animate().alpha(0f).setStartDelay(1300).setDuration(500).start()
+            }
+            fun picker() {
+                // Every style in one list, plus Auto-change.
+                val names = Viz.NAMES.indices.map { "${Viz.NAMES[it]}: ${Viz.ABOUT[it]}" } + (if (prefs.vizAuto) "Auto-change: on (tap to turn off)" else "Auto-change: off (tap to turn on)")
+                android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle("Visualizer")
+                    .setSingleChoiceItems(names.toTypedArray(), prefs.musicStyle) { d, which ->
+                        if (which == styles) prefs.vizAuto = !prefs.vizAuto else show(which, true)
+                        d.dismiss() }
+                    .setNegativeButton("Close", null).show()
+            }
             val gd = android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
                 override fun onDown(e: android.view.MotionEvent) = true
                 override fun onSingleTapConfirmed(e: android.view.MotionEvent): Boolean {
                     dial.wake(); bar.wake(); hint.animate().cancel(); hint.alpha = 1f; hint.animate().alpha(0f).setStartDelay(1400).setDuration(500).start(); return true }
                 override fun onDoubleTap(e: android.view.MotionEvent): Boolean { finish(); return true }
-                override fun onLongPress(e: android.view.MotionEvent) { v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); prefs.musicStyle = 1 - prefs.musicStyle; recreate() }
+                override fun onLongPress(e: android.view.MotionEvent) { v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); picker() }
+                override fun onFling(e1: android.view.MotionEvent?, e2: android.view.MotionEvent, vx: Float, vy: Float): Boolean {
+                    val dx = e2.x - (e1?.x ?: e2.x); val dy = e2.y - (e1?.y ?: e2.y)
+                    if (kotlin.math.abs(dx) < Theme.dpi(60) || kotlin.math.abs(dx) < kotlin.math.abs(dy) * 1.3f) return false
+                    v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                    show(prefs.musicStyle + (if (dx < 0) 1 else -1), true); return true
+                }
             })
-            v.setOnTouchListener { _, e -> gd.onTouchEvent(e); true }
+            touch = View.OnTouchListener { _, e -> gd.onTouchEvent(e); true }
+            v.setOnTouchListener(touch)
+            // Auto-change: a new style every 32 beats, or every 40 seconds when no beats come.
+            val auto = object : Runnable {
+                var lastBeats = Spectrum.beats; var lastAt = android.os.SystemClock.uptimeMillis()
+                override fun run() {
+                    val now = android.os.SystemClock.uptimeMillis()
+                    if (prefs.vizAuto && (Spectrum.beats - lastBeats >= 32 || now - lastAt > 40_000)) {
+                        lastBeats = Spectrum.beats; lastAt = now; show(prefs.musicStyle + 1, true)
+                    } else if (!prefs.vizAuto) { lastBeats = Spectrum.beats; lastAt = now }
+                    idle.postDelayed(this, 1000)
+                }
+            }
+            idle.postDelayed(auto, 1000)
         }
         if (snake && !Spectrum.granted(this)) {
             // One tap to sync the visuals to the real sound (and to music playing in the room).
@@ -307,6 +356,6 @@ class StandbyDream : DreamService() {
         Theme.init(this)
         isInteractive = false; isFullscreen = true; isScreenBright = false
         val pr = Prefs.get(this)
-        setContentView(if (pr.snakeDream && PlayingNow.any(this)) (if (pr.musicStyle == 1) MusicSnakeView(this) else GrooveView(this)) else StandbyView(this))
+        setContentView(if (pr.snakeDream && PlayingNow.any(this)) VizView.make(this, pr.musicStyle) else StandbyView(this))
     }
 }

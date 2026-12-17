@@ -78,6 +78,28 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### 11 music visualizers, swipe to switch, and infinite zoom (v2.45)
+
+The music screen now has 11 looks instead of two. **Swipe left or right** to change; the name shows for a moment. **Long-press** for the full list, with a line about each, and an **Auto-change** switch that moves to the next look every 32 beats (or every 40 seconds in quiet parts). Settings → Music visualizer → Style has the same list.
+
+| Look | What it does |
+|---|---|
+| Groove | Beat-punching ring and sound wave (as before) |
+| Snake | Roams the screen with bars on its body (as before) |
+| Neon rings | Rings of bars around the middle over a neon floor grid |
+| Ripple tunnel | Wavy rings rush out of the middle like a tunnel |
+| Spectrum HUD | Clean bars, live wave, tempo and song title in a screen frame |
+| Wave terrain | The last few seconds of sound as a mirrored landscape of lines |
+| Light strands | Coloured strands of light pouring from a bright centre |
+| Vortex | **Infinite zoom**: each frame zooms into the last and spins on the bass |
+| Kaleido | **Infinite zoom**: eight-way mirror whose trails fall inward forever |
+| Hex tunnel | Hexagons fly at you, twisting with the beat |
+| Spiral | A galaxy of sparks spun out from the middle |
+
+How the infinite zoom works: like MilkDrop and VJ feedback loops, every frame draws the previous one slightly enlarged and turned, then adds new shapes on top. The kick pushes the zoom harder, the mid range turns it, and old frames fade so it never burns to white. It runs in a buffer at 40% of the screen size, so it stays smooth on the phone.
+
+The DJ lights, lyrics, player bar, clock and brightness sun work on every look. Nothing flashes the whole screen, in line with the guideline of no more than three flashes a second. Battery saver still drops it to 20 frames a second. Each look is checked by a unit test that runs 10 seconds of fake music in portrait, landscape and silence.
+
 ### Snake button: your choice of lock or no lock, and five new live wallpapers (v2.44)
 - **Snake button, your choice** (Settings → Music snake → Snake button):
   - **Just opens**: the snake fills the screen and keeps it on, and nothing is locked, so there's no PIN when you leave.

@@ -980,6 +980,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "11 music visualizers" to "Swipe the music screen left or right to change the look, long-press for the list. Vortex and Kaleido zoom into their own picture forever. Auto-change picks a new one every 32 beats",
             "New live wallpapers" to "Mesh, Rain, Black hole, Daylight (follows your real time) and Fireflies. Settings → Live wallpaper",
             "Snake button: lock or not" to "Choose whether the Snake button locks the phone or just opens the snake",
             "Characters interact" to "With two or more on the page they chat in speech bubbles, play-fight, show off and race",

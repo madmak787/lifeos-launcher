@@ -74,7 +74,8 @@ class Prefs private constructor(ctx: Context) {
     // Control Center (the LIFE.OS pull-down)
     var libraryOn by b("libraryOn", true)
     var snakeOnLock by b("snakeOnLock", false)
-    var musicStyle by i("musicStyle", 0)   // 0 Groove, 1 Snake
+    var musicStyle by i("musicStyle", 0)   // 0 Groove, 1 Snake, 2.. the Viz screens (standby/Viz.kt)
+    var vizAuto by b("vizAuto", false)      // music screen changes style by itself every 32 beats
     var snakeRealBars by b("snakeRealBars", false)
     var snakeMic by b("snakeMic", true)       // dance to room music when the phone plays nothing
     var tidyOnLock by b("tidyOnLock", true)   // free LIFE.OS's own caches when the screen turns off
