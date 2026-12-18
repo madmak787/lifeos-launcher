@@ -144,6 +144,15 @@ object CallLooks {
 class CallReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, i: Intent) {
         if (i.action != TelephonyManager.ACTION_PHONE_STATE_CHANGED) return
+        // This receiver has to be open to the system's broadcast, so any app could send a fake "ringing". Only act
+        // when the phone itself says a call is ringing.
+        if (i.getStringExtra(TelephonyManager.EXTRA_STATE) == TelephonyManager.EXTRA_STATE_RINGING) {
+            val real = try {
+                @Suppress("DEPRECATION")
+                ctx.getSystemService(TelephonyManager::class.java)?.callState == TelephonyManager.CALL_STATE_RINGING
+            } catch (e: SecurityException) { true }    // can't check without the permission: keep the old behaviour
+            if (!real) return
+        }
         @Suppress("DEPRECATION")
         CallFlow.onState(ctx.applicationContext, i.getStringExtra(TelephonyManager.EXTRA_STATE), i.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER), goAsync())
     }

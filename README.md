@@ -78,6 +78,10 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Security review (v2.58.1)
+
+- Another app can no longer fake an incoming call to make LIFE.OS show its caller screen: it now checks with the phone that a call is really ringing. The rest of the review is in SECURITY.md.
+
 ### Smaller download, wallpaper smoothness (v2.58)
 
 - **Caller-screen clips re-encoded**: Robot buddy and Purple monster are 1.36 MB smaller in total (3.43 → 2.07 MB) and look the same (99% / 98.5% structural similarity to the old files).

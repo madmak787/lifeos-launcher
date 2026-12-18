@@ -46,6 +46,12 @@ Every future version is signed with the same certificate. If an update ever show
 - Releases are built only by `.github/workflows/build.yml` from a tagged commit; the signing key lives in repository secrets, never in the repository.
 - R8 minification is off so the shipped bytecode can be compared against this source.
 
+## Security review (v2.58.1)
+
+A full pass over the manifest, receivers, PendingIntents, WebViews, network and storage:
+- **Fake incoming calls blocked**: the call-state receiver must stay open to Android's broadcast, so another app could send a fake "ringing" and make LIFE.OS show a caller screen. It now acts only when the phone itself reports a ringing call.
+- **Checked and fine**: every PendingIntent is immutable; network is HTTPS only with system certificate authorities only (no user-added CAs) and no cleartext; both WebViews block file and content access (the browser also blocks mixed content); no cloud backup or device-to-device transfer of any data; intruder photos stay in the app's private storage; the phone app answers only DIAL from other apps (it never places a call for another app); the call-action receiver is not exported; the screen saver, wallpaper, call screening and device-admin services can only be bound by the system.
+
 ## AI wallpaper microphone (v2.53)
 The AI live wallpaper listens through the microphone only while it's on screen, to make it react to voices. Each
 32 ms of sound is filtered to the voice band, turned into a loudness number in memory and thrown away: nothing is
