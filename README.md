@@ -78,6 +78,11 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Smaller download, wallpaper smoothness (v2.58)
+
+- **Caller-screen clips re-encoded**: Robot buddy and Purple monster are 1.36 MB smaller in total (3.43 → 2.07 MB) and look the same (99% / 98.5% structural similarity to the old files).
+- **Wallpaper smoothness** (Settings → Wallpaper → Smoothness): Smooth (30 frames a second, as before), Balanced (20) or Battery saver (12). The live wallpaper is the biggest steady user of battery while the home screen is showing, so fewer frames save power. On low battery or Android's Battery saver it drops to 12 on its own (with "Calm on low battery" on).
+
 ### D-pad handle (v2.57)
 
 - **Handle in the middle of the D-pad**: grab it and drag it up, down, left, right or diagonally and it steers like the D-pad. It leans on a short stem from its socket, its shadow moves with it, a small light shows while it is steering, and it glides back to the centre when you let go. Pressing an arm directly still works, and the handle moves there too.

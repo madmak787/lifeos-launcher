@@ -989,6 +989,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "Wallpaper smoothness" to "Choose Smooth, Balanced or Battery saver frame rates for the live wallpaper; the app is 1.4 MB smaller",
             "D-pad handle" to "Drag the handle in the middle of the D-pad in any direction to steer; it glides back when you let go",
             "Handheld game player" to "Games play in a pocket-console shell with buttons that sink, a smoother D-pad or thumb stick, a turn key and rumble for crashes, shots and jumps",
             "Arcade games screen" to "Play opens on an animated arcade backdrop, with grid or list view, console filters and badges, and the close button in its place",

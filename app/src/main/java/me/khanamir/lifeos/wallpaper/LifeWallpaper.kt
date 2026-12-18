@@ -21,6 +21,7 @@ import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
 import me.khanamir.lifeos.call.AndroidPen
 import me.khanamir.lifeos.call.CallLooks
+import me.khanamir.lifeos.data.Power
 import me.khanamir.lifeos.data.Prefs
 import me.khanamir.lifeos.standby.PlayingNow
 import me.khanamir.lifeos.standby.Spectrum
@@ -122,6 +123,8 @@ class LifeWallpaper : WallpaperService() {
             if (key != null && (key.startsWith("wp") || key.startsWith("accent") || key == "theme")) main.post { mode = -1; scenes.clear(); if (visible) start() }
         }
 
+        private var nextPowerCheck = 0L
+        private var frameMs = 33L
         override fun onVisibilityChanged(v: Boolean) { visible = v; if (v) start() else pause() }
         override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
             w = width; h = height; scenes.values.forEach { it.size(w.toFloat(), h.toFloat()) }; cardBmp.clear(); if (visible) start()
@@ -129,6 +132,7 @@ class LifeWallpaper : WallpaperService() {
         override fun onSurfaceDestroyed(holder: SurfaceHolder) { visible = false; stopAll(); super.onSurfaceDestroyed(holder) }
 
         private fun start() {
+            nextPowerCheck = 0
             val m = target()
             if (m != mode) {
                 // Unlocking (or locking) with a different style: the last frame of the old one fades out over the new.
@@ -217,7 +221,9 @@ class LifeWallpaper : WallpaperService() {
                 }
             } catch (e: Exception) {
             } finally { try { if (c != null) holder.unlockCanvasAndPost(c) } catch (e: Exception) {} }
-            main.postDelayed(frame, max(4L, 33L - (SystemClock.uptimeMillis() - start)))
+            // Frame interval from the Smoothness setting; on low battery or Battery saver, the lowest rate.
+            if (start > nextPowerCheck) { nextPowerCheck = start + 5000; frameMs = 1000L / (if (Power.calm(this@LifeWallpaper)) 12 else prefs.wpFps.coerceIn(12, 30)) }
+            main.postDelayed(frame, max(4L, frameMs - (SystemClock.uptimeMillis() - start)))
         }
 
         /** The current style's frame, at half size, to fade out over the next style. */

@@ -661,6 +661,12 @@ class SettingsActivity : Activity() {
             sh.note("Video isn't offered here: a video can't share the wallpaper with another style.")
             sh.show()
         }
+        if (m != WP.VIDEO) row("Smoothness", when (prefs.wpFps) { 20 -> "Balanced"; 12 -> "Battery saver"; else -> "Smooth" }, "Fewer frames use less battery. On low battery or Battery saver it drops to the lowest anyway") {
+            val sh = Sheet(root).title("Wallpaper smoothness", "How many times a second the live wallpaper redraws")
+            for ((f, n, d) in listOf(Triple(30, "Smooth", "30 frames a second"), Triple(20, "Balanced", "20 frames a second, a third less work"), Triple(12, "Battery saver", "12 frames a second, still gently moving")))
+                sh.item(n, d, checked = prefs.wpFps == f) { prefs.wpFps = f; changed() }
+            sh.show()
+        }
         if (m != WP.VIDEO) toggle("Responds to tilt", prefs.wpMotion, "Uses the motion sensor only while the wallpaper is showing") { prefs.wpMotion = it }
         row(if (active) "LIFE.OS wallpaper is on" else "Set as wallpaper", null, if (active) "Tap to preview or apply again. Changes apply live" else "Opens Android's preview; choose both home and lock screen to use a separate lock style") { setWallpaper() }
     }

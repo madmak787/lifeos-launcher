@@ -117,6 +117,8 @@ class Prefs private constructor(ctx: Context) {
     var wpCards by s("wpCards", "[]")
     var wpVideo by s("wpVideo", "res:call_robot")
     var wpMotion by b("wpMotion", true)
+    /** Live wallpaper frames per second: 30 smooth, 20 balanced, 12 battery saver. */
+    var wpFps by i("wpFps", 30)
     // Caller screen (off until turned on; see call/CallScreen.kt).
     var callScreen by b("callScreen", false)
     var callTorch by b("callTorch", false)
