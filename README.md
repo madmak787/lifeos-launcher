@@ -78,6 +78,11 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### D-pad handle (v2.57)
+
+- **Handle in the middle of the D-pad**: grab it and drag it up, down, left, right or diagonally and it steers like the D-pad. It leans on a short stem from its socket, its shadow moves with it, a small light shows while it is steering, and it glides back to the centre when you let go. Pressing an arm directly still works, and the handle moves there too.
+- **Grips** in landscape are now smooth curved handles that fade in, with no hard line across the sides.
+
 ### Handheld player, game rumble and a turn key (v2.56)
 
 The game player is now drawn as a pocket console: the picture sits behind a dark glass bezel (caption stripes, a power light that dims when paused) in a moulded shell with a top seam, the LIFE.OS badge and a speaker grille. Upright it is a tall pocket console; sideways it is a wide one with grips.

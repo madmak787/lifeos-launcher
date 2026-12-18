@@ -481,8 +481,10 @@ class NesActivity : Activity() {
         private var bodyShader: android.graphics.Shader? = null
         // Button and knob light, built once per layout around (0, 0); drawn with the canvas moved to the button.
         private var domeBig: android.graphics.Shader? = null; private var domeSmall: android.graphics.Shader? = null
+        private var handleShade: android.graphics.Shader? = null
         private var knobShade: android.graphics.Shader? = null; private var padShade: android.graphics.Shader? = null
         private var sheen: android.graphics.Shader? = null
+        private var gripShade: android.graphics.Shader? = null
         // Stick: base centre (floats to the thumb) and knob offset, both eased home after release
         private var stX = 0f; private var stY = 0f; private var knX = 0f; private var knY = 0f; private var stickDown = false
         // Press animation: buttons sink at once and rise over ~70 ms; the D-pad tilts smoothly.
@@ -508,11 +510,14 @@ class NesActivity : Activity() {
             if (!minimal) {
                 val p = pal
                 bodyShader = android.graphics.LinearGradient(0f, 0f, w * 0.25f, h.toFloat(), p.bodyTop, p.bodyBottom, android.graphics.Shader.TileMode.CLAMP)
+                gripShade = android.graphics.LinearGradient(0f, h * 0.18f, 0f, h * 0.6f, 0x00000000, 0x30000000, android.graphics.Shader.TileMode.CLAMP)
                 sheen = android.graphics.LinearGradient(0f, 0f, w * 0.6f, h * 0.35f, 0x22FFFFFF, 0x00FFFFFF, android.graphics.Shader.TileMode.CLAMP)
                 fun dome(r: Float) = android.graphics.RadialGradient(-r * 0.35f, -r * 0.45f, r * 1.5f, lighten(p.button, 0.28f), darken(p.button, 0.18f), android.graphics.Shader.TileMode.CLAMP)
                 domeBig = dome(btnR); domeSmall = dome(tR)
                 val kr = dpR * 0.48f
                 knobShade = android.graphics.RadialGradient(-kr * 0.3f, -kr * 0.4f, kr * 1.4f, lighten(p.dpad, 0.30f), darken(p.dpad, 0.08f), android.graphics.Shader.TileMode.CLAMP)
+                val hr = dpR * 0.36f * 0.78f
+                handleShade = android.graphics.RadialGradient(-hr * 0.35f, -hr * 0.45f, hr * 1.5f, lighten(p.dpad, 0.38f), darken(p.dpad, 0.05f), android.graphics.Shader.TileMode.CLAMP)
                 padShade = android.graphics.LinearGradient(0f, -dpR, 0f, dpR, lighten(p.dpad, 0.16f), darken(p.dpad, 0.10f), android.graphics.Shader.TileMode.CLAMP)
             }
             invalidate()
@@ -663,13 +668,16 @@ class NesActivity : Activity() {
             ink.shader = sheen; c.drawRect(0f, 0f, w, h, ink); ink.shader = null
             if (land) {
                 // Grips: the lower outer corners are shaped like handles.
-                ink.color = 0x26000000
+                // Grips: the outer sides swell into handles that fade in from the top, with no hard edge.
                 val side = bezel.left
-                c.drawRoundRect(-side * 0.4f, h * 0.30f, side * 0.96f, h + side, side * 0.6f, side * 0.6f, ink)
-                c.drawRoundRect(w - side * 0.96f, h * 0.30f, w + side * 0.4f, h + side, side * 0.6f, side * 0.6f, ink)
-                ink.color = 0x14FFFFFF
-                c.drawRoundRect(-side * 0.4f, h * 0.30f, side * 0.96f, h * 0.30f + Theme.dp(2), Theme.dp(1), Theme.dp(1), ink)
-                c.drawRoundRect(w - side * 0.96f, h * 0.30f, w + side * 0.4f, h * 0.30f + Theme.dp(2), Theme.dp(1), Theme.dp(1), ink)
+                for (right in booleanArrayOf(false, true)) {
+                    c.save(); if (right) c.scale(-1f, 1f, w / 2, h / 2)
+                    path.reset(); path.moveTo(0f, h * 0.18f)
+                    path.cubicTo(side * 0.75f, h * 0.24f, side * 0.98f, h * 0.55f, side * 0.86f, h)
+                    path.lineTo(0f, h); path.close()
+                    ink.shader = gripShade; c.drawPath(path, ink); ink.shader = null
+                    c.restore()
+                }
             } else {
                 // Moulded ridge across the top, like the seam of a real shell.
                 val ry = bezel.top - Theme.dp(10)
@@ -813,17 +821,49 @@ class NesActivity : Activity() {
             if (buttons and Pad.DOWN != 0) c.drawRoundRect(cx - arm, cy + arm, cx + arm, cy + dpR, rr, rr, ink)
             if (buttons and Pad.LEFT != 0) c.drawRoundRect(cx - dpR, cy - arm, cx - arm, cy + arm, rr, rr, ink)
             if (buttons and Pad.RIGHT != 0) c.drawRoundRect(cx + arm, cy - arm, cx + dpR, cy + arm, rr, rr, ink)
-            // Centre dimple and moulded arrows
-            ink.color = 0x26000000; c.drawCircle(cx, cy, arm * 0.55f, ink)
-            ink.color = 0x14FFFFFF; c.drawCircle(cx - arm * 0.08f, cy - arm * 0.1f, arm * 0.42f, ink)
+            // Moulded arrows
             for (k in 0..3) {
                 val bit = intArrayOf(Pad.RIGHT, Pad.UP, Pad.LEFT, Pad.DOWN)[k]
                 ink.color = if (buttons and bit != 0) p.button else 0x40FFFFFF
-                val a = k * Math.PI / 2; tri(c, (cx + Math.cos(a) * dpR * 0.70f).toFloat(), (cy - Math.sin(a) * dpR * 0.70f).toFloat(), arm * 0.30f, a)
+                val a = k * Math.PI / 2; tri(c, (cx + Math.cos(a) * dpR * 0.78f).toFloat(), (cy - Math.sin(a) * dpR * 0.78f).toFloat(), arm * 0.26f, a)
             }
             line.strokeWidth = Theme.dp(1); line.color = 0x1AFFFFFF
             c.drawLine(cx - dpR + rr, cy - arm + Theme.dp(1), cx - arm, cy - arm + Theme.dp(1), line)
             c.drawLine(cx - arm + Theme.dp(1), cy - dpR + rr, cx - arm + Theme.dp(1), cy - arm, line)
+            drawHandle(c, p, cx, cy, arm)
+        }
+
+        /**
+         * The handle in the middle of the D-pad: a socket, a short stem that leans the way it is pulled, and a
+         * domed grippy cap that glides back to the centre when let go.
+         */
+        private fun drawHandle(c: Canvas, p: Shell, cx: Float, cy: Float, arm: Float) {
+            val kr = arm * 0.78f; val kx = cx + knX; val ky = cy + knY
+            val pull = (hypot(knX, knY) / (dpR * 0.58f)).coerceIn(0f, 1f)
+            // Socket
+            ink.color = 0x4D000000; c.drawCircle(cx, cy, arm * 0.62f, ink)
+            ink.color = 0x1AFFFFFF; c.drawCircle(cx, cy + Theme.dp(1), arm * 0.50f, ink)
+            ink.color = 0x40000000; c.drawCircle(cx, cy, arm * 0.48f, ink)
+            // Stem: thicker near the socket, drawn as a dark line from the centre to the cap
+            if (pull > 0.02f) {
+                line.strokeWidth = arm * 0.55f; line.color = darken(p.dpad, 0.45f)
+                c.drawLine(cx, cy, kx, ky, line)
+            }
+            // Cap shadow falls further the more it leans
+            ink.color = 0x66000000; c.drawCircle(kx + knX * 0.08f, ky + Theme.dp(3f) + knY * 0.08f, kr * 1.02f, ink)
+            c.save(); c.translate(kx, ky)
+            shade.shader = handleShade; c.drawCircle(0f, 0f, kr, shade); shade.shader = null
+            // Grip: a concave top ring and fine ridges around the rim
+            line.strokeWidth = Theme.dp(1.2f); line.color = 0x33000000; c.drawCircle(0f, 0f, kr * 0.62f, line)
+            line.color = 0x1FFFFFFF; c.drawCircle(-Theme.dp(0.6f), -Theme.dp(0.8f), kr * 0.62f, line)
+            line.strokeWidth = Theme.dp(1); line.color = 0x26000000
+            for (i in 0 until 16) {
+                val a = i * Math.PI / 8; val ca = Math.cos(a).toFloat(); val sa = Math.sin(a).toFloat()
+                c.drawLine(ca * kr * 0.80f, sa * kr * 0.80f, ca * kr * 0.95f, sa * kr * 0.95f, line)
+            }
+            // A small accent dot lights while it is steering
+            if (dirIdx >= 0) { ink.color = p.button; c.drawCircle(0f, 0f, kr * 0.16f, ink) }
+            c.restore()
         }
 
         private fun drawStick(c: Canvas, p: Shell) {
@@ -955,7 +995,14 @@ class NesActivity : Activity() {
             return DIRS[dirIdx]
         }
         private fun dpad(x: Float, y: Float): Int {
-            if (!stick) return dir8(x - dpX, y - dpY, dpR * 0.14f)
+            if (!stick) {
+                // The handle in the middle of the D-pad follows the thumb (up to near the arm ends), so pushing
+                // anywhere on the pad, or grabbing the handle and dragging it, steers the same way.
+                val dx = x - dpX; val dy = y - dpY; val d = hypot(dx, dy); val lim = dpR * 0.58f
+                stickDown = true
+                if (d > lim) { knX = dx / d * lim; knY = dy / d * lim } else { knX = dx; knY = dy }
+                return dir8(dx, dy, dpR * 0.14f)
+            }
             // Stick: the knob follows the thumb up to the rim; the base follows if the thumb goes far past it.
             var dx = x - stX; var dy = y - stY; val d = hypot(dx, dy); val lim = dpR * 0.62f
             if (d > dpR * 1.35f) { val pull = (d - dpR * 1.35f) / d; stX += dx * pull; stY += dy * pull; dx = x - stX; dy = y - stY }
