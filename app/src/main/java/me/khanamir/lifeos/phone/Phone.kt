@@ -95,6 +95,7 @@ object CallCenter {
     private val cb = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) {
             if (state == Call.STATE_ACTIVE) silenced = true
+            if (state == Call.STATE_ACTIVE || state == Call.STATE_DIALING) preferRoute(call)
             service?.let { CallNotify.update(it) }; changed()
         }
         override fun onDetailsChanged(call: Call, details: Call.Details) { changed() }
@@ -161,6 +162,31 @@ object CallCenter {
     val route get() = audio?.route ?: CallAudioState.ROUTE_EARPIECE
     val routes get() = audio?.supportedRouteMask ?: (CallAudioState.ROUTE_EARPIECE or CallAudioState.ROUTE_SPEAKER)
     @Suppress("DEPRECATION")
+    private val routed = java.util.Collections.newSetFromMap(java.util.WeakHashMap<Call, Boolean>())
+    /**
+     * Sends a call to the audio device chosen in Settings → Phone → Start calls on, once per call (you can still
+     * switch during the call). Automatic leaves it to Android.
+     */
+    fun preferRoute(call: Call) {
+        val svc = service ?: return
+        val pr = Prefs.get(svc); val want = pr.phoneRoute
+        if (want == 0 || !routed.add(call)) return
+        main.postDelayed({
+            try {
+                val mask = routes
+                when (want) {
+                    1 -> if (mask and CallAudioState.ROUTE_EARPIECE != 0) setRoute(CallAudioState.ROUTE_EARPIECE)
+                    2 -> setRoute(CallAudioState.ROUTE_SPEAKER)
+                    3 -> if (mask and CallAudioState.ROUTE_BLUETOOTH != 0) {
+                        val devs = try { audio?.supportedBluetoothDevices?.toList() ?: emptyList() } catch (e: Exception) { emptyList() }
+                        @Suppress("MissingPermission")
+                        val d = devs.firstOrNull { pr.phoneBt.isNotBlank() && (try { it.name } catch (e: SecurityException) { null }) == pr.phoneBt }
+                        if (d != null) bluetooth(d) else setRoute(CallAudioState.ROUTE_BLUETOOTH)
+                    }
+                }
+            } catch (e: Exception) {}
+        }, 400)
+    }
     fun setRoute(r: Int) { try { service?.setAudioRoute(r) } catch (e: Exception) {} }
     @Suppress("DEPRECATION")
     fun bluetooth(d: android.bluetooth.BluetoothDevice) { try { service?.requestBluetoothAudio(d) } catch (e: Exception) {} }

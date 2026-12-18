@@ -697,6 +697,16 @@ class SettingsActivity : Activity() {
     }
 
     // LIFE.OS Phone ---------------------------------------------------------------------------
+    /** vivo, OPPO and Xiaomi hide "show on lock screen" and "pop-up windows" in their own permission screens. */
+    private fun lockScreenPerms() {
+        val tries = listOf(
+            Intent().setClassName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.SoftPermissionDetailActivity").putExtra("packagename", packageName),
+            Intent().setClassName("com.iqoo.secure", "com.iqoo.secure.safeguard.SoftPermissionDetailActivity").putExtra("packagename", packageName),
+            Intent("miui.intent.action.APP_PERM_EDITOR").putExtra("extra_pkgname", packageName),
+            Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")))
+        for (i in tries) { try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); Snack.show(root, "Turn on \"Lock screen display\" and \"Pop-up windows\" (or \"Display over other apps\")"); return } catch (e: Exception) {} }
+    }
+
     private fun phone() {
         val P = me.khanamir.lifeos.phone.PhoneRole
         val def = P.isDefault(this)
@@ -715,6 +725,29 @@ class SettingsActivity : Activity() {
         }
         val videoNames = listOf("Off", "While ringing", "Ringing and talking")
         row("Clip on the call screen", videoNames[prefs.phoneVideo.coerceIn(0, 2)], "Which clip plays is set under Caller screen below: random, one for all, or per contact") { choose("Clip on the call screen", videoNames, prefs.phoneVideo) { prefs.phoneVideo = it } }
+        // Where calls start: earpiece, speaker or a Bluetooth device, even when something else is connected.
+        val routeNames = listOf("Automatic", "Phone earpiece", "Speaker", "Bluetooth")
+        row("Start calls on", routeNames[prefs.phoneRoute.coerceIn(0, 3)] + (if (prefs.phoneRoute == 3 && prefs.phoneBt.isNotBlank()) " · " + prefs.phoneBt else ""),
+            "Used for Life Call calls; switch any time during a call. Android keeps a call's mic and speaker on the same device") {
+            val sh = Sheet(root).title("Start calls on", "Android always uses the mic and speaker of the same device in a call (earbuds' mic with earbuds' sound, phone mic with phone or speaker sound)")
+            sh.item("Automatic", "Android decides: earbuds if connected, else the earpiece", checked = prefs.phoneRoute == 0) { prefs.phoneRoute = 0; changed() }
+            sh.item("Phone earpiece", "Phone mic and earpiece, even with earbuds connected", checked = prefs.phoneRoute == 1) { prefs.phoneRoute = 1; changed() }
+            sh.item("Speaker", "Phone mic and loudspeaker", checked = prefs.phoneRoute == 2) { prefs.phoneRoute = 2; changed() }
+            sh.item("Bluetooth, whichever is connected", null, checked = prefs.phoneRoute == 3 && prefs.phoneBt.isBlank()) { prefs.phoneRoute = 3; prefs.phoneBt = ""; changed() }
+            val bonded = try {
+                @Suppress("MissingPermission")
+                (getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.bondedDevices ?: emptySet()).mapNotNull { try { it.name } catch (e: SecurityException) { null } }
+            } catch (e: Exception) { emptyList<String>() }
+            bonded.distinct().sorted().forEach { n -> sh.item(n, "Bluetooth", checked = prefs.phoneRoute == 3 && prefs.phoneBt == n) { prefs.phoneRoute = 3; prefs.phoneBt = n; changed() } }
+            if (bonded.isEmpty()) sh.note("To pick a particular earbud or headset by name, allow Nearby devices for LIFE.OS in Android settings.")
+            sh.show()
+        }
+        // Lock screen: Android 14+ needs "full-screen notifications" allowed, and vivo/OPPO/Xiaomi have their own lock-screen switch.
+        val fsiOk = Build.VERSION.SDK_INT < 34 || getSystemService(android.app.NotificationManager::class.java)?.canUseFullScreenIntent() != false
+        row("Calls on the lock screen", if (fsiOk) "Allowed" else "Tap to allow", if (fsiOk) "If calls still don't show while locked, tap for your phone's own lock-screen and pop-up switches" else "Lets an incoming call fill the screen while the phone is locked") {
+            if (!fsiOk && Build.VERSION.SDK_INT >= 34) startSafely(Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, android.net.Uri.parse("package:$packageName")))
+            else lockScreenPerms()
+        }
         val inNames = listOf("Full screen", "Pop-up at the top")
         row("Calls while you're using the phone", inNames[prefs.phoneIncoming.coerceIn(0, 1)], "Locked or screen off, calls always open full screen") { choose("Calls while you're using the phone", inNames, prefs.phoneIncoming) { prefs.phoneIncoming = it } }
         row("Quick replies", "${me.khanamir.lifeos.phone.Replies.list(this).size}", "Decline a call with a text; Android sends it for you") {

@@ -133,6 +133,10 @@ class Prefs private constructor(ctx: Context) {
     // LIFE.OS Phone (phone/), used once LIFE.OS is the default phone app.
     var phoneSim by s("phoneSim", "")              // "" = ask when there are two SIMs, else a phone account id
     var phoneVideo by i("phoneVideo", 2)           // clip on the call screen: 0 never, 1 while ringing, 2 ringing and talking
+    /** Where LIFE.OS calls start: 0 automatic (Android decides), 1 phone earpiece, 2 speaker, 3 Bluetooth. */
+    var phoneRoute by i("phoneRoute", 0)
+    /** With phoneRoute 3: the Bluetooth device's name to prefer ("" = whichever is connected). */
+    var phoneBt by s("phoneBt", "")
     var phoneIncoming by i("phoneIncoming", 0)     // 0 full screen always, 1 pop-up while you're using the phone
     var phoneBlockHidden by b("phoneBlockHidden", false)
     var phoneBlockUnknown by b("phoneBlockUnknown", false)

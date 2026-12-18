@@ -78,6 +78,11 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Call audio device and lock-screen calls (v2.59)
+
+- **Start calls on** (Settings → Phone): Automatic, Phone earpiece, Speaker, Bluetooth (whichever is connected) or a particular Bluetooth device by name. Life Call calls start there, even with earbuds connected, and you can still switch during the call. Android keeps a call's mic and speaker on the same device (earbuds' mic with earbuds' sound; phone mic with earpiece or speaker), and it doesn't let one app choose devices for other apps' calls (WhatsApp, Teams), so this covers calls made and taken in Life Call.
+- **Calls on the lock screen** (Settings → Phone): shows whether Android lets incoming calls fill the screen while locked; tap to allow it (Android 14+), or to open vivo's own permission screen for "Lock screen display" and "Pop-up windows", which vivo keeps off for apps installed outside its store.
+
 ### Security review (v2.58.1)
 
 - Another app can no longer fake an incoming call to make LIFE.OS show its caller screen: it now checks with the phone that a call is really ringing. The rest of the review is in SECURITY.md.
