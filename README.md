@@ -78,6 +78,15 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Search box: calculator, converter and commands checked (v2.60)
+
+Every example the search box suggests was tested, and the gaps fixed:
+- **Calculator**: "3x4", "15% of 200", "5!" now work; "100 - 18%" gives 82 and "100 + 18%" gives 118 (percent of the number before it, like a shop calculator).
+- **Converter**: spelled-out and plural units ("5 kilometers to miles", "1 litre to ml", "1 hour to min", "10 kmph to mph"), feet and inches ("5'10 to cm", "6 feet to cm"), and area (sq ft, sq m, sq yd/gaj, acres, hectares). Answers are rounded to 4 decimals (3.1069 mi, not 3.10685596119).
+- **Money** ("100 usd to inr", "50 aed in inr") needs today's rate, so it offers a one-tap web search instead of a made-up number.
+- **Timer and alarm**: "timer 2 hours", "timer 1.5h", "timer 1 hour 30 min", "timer 45 seconds", "alarm noon", "alarm midnight".
+- **Web search, define and "Search elsewhere"** now open in your default browser; before, they needed the Google app and could do nothing without it.
+
 ### Call audio device and lock-screen calls (v2.59)
 
 - **Start calls on** (Settings → Phone): Automatic, Phone earpiece, Speaker, Bluetooth (whichever is connected) or a particular Bluetooth device by name. Life Call calls start there, even with earbuds connected, and you can still switch during the call. Android keeps a call's mic and speaker on the same device (earbuds' mic with earbuds' sound; phone mic with earpiece or speaker), and it doesn't let one app choose devices for other apps' calls (WhatsApp, Teams), so this covers calls made and taken in Life Call.

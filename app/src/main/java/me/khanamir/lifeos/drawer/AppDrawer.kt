@@ -306,7 +306,7 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
         r.run?.let { if (r.closeAfter) close(); it(); return }
         close(); if (r.intent != null) cb.startSafely(r.intent) else runAction(r.action)
     }
-    private fun web(q: String) { close(); cb.startSafely(Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, q)) }
+    private fun web(q: String) { close(); cb.startSafely(me.khanamir.lifeos.search.Commands.webSearch(q)) }
     private fun copy(v: String) {
         context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("result", v.replace(",", "")))
         me.khanamir.lifeos.ui.Snack.show(this, "Copied $v")

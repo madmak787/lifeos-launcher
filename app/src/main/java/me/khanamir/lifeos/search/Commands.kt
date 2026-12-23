@@ -36,6 +36,8 @@ object Commands {
     )
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+    /** A web search that opens in your default browser. (Android's "web search" action needs the Google app, which not every phone has.) */
+    fun webSearch(q: String) = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=${enc(q)}"))
     private fun cmd(title: String, detail: String, intent: Intent? = null, run: (() -> Unit)? = null) = Search.Result.Command(title, detail, intent, -1, run, closeAfter = true)
 
     /** Commands for this text, best first. say() shows a short confirmation. */
@@ -45,6 +47,11 @@ object Commands {
         val rest = if (sp < 0) "" else q.substring(sp + 1).trim()
         val p = Prefs.get(ctx)
         // While only a verb is typed, show what it does.
+        // Money needs today's rates, so it goes to a web search: "100 usd to inr", "50 aed in inr".
+        Regex("(?i)^([\\d.,]+)\\s*(usd|inr|eur|gbp|aed|sar|qar|kwd|omr|bhd|jpy|cny|aud|cad|sgd|chf|rs|dollars?|rupees?|euros?|dirhams?|riyals?)\\s+(?:to|in|into)\\s+([a-z]+)$").find(q)?.let { m ->
+            return listOf(cmd("Convert ${m.groupValues[1]} ${m.groupValues[2].uppercase(Locale.ROOT)} to ${m.groupValues[3].uppercase(Locale.ROOT)}", "Today's rate, web search",
+                webSearch(q)))
+        }
         if (rest.isEmpty()) return HINTS.filter { it.verb.startsWith(verb) && verb.length >= 2 }.take(3).map { h -> cmd(h.what, "Try: ${h.example}") { say("Type: ${h.example}") } }
         return when (verb) {
             "note", "n" -> listOf(cmd("Save note: $rest", "Notes") { Notebook.add(ctx, rest); say("Saved to Notes") })
@@ -82,8 +89,8 @@ object Commands {
                 listOf(cmd("Jobs: $kw" + (place?.let { " · $it" } ?: ""), "LinkedIn, last 7 days", Intent(Intent.ACTION_VIEW, Uri.parse(url))))
             }
             "map", "maps", "go", "nav" -> listOf(cmd("Map: $rest", "Your maps app", Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${enc(rest.removePrefix("to ").trim())}"))))
-            "g", "google", "web", "search" -> listOf(cmd("Search the web: $rest", "Browser", Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY, rest)))
-            "define", "meaning" -> listOf(cmd("Define \"$rest\"", "Web", Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY, "define $rest")))
+            "g", "google", "web", "search" -> listOf(cmd("Search the web: $rest", "Browser", webSearch(rest)))
+            "define", "meaning" -> listOf(cmd("Define \"$rest\"", "Web", webSearch("define $rest")))
             "snake", "groove" -> listOf(cmd("Music visualizer", "Lock and show") { action(Actions.SNAKE) })
             "fm", "radio" -> {
                 val b = if (rest.isBlank()) null else me.khanamir.lifeos.media.IndiaFM.findBrand(rest)
@@ -125,7 +132,12 @@ object Commands {
 
     /** "25", "25m", "90s", "1h", "1h30", "1:30" (h:m) → seconds. */
     fun duration(s0: String): Int? {
-        val s = s0.lowercase(Locale.ROOT).replace(" ", "")
+        var s = s0.lowercase(Locale.ROOT)
+            .replace(Regex("\\b(hours|hour|hrs|hr)\\b"), "h").replace(Regex("\\b(minutes|minute|mins)\\b"), "m").replace(Regex("\\b(seconds|second)\\b"), "s")
+            .replace(" ", "")
+        // "1.5h" / "2.5m"
+        Regex("^(\\d+\\.\\d+)(h|m)$").find(s)?.let { val v = it.groupValues[1].toDouble() * (if (it.groupValues[2] == "h") 3600 else 60); return v.toInt().takeIf { t -> t in 1..86_400 } }
+        s = s.replace("hand", "h")
         Regex("^(\\d+):(\\d{1,2})$").find(s)?.let { return it.groupValues[1].toInt() * 3600 + it.groupValues[2].toInt() * 60 }
         Regex("^(\\d+)(?:s|sec|secs)$").find(s)?.let { val v = it.groupValues[1].toInt(); return if (v in 1..86_400) v else null }
         val m = Regex("^(?:(\\d+)h)?(?:(\\d+)(?:m|min|mins)?)?(?:(\\d+)s)?$").find(s) ?: return null
@@ -136,6 +148,8 @@ object Commands {
     /** "6", "6:30", "630", "6pm", "6:30 pm", "18:45" → hour, minute. */
     fun clock(s0: String): Pair<Int, Int>? {
         val s = s0.lowercase(Locale.ROOT).replace(" ", "").replace(".", ":")
+        if (s == "noon") return 12 to 0
+        if (s == "midnight") return 0 to 0
         val m = Regex("^(\\d{1,2})(?::?(\\d{2}))?(am|pm)?$").find(s) ?: return null
         var h = m.groupValues[1].toInt(); val mi = m.groupValues[2].toIntOrNull() ?: 0; val ap = m.groupValues[3]
         if (ap == "pm" && h < 12) h += 12; if (ap == "am" && h == 12) h = 0

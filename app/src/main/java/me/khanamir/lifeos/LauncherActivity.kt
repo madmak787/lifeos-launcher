@@ -989,6 +989,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "Smarter search box" to "15% of 200, 5'10 to cm, 5 kilometers to miles, timer 1.5h, alarm noon, and web searches open in your browser",
             "Call audio device" to "Settings → Phone → Start calls on: earpiece, speaker or a chosen Bluetooth device; plus a lock-screen calls check",
             "Wallpaper smoothness" to "Choose Smooth, Balanced or Battery saver frame rates for the live wallpaper; the app is 1.4 MB smaller",
             "D-pad handle" to "Drag the handle in the middle of the D-pad in any direction to steer; it glides back when you let go",
