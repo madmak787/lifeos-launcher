@@ -57,6 +57,7 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
     private val prefs = Prefs.get(ctx)
     private val field = EditText(ctx)
     private val tabsRow = LinearLayout(ctx)
+    private val pills = me.khanamir.lifeos.ui.PillTabs(ctx) { n -> tab = n; rebuild(); list.setSelection(0) }
     private val tabsScroll = HorizontalScrollView(ctx)
     private val list = ListView(ctx)
     private val scroller = FastScroller(ctx) { letter -> jumpTo(letter) }
@@ -205,15 +206,9 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
             if (repo.privateProfile() != null) names.add("Private")
         }
         if (tab !in names) tab = names.first()
-        names.forEach { n ->
-            val sel = n == tab
-            tabsRow.addView(TextView(context).apply {
-                Theme.style(this, if (sel) p.onAccent else p.text1, 14f, Type.medium); text = n; gravity = Gravity.CENTER
-                setPadding(Theme.dpi(16), 0, Theme.dpi(16), 0)
-                background = if (sel) roundBg(p.accent, 20f) else roundBg(p.surface2, 20f)
-                setOnClickListener { tab = n; buildTabs(); rebuild(); list.setSelection(0) }
-            }, LinearLayout.LayoutParams(-2, Theme.dpi(36)).apply { rightMargin = Theme.dpi(8); topMargin = Theme.dpi(8) })
-        }
+        // One pill glides between the tabs (the row is kept so the glide carries on across rebuilds).
+        pills.set(names, tab)
+        tabsRow.addView(pills, LinearLayout.LayoutParams(-2, Theme.dpi(44)))
     }
 
     private fun filtered(): List<AppEntry> {

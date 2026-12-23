@@ -143,6 +143,13 @@ class Sheet(from: ViewGroup) {
         return this
     }
 
+    /** Hold to confirm, for things that can't be undone: the sheet closes and [action] runs once the fill completes. */
+    fun hold(label: String, action: () -> Unit): Sheet {
+        val b = HoldButton(ctx, label, onHint = { android.widget.Toast.makeText(ctx, "Press and hold to confirm", android.widget.Toast.LENGTH_SHORT).show() }) { dismiss(); action() }
+        body.addView(b, LinearLayout.LayoutParams(-1, Theme.dpi(48)).apply { topMargin = Theme.dpi(12); bottomMargin = Theme.dpi(4) })
+        return this
+    }
+
     fun onDismiss(l: () -> Unit): Sheet { onDismiss = l; return this }
 
     fun show(): Sheet {

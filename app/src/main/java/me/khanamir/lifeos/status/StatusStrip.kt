@@ -74,6 +74,35 @@ class StatusStrip(ctx: Context, private val onPull: () -> Unit, private val onLi
         invalidate()
     }
 
+    // Battery buddy: a character beside the battery that reacts to it (resting when low, waving or lively while
+    // charging, otherwise idling). Decoded small, only while the bar is on screen.
+    private var buddy: android.graphics.drawable.Drawable? = null; private var buddyKey = ""
+    private fun buddyClip(id: String): String {
+        val low = battery in 0..15 && !charging
+        val res = resources; val pkg = context.packageName
+        fun has(n: String) = res.getIdentifier("pal_${id}_$n", "raw", pkg) != 0
+        return when { low && has("sit") -> "sit"; charging && has("wave") -> "wave"; charging && has("run") -> "run"; else -> "idle" }
+    }
+    private fun loadBuddy() {
+        val id = me.khanamir.lifeos.data.Prefs.get(context).statusBuddy
+        if (id.isBlank()) { (buddy as? android.graphics.drawable.AnimatedImageDrawable)?.stop(); buddy = null; buddyKey = ""; return }
+        val clip = buddyClip(id); val key = "$id/$clip"
+        if (key == buddyKey) return
+        val rid = resources.getIdentifier("pal_${id}_$clip", "raw", context.packageName); if (rid == 0) return
+        (buddy as? android.graphics.drawable.AnimatedImageDrawable)?.stop()
+        buddy = try {
+            val px = (height.takeIf { it > 0 } ?: Theme.dpi(32)) * 2
+            android.graphics.ImageDecoder.decodeDrawable(android.graphics.ImageDecoder.createSource(resources, rid)) { d, _, _ -> d.setTargetSize(px, px) }
+                .also { d -> (d as? android.graphics.drawable.AnimatedImageDrawable)?.let { it.repeatCount = android.graphics.drawable.AnimatedImageDrawable.REPEAT_INFINITE; it.callback = this; it.start() } }
+        } catch (e: Exception) { null }
+        buddyKey = key
+    }
+    override fun verifyDrawable(who: android.graphics.drawable.Drawable) = who === buddy || super.verifyDrawable(who)
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        (buddy as? android.graphics.drawable.AnimatedImageDrawable)?.let { if (isVisible) it.start() else it.stop() }
+    }
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         context.registerReceiver(batt, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -88,6 +117,7 @@ class StatusStrip(ctx: Context, private val onPull: () -> Unit, private val onLi
         try { context.unregisterReceiver(batt); context.unregisterReceiver(tick) } catch (_: Exception) {}
         try { cm?.unregisterNetworkCallback(net) } catch (_: Exception) {}
         SignalService.removeListener(sig)
+        (buddy as? android.graphics.drawable.AnimatedImageDrawable)?.stop(); buddy = null; buddyKey = ""
         super.onDetachedFromWindow()
     }
 
@@ -151,6 +181,13 @@ class StatusStrip(ctx: Context, private val onPull: () -> Unit, private val onLi
             c.save(); c.clipRect(batFill); batNum.color = if (Theme.luminance(col) > 0.5) 0xFF101114.toInt() else 0xFFFFFFFF.toInt(); c.drawText(t, batR.centerX(), ty, batNum); c.restore()
             c.save(); c.clipRect(batFill.right, batR.top, batR.right, batR.bottom); batNum.color = fg; c.drawText(t, batR.centerX(), ty, batNum); c.restore()
             r = batR.left - Theme.dp(8)
+            loadBuddy()
+            buddy?.let { d ->
+                // The buddy stands just left of the battery, as tall as the bar.
+                val sz = height.toFloat(); val l = r - sz + Theme.dp(4)
+                d.setBounds(l.toInt(), 0, (l + sz).toInt(), height); d.draw(c)
+                r = l - Theme.dp(4)
+            }
         }
         if (wifi) { Glyphs.draw(c, Glyphs.WIFI, r - Theme.dp(9), cy, Theme.dp(16), fg); r -= Theme.dp(22) }
         if (cell) { Glyphs.draw(c, Glyphs.CELL, r - Theme.dp(9), cy, Theme.dp(16), fg) }

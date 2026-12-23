@@ -78,6 +78,14 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Moving controls and a battery buddy (v2.62)
+
+- **Switches that squash**: every on/off row in Settings now has a switch; the knob stretches as it slides and squashes as it lands, and the page updates once it has landed.
+- **Hold to confirm** for things that can't be undone: deleting a conversation, clearing call history, resetting folders and resetting the home layout. A fill runs across while you hold and drains back if you let go; a quick tap only tells you to hold.
+- **Gliding tabs** in the app drawer (All, New, Social…): one pill slides to the tab you pick, stretching a little as it travels; labels change colour as it passes, and the tab under your finger leans toward it.
+- **Battery buddy** (Settings → Status bar, with the LIFE.OS bar): one of your characters stands beside the battery. It rests when the battery is low, waves or livens up while charging, and idles otherwise. It moves only while the home screen is showing.
+- **Status bar size**: bar height (26 to 44 dp) and side margins (8 to 24 dp), for rounded screen corners or a bigger buddy.
+
 ### Seven new themes and the Planner (v2.61)
 
 - **Themes** (Settings → Look → Theme, each with a one-line description), each with its own accent unless you pick one: **Ember** (soft charcoal and orange, like moulded rubber controls), **Cloud** (pale blue-grey with coral), **Aurora** (night blue with amber), **Garden** (warm cream with leaf green), **Blush** (blush paper with rose, like a magazine planner), **Sage** (grey-green with fresh sage) and **Midnight** (navy with periwinkle). On light themes the accent is deepened until it reads clearly.

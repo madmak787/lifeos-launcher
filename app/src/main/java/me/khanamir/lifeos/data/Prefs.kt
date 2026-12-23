@@ -104,7 +104,12 @@ class Prefs private constructor(ctx: Context) {
     var ccV2 by b("ccV2", false)
     var snakeLockV2 by b("snakeLockV2", false)
     var extrasToTiles by b("extrasToTiles", false)
-    var plannerTile by b("plannerTile", false)   // Planner button added to Notifications once
+    var plannerTile by b("plannerTile", false)
+    /** Battery buddy: a character beside the battery in the LIFE.OS status bar ("" = none, else a pal id like "knight"). */
+    var statusBuddy by s("statusBuddy", "")
+    /** LIFE.OS status bar: height and side margins in dp. */
+    var statusHeight by i("statusHeight", 32)
+    var statusMargin by i("statusMargin", 12)   // Planner button added to Notifications once
     var intruder by b("intruder", false)   // intruder photo on wrong unlock attempts (off unless turned on)   // Play / Characters buttons added to Notifications once
     var snakeButton by s("snakeButton", "open")   // Snake button: "open" (snake on screen, no lock) or "lock" (locks the phone and shows it over the lock screen)   // v2.43.3: automatic snake-on-lock switched off once; you turn it on if you want it
     var ccSliders by b("ccSliders", true)

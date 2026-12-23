@@ -386,8 +386,8 @@ class ThreadActivity : Activity() {
             if (!c.group && me.khanamir.lifeos.phone.Blocks.can(this)) s.item("Block ${c.name}", "No calls or texts from them", danger = true, glyph = Glyphs.LOCK) { me.khanamir.lifeos.phone.Blocks.block(this, c.primary); Snack.show(root, "Blocked") }
             if (!c.group && !c.business && PhoneBook.lookup(this, c.primary) == null) s.item("Add to contacts", glyph = Glyphs.PLUS) { me.khanamir.lifeos.phone.Dial.addContact(this, c.primary) }
             if (SmsRole.isDefault(this)) s.item("Delete conversation", danger = true, glyph = Glyphs.TRASH) {
-                Sheet(root).title("Delete this conversation?", "All ${c.count} messages are removed from this phone.").button("Cancel") { Sheet.back(root) }
-                    .button("Delete", primary = true) { Sheet.back(root); SmsStore.async({ SmsStore.deleteThreads(this, c.threads) }) { refreshInbox(); finish() } }.show() }
+                Sheet(root).title("Delete this conversation?", "All ${c.count} messages are removed from this phone.")
+                    .hold("Hold to delete") { SmsStore.async({ SmsStore.deleteThreads(this, c.threads) }) { refreshInbox(); finish() } }.button("Cancel") { Sheet.back(root) }.show() }
         }
         s.show()
     }

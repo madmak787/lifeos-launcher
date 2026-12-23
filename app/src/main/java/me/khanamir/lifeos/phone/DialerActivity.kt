@@ -395,7 +395,7 @@ class DialerActivity : Activity() {
         s.item("Create contact", glyph = Glyphs.PLUS) { Dial.newContact(this) }
         if (PhoneRole.has(this, Manifest.permission.WRITE_CALL_LOG)) s.item("Clear call history", danger = true) {
             Sheet(root).title("Clear all call history?", "Removes every call from your recents. This can't be undone.")
-                .button("Cancel") { Sheet.back(root) }.button("Clear", primary = true) { Sheet.back(root); PhoneBook.async({ PhoneBook.clearLog(this) }) { load() } }.show() }
+                .hold("Hold to clear") { PhoneBook.async({ PhoneBook.clearLog(this) }) { load() } }.button("Cancel") { Sheet.back(root) }.show() }
         s.show()
     }
 

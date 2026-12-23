@@ -419,7 +419,8 @@ class AppLibrary(ctx: Context, private val cb: HomeCallbacks) : FrameLayout(ctx)
                 val c = Sheet(this).title("Folder size")
                 listOf("Compact, 4 across", "Medium, 3 across", "Large, 2 across").forEachIndexed { i, n -> c.item(n, checked = i == prefs.librarySize) { prefs.librarySize = i; render() } }
                 c.show() }
-            .item("Reset folders", "Undo renames, custom folders and moves", danger = true) { Library.resetAll(context); render() }
+            .item("Reset folders", "Undo renames, custom folders and moves", danger = true) {
+                Sheet(this).title("Reset folders?", "Renames, custom folders and moves are undone").hold("Hold to reset") { Library.resetAll(context); render() }.show() }
             .show()
     }
 }

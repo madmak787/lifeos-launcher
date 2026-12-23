@@ -391,8 +391,8 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         icons.clear(); homeBox.removeAllViews(); listHome = null; statusStrip = null; indicator = null
         layout.prune { repo.find(it) != null }
         if (prefs.statusBar == 1) {
-            statusStrip = StatusStrip(this, { expandShade() }, { s -> openLive(s) }).apply { setPadding(Theme.dpi(12), 0, Theme.dpi(12), 0) }
-            homeBox.addView(statusStrip, LinearLayout.LayoutParams(-1, Theme.dpi(32)))
+            statusStrip = StatusStrip(this, { expandShade() }, { s -> openLive(s) }).apply { setPadding(Theme.dpi(prefs.statusMargin), 0, Theme.dpi(prefs.statusMargin), 0) }
+            homeBox.addView(statusStrip, LinearLayout.LayoutParams(-1, Theme.dpi(prefs.statusHeight.coerceIn(24, 48))))
         } else if (prefs.statusBar == 2) homeBox.addView(View(this), LinearLayout.LayoutParams(-1, Theme.dpi(8)))
         if (prefs.homeMode != 0) { buildListHome(); return }
 
@@ -994,6 +994,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "Battery buddy" to "A character beside your battery, switches that squash, gliding drawer tabs and hold-to-confirm for deletes",
             "Planner and new themes" to "A Planner page in Notifications (score, Top 3, habits, water, mood, tree, savings, reading, goals) and 7 themes: Ember, Cloud, Aurora, Garden, Blush, Sage, Midnight",
             "Smarter search box" to "15% of 200, 5'10 to cm, 5 kilometers to miles, timer 1.5h, alarm noon, and web searches open in your browser",
             "Call audio device" to "Settings → Phone → Start calls on: earpiece, speaker or a chosen Bluetooth device; plus a lock-screen calls check",

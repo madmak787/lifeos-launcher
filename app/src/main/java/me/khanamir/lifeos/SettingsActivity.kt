@@ -185,7 +185,7 @@ class SettingsActivity : Activity() {
         list.addView(group, LinearLayout.LayoutParams(-1, -2))
     }
 
-    private fun row(label: String, value: String? = null, desc: String? = null, danger: Boolean = false, onTap: (() -> Unit)?) {
+    private fun row(label: String, value: String? = null, desc: String? = null, danger: Boolean = false, switch: Boolean? = null, onTap: (() -> Unit)?) {
         if (query.isNotEmpty()) {
             if (!sectionMatches && !label.contains(query, true) && desc?.contains(query, true) != true) return
             pendingHead?.let { (n, k, no) -> head(n, k, no); pendingHead = null }
@@ -199,13 +199,18 @@ class SettingsActivity : Activity() {
         }
         val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         line.addView(TextView(this).apply { Theme.style(this, if (danger) p.danger else p.text1, 16f); text = label }, LinearLayout.LayoutParams(0, -2, 1f))
-        value?.let { line.addView(TextView(this).apply { Theme.style(this, p.text2, 14f); text = it; gravity = Gravity.END }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = Theme.dpi(12) }) }
+        if (switch != null) {
+            // On/off rows show a switch that slides (and squashes as it lands) before the page updates.
+            val sw = me.khanamir.lifeos.ui.SquashSwitch(this, switch)
+            line.addView(sw, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = Theme.dpi(12) })
+            if (onTap != null) r.setOnClickListener { sw.flip(!switch) { onTap() } }
+        } else value?.let { line.addView(TextView(this).apply { Theme.style(this, p.text2, 14f); text = it; gravity = Gravity.END }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = Theme.dpi(12) }) }
         r.addView(line)
         desc?.let { r.addView(TextView(this).apply { Theme.style(this, p.text3, 13f); text = it; setLineSpacing(Theme.dp(3), 1f); setPadding(0, Theme.dpi(4), 0, 0) }) }
         g.addView(r)
     }
 
-    private fun toggle(label: String, on: Boolean, desc: String? = null, set: (Boolean) -> Unit) = row(label, if (on) "On" else "Off", desc) { set(!on); changed() }
+    private fun toggle(label: String, on: Boolean, desc: String? = null, set: (Boolean) -> Unit) = row(label, if (on) "On" else "Off", desc, switch = on) { set(!on); changed() }
 
     /** Tones of one kind: tap to hear, then Use to make it the phone's default. */
     private fun tonePicker(kind: me.khanamir.lifeos.sound.Tones.Kind) {
@@ -280,7 +285,7 @@ class SettingsActivity : Activity() {
         toggle("Unlocking needs fingerprint or PIN", prefs.lockNeedsAuth) { prefs.lockNeedsAuth = it }
         toggle("Add new apps to home", prefs.autoAddNew) { prefs.autoAddNew = it }
         row("Reset home layout", null, "Pages, widgets and dock go back to the default", danger = true) {
-            Sheet(root).title("Reset home layout?").item("Reset", danger = true) { LayoutStore.clear(this); prefs.layoutVersion = 0; changed() }.item("Cancel") {}.show() }
+            Sheet(root).title("Reset home layout?", "Pages, widgets and dock go back to the default").hold("Hold to reset") { LayoutStore.clear(this); prefs.layoutVersion = 0; changed() }.item("Cancel") {}.show() }
 
         section("Look", key = "look")
         row("Quick looks", me.khanamir.lifeos.data.Looks.current(this) ?: "Custom", "Monk, Hacker, Studio or LIFE.OS: theme, font, corners, icons and badges in one tap. Layout untouched") {
@@ -371,6 +376,19 @@ class SettingsActivity : Activity() {
         section("Notifications and status bar")
         row("Status bar", listOf("Android's", "LIFE.OS bar", "Hidden")[prefs.statusBar], "LIFE.OS bar shows time, notification icons, Wi-Fi, mobile data and battery; pull it down for Android's shade") {
             choose("Status bar", listOf("Android's", "LIFE.OS bar", "Hidden"), prefs.statusBar) { prefs.statusBar = it } }
+        if (prefs.statusBar == 1) {
+            val pals = listOf("knight", "mage", "rogue", "barbarian", "skeleton", "robot", "bot", "fox", "cubey")
+            row("Battery buddy", prefs.statusBuddy.ifBlank { "None" }.replaceFirstChar { it.uppercase() }, "A character beside the battery: rests when it's low, livens up while charging") {
+                val sh = Sheet(root).title("Battery buddy", "Shown on the home screen's LIFE.OS bar")
+                sh.item("None", checked = prefs.statusBuddy.isBlank()) { prefs.statusBuddy = ""; changed() }
+                pals.forEach { id -> sh.item(id.replaceFirstChar { it.uppercase() }, checked = prefs.statusBuddy == id) { prefs.statusBuddy = id; changed() } }
+                sh.show()
+            }
+            row("Bar height", "${prefs.statusHeight} dp", "Taller gives the buddy more room") {
+                choose("Bar height", listOf("Slim (26 dp)", "Normal (32 dp)", "Tall (38 dp)", "Extra tall (44 dp)"), listOf(26, 32, 38, 44).indexOf(prefs.statusHeight).coerceAtLeast(1)) { prefs.statusHeight = listOf(26, 32, 38, 44)[it] } }
+            row("Side margins", "${prefs.statusMargin} dp", "Space at the left and right edges, for rounded screen corners") {
+                choose("Side margins", listOf("Tight (8 dp)", "Normal (12 dp)", "Roomy (16 dp)", "Wide (24 dp)"), listOf(8, 12, 16, 24).indexOf(prefs.statusMargin).coerceAtLeast(1)) { prefs.statusMargin = listOf(8, 12, 16, 24)[it] } }
+        }
         val nOn = SignalService.isEnabled(this)
         row("Notification access", if (nOn) "Allowed" else "Off", "For the notification panel, badges, list-home previews and media controls") {
             startSafely(if (Build.VERSION.SDK_INT >= 30) Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, SignalService.component(this).flattenToString()) else Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
