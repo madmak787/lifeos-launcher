@@ -291,7 +291,11 @@ class SettingsActivity : Activity() {
         }
         val lbs = listOf("Off", "Soft glow over your wallpaper", "Replace the wallpaper")
         row("Living background", lbs[prefs.livingBg.coerceIn(0, 2)], "Slow-drifting colour that follows the time of day (dawn, day, golden hour, night) and breathes with your music") { choose("Living background", lbs, prefs.livingBg) { prefs.livingBg = it } }
-        row("Theme", Theme.PRESETS[prefs.theme]) { choose("Theme", Theme.PRESETS.toList(), prefs.theme) { prefs.theme = it } }
+        row("Theme", Theme.PRESETS[prefs.theme.coerceIn(0, Theme.PRESETS.size - 1)], Theme.PRESET_BLURBS[prefs.theme.coerceIn(0, Theme.PRESETS.size - 1)]) {
+            val sh = Sheet(root).title("Theme", "The newer themes bring their own accent; pick another under Accent if you like")
+            Theme.PRESETS.forEachIndexed { i, n -> sh.item(n, Theme.PRESET_BLURBS[i], checked = i == prefs.theme) { prefs.theme = i; changed() } }
+            sh.show()
+        }
         toggle("Colours from wallpaper", prefs.wallpaperColors, "Material You on Android 12 and later; otherwise the wallpaper's main colour") { prefs.wallpaperColors = it }
         row("Accent", Theme.ACCENT_NAMES[prefs.accent.coerceIn(0, Theme.ACCENT_NAMES.size - 1)], "Used across LIFE.OS: buttons, highlights, rings, wallpapers and widgets") {
             choose("Accent", Theme.ACCENT_NAMES.toList(), prefs.accent) { prefs.accent = it; if (it == Theme.CUSTOM) pickColour() } }

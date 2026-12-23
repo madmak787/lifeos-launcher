@@ -127,6 +127,11 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
             listOf("pals", "play").forEach { if (it !in t) t.add(at.coerceAtMost(t.size), it) }
             prefs.ccTiles = t.joinToString(","); prefs.extrasToTiles = true
         }
+        if (!prefs.plannerTile) {
+            val t = prefs.ccTiles.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+            if ("planner" !in t) t.add(((t.indexOf("pals") + 1).takeIf { it > 0 } ?: t.size).coerceAtMost(t.size), "planner")
+            prefs.ccTiles = t.joinToString(","); prefs.plannerTile = true
+        }
         awm = AppWidgetManager.getInstance(this); widgetHost = AppWidgetHost(this, HOST_ID)
         rev = prefs.rev
         HomeStyle.onWallpaper = prefs.wallpaper
@@ -989,6 +994,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "Planner and new themes" to "A Planner page in Notifications (score, Top 3, habits, water, mood, tree, savings, reading, goals) and 7 themes: Ember, Cloud, Aurora, Garden, Blush, Sage, Midnight",
             "Smarter search box" to "15% of 200, 5'10 to cm, 5 kilometers to miles, timer 1.5h, alarm noon, and web searches open in your browser",
             "Call audio device" to "Settings → Phone → Start calls on: earpiece, speaker or a chosen Bluetooth device; plus a lock-screen calls check",
             "Wallpaper smoothness" to "Choose Smooth, Balanced or Battery saver frame rates for the live wallpaper; the app is 1.4 MB smaller",

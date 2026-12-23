@@ -64,3 +64,11 @@ class PalsActivity : ExtraScreen() {
     override fun onResume() { super.onResume(); pals?.visibleNow = true }
     override fun onPause() { super.onPause(); pals?.visibleNow = false }
 }
+
+/** Planner: your day and year on one page (score, Top 3, habits, water, mood, tree, savings, reading, journal, goals). */
+class PlannerActivity : ExtraScreen() {
+    private var page: me.khanamir.lifeos.planner.PlannerPage? = null
+    override fun page(): View = me.khanamir.lifeos.planner.PlannerPage(this).also { page = it }
+    override fun onResume() { super.onResume(); page?.shown = true }
+    override fun onPause() { super.onPause(); page?.shown = false }
+}

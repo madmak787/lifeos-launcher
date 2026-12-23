@@ -37,7 +37,15 @@ object Theme {
     var scaled = 3f; private set
     var radiusScale = 1f; private set
 
-    val PRESETS = arrayOf("Follow system", "Graphite", "Paper", "AMOLED", "Signal")
+    val PRESETS = arrayOf("Follow system", "Graphite", "Paper", "AMOLED", "Signal", "Ember", "Cloud", "Aurora", "Garden", "Blush", "Sage", "Midnight")
+    /** One line on each theme, for the theme picker. */
+    val PRESET_BLURBS = arrayOf("Graphite at night, Paper by day", "Neutral dark grey", "Bright light grey", "True black", "Teal-dark with mint",
+        "Soft charcoal with an orange glow, like moulded rubber controls", "Pale blue-grey with coral, soft and airy",
+        "Deep night blue with warm amber, like northern lights", "Warm cream with leaf green, cosy and calm",
+        "Blush paper with rose, like a magazine", "Grey-green with fresh sage", "Navy with periwinkle, a night dashboard")
+    /** Each newer theme comes with its own accent, used unless you pick another. */
+    private val PRESET_ACCENT = mapOf(5 to 0xFFF2643C.toInt(), 6 to 0xFFE0503A.toInt(), 7 to 0xFFF5A04A.toInt(), 8 to 0xFF4E8A4A.toInt(),
+        9 to 0xFFC4506A.toInt(), 10 to 0xFFA9D18E.toInt(), 11 to 0xFF8C9BFF.toInt())
     val ACCENTS = intArrayOf(0, 0xFF3DDCB4.toInt(), 0xFF7AA7FF.toInt(), 0xFFF2B24C.toInt(), 0xFFF07B6B.toInt(),
         0xFFAE96F7.toInt(), 0xFFB7D96B.toInt(), 0xFFE9E7E2.toInt())
     val ACCENT_NAMES = arrayOf("From wallpaper", "Mint", "Blue", "Amber", "Coral", "Violet", "Lime", "Chalk", "Your colour")
@@ -82,10 +90,11 @@ object Theme {
             pr.accent == CUSTOM -> pr.accentCustom or 0xFF000000.toInt()
             pr.accent in 1 until ACCENTS.size -> ACCENTS[pr.accent]
             preset == 4 -> ACCENTS[1]
+            preset in PRESET_ACCENT -> PRESET_ACCENT.getValue(preset)
             seed != null -> accentFrom(seed, preset != 2)
             else -> ACCENTS[1]
         }
-        p = build(preset, accent, if (pr.wallpaperColors && preset != 3) seed else null)
+        p = build(preset, accent, if (pr.wallpaperColors && preset in 1..2) seed else null)
     }
 
     /** Material You accent on Android 12+, else the wallpaper's primary colour. */
@@ -123,9 +132,25 @@ object Theme {
                 Palette(true, t(0.055f), t(0.085f), t(0.115f), t(0.15f),
                     0x1AFFFFFF, 0x2EFFFFFF, 0xFFE6EFEC.toInt(), 0xFF9BABA7.toInt(), 0xFF64736F.toInt(), a, onColor(a), withAlpha(a, 0.16f), danger)
             }
+            5 -> dark(0xFF1E1F23, 0xFF26272C, 0xFF2D2E34, 0xFF35363D, 0xFFECECEE, 0xFFA3A4AA, 0xFF6D6E75, accent, danger)
+            6 -> light(0xFFE6EAF0, 0xFFF1F4F8, 0xFFDDE2EA, 0xFFD2D8E2, 0xFF1C2230, 0xFF545C6C, 0xFF7E8696, accent)
+            7 -> dark(0xFF0C1424, 0xFF14203A, 0xFF1B2947, 0xFF233356, 0xFFEAF0FA, 0xFFA2B0C8, 0xFF6C7A94, accent, danger)
+            8 -> light(0xFFF6F1E7, 0xFFFFFCF6, 0xFFEFE8DA, 0xFFE5DCCB, 0xFF2A2A22, 0xFF5B5A4E, 0xFF858374, accent)
+            9 -> light(0xFFF7EDEA, 0xFFFFF8F6, 0xFFF1E2DE, 0xFFE8D3CE, 0xFF2B1E1E, 0xFF665250, 0xFF927D7A, accent)
+            10 -> dark(0xFF1B2120, 0xFF232B29, 0xFF2B3432, 0xFF343E3B, 0xFFE8EEEA, 0xFFA3AFAA, 0xFF6E7A75, accent, danger)
+            11 -> dark(0xFF0E1022, 0xFF161936, 0xFF1D2144, 0xFF262A54, 0xFFECEEFB, 0xFFA3A7C8, 0xFF6E7294, accent, danger)
             else -> Palette(true, n(0.07f), n(0.105f), n(0.135f), n(0.17f),
                 0x1AFFFFFF, 0x2EFFFFFF, 0xFFECEDEF.toInt(), 0xFFA6A8AD.toInt(), 0xFF6E7177.toInt(), accent, onColor(accent), withAlpha(accent, 0.16f), danger)
         }
+    }
+
+    private fun dark(bg: Long, s1: Long, s2: Long, s3: Long, t1: Long, t2: Long, t3: Long, a: Int, danger: Int) =
+        Palette(true, bg.toInt(), s1.toInt(), s2.toInt(), s3.toInt(), 0x1AFFFFFF, 0x2EFFFFFF, t1.toInt(), t2.toInt(), t3.toInt(), a, onColor(a), withAlpha(a, 0.16f), danger)
+    private fun light(bg: Long, s1: Long, s2: Long, s3: Long, t1: Long, t2: Long, t3: Long, a0: Int): Palette {
+        // On light backgrounds a pale accent is too faint for text and icons; deepen it until it reads.
+        var a = a0; var k = 0
+        while (luminance(a) > 0.30 && k < 6) { val h = FloatArray(3); hsl(a, h); a = hslToColor(h[0], h[1], h[2] * 0.85f); k++ }
+        return Palette(false, bg.toInt(), s1.toInt(), s2.toInt(), s3.toInt(), 0x1A000000, 0x2E000000, t1.toInt(), t2.toInt(), t3.toInt(), a, onColor(a), withAlpha(a, 0.14f), 0xFFC4473A.toInt())
     }
 
     // Colour helpers --------------------------------------------------------------

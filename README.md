@@ -78,6 +78,20 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Seven new themes and the Planner (v2.61)
+
+- **Themes** (Settings → Look → Theme, each with a one-line description), each with its own accent unless you pick one: **Ember** (soft charcoal and orange, like moulded rubber controls), **Cloud** (pale blue-grey with coral), **Aurora** (night blue with amber), **Garden** (warm cream with leaf green), **Blush** (blush paper with rose, like a magazine planner), **Sage** (grey-green with fresh sage) and **Midnight** (navy with periwinkle). On light themes the accent is deepened until it reads clearly.
+- **Looks** for each one (type "look ember", "look garden"… in search, or Settings → Looks): theme, corners, icons, labels, wallpaper dim and living glow set together; "look undo" puts your previous look back.
+- **Planner** (new button in Notifications, next to Characters): your day and year on one page, in your theme's colours.
+  - **Today's score** ring that counts up: Top 3 done 40, habits 30, water 20, a journal line 10 (parts you haven't set up don't count against you). Tap to set your name for the greeting.
+  - **Top 3 today**: the same list as the Today widget; tap to tick, long-press to edit or remove.
+  - **Habits** with the last 7 days as dots and "N days in a row"; tap any day to tick it.
+  - **Water**: a glass that fills with a gentle wave as you tap; long-press to remove a glass or change the goal.
+  - **How do you feel?**: five faces and your last 7 days as small bars.
+  - **Your tree**: grows branches and leaves with your habit consistency over the last 30 days.
+  - **Savings goal** in rupees with a progress bar; **Reading** with page progress and a shelf of finished books; **One line a day** with your last three lines; **Goals** for the year (tap to add a step); **the year in dots**.
+  - Everything is stored on the phone only; nothing leaves it.
+
 ### Search box: calculator, converter and commands checked (v2.60)
 
 Every example the search box suggests was tested, and the gaps fixed:

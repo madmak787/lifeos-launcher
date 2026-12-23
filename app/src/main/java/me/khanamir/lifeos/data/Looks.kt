@@ -23,6 +23,20 @@ object Looks {
             theme = 1, accent = 2, wpColors = false, font = 0, corners = 4, themedIcons = false, labels = true, badge = 1, scrim = 20, livingBg = 1),
         Look("signal", "LIFE.OS", "The original: Signal teal-dark with mint, rounded corners, dots",
             theme = 4, accent = 1, wpColors = false, font = 0, corners = 2, themedIcons = false, labels = true, badge = 1, scrim = 30, livingBg = 0),
+        Look("ember", "Ember", "Soft charcoal and orange, extra-round moulded shapes, like rubber controls",
+            theme = 5, accent = 0, wpColors = false, font = 0, corners = 4, themedIcons = false, labels = true, badge = 1, scrim = 35, livingBg = 1),
+        Look("cloud", "Cloud", "Pale blue-grey with coral, round and airy, light wallpaper dim",
+            theme = 6, accent = 0, wpColors = false, font = 0, corners = 4, themedIcons = false, labels = true, badge = 1, scrim = 10, livingBg = 0),
+        Look("aurora", "Aurora", "Night blue with amber, glassy panels and a soft living glow",
+            theme = 7, accent = 0, wpColors = false, font = 0, corners = 3, themedIcons = false, labels = true, badge = 1, scrim = 25, livingBg = 1),
+        Look("garden", "Garden", "Warm cream and leaf green, cosy rounded shapes, calm",
+            theme = 8, accent = 0, wpColors = false, font = 0, corners = 3, themedIcons = false, labels = true, badge = 1, scrim = 10, livingBg = 0),
+        Look("blush", "Blush", "Blush paper and rose, like a magazine planner",
+            theme = 9, accent = 0, wpColors = false, font = 0, corners = 2, themedIcons = false, labels = true, badge = 1, scrim = 10, livingBg = 0),
+        Look("sage", "Sage", "Grey-green with fresh sage, quiet and focused",
+            theme = 10, accent = 0, wpColors = false, font = 0, corners = 3, themedIcons = true, labels = true, badge = 1, scrim = 40, livingBg = 0),
+        Look("midnight", "Midnight", "Navy and periwinkle, a night-time dashboard",
+            theme = 11, accent = 0, wpColors = false, font = 0, corners = 2, themedIcons = false, labels = true, badge = 2, scrim = 45, livingBg = 1),
     )
     fun find(q: String) = all.firstOrNull { it.id.equals(q.trim(), true) || it.name.equals(q.trim(), true) }
 

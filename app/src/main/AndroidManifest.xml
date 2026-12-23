@@ -163,6 +163,14 @@
             android:taskAffinity="me.khanamir.lifeos.play"
             android:theme="@style/Theme.LifeOS.Wall" />
         <activity
+            android:name=".extras.PlannerActivity"
+            android:exported="false"
+            android:label="Planner"
+            android:excludeFromRecents="true"
+            android:taskAffinity="me.khanamir.lifeos.planner"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.LifeOS.Wall" />
+        <activity
             android:name=".extras.PalsActivity"
             android:exported="false"
             android:label="Characters"
