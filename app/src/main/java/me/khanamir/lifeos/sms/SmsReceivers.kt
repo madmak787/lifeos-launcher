@@ -212,7 +212,7 @@ class SmsActionReceiver : BroadcastReceiver() {
                 val pr = goAsync()
                 SmsStore.io.execute { try { SmsSend.send(app, to, text); SmsStore.markRead(app, listOf(thread)) } finally { pr.finish() } }
             }
-            ACT_READ -> { val pr = goAsync(); SmsStore.io.execute { try { SmsStore.markRead(app, listOf(thread)); SmsStore.changed() } finally { pr.finish() } } }
+            ACT_READ -> { val pr = goAsync(); val a = i.getStringExtra("address") ?: ""; SmsStore.io.execute { try { SmsStore.markReadConv(app, a, thread); SmsStore.changed() } finally { pr.finish() } } }
             ACT_COPY, ACT_COPY_DELETE -> {
                 val code = i.getStringExtra("code") ?: return
                 try { app.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("OTP", code)) } catch (e: Exception) {}
@@ -222,7 +222,7 @@ class SmsActionReceiver : BroadcastReceiver() {
                     try {
                         if (i.action == ACT_COPY_DELETE && SmsRole.isDefault(app)) app.contentResolver.delete(Telephony.Sms.CONTENT_URI, "thread_id=$thread AND type=1 AND body LIKE ?", arrayOf("%$code%"))
                         else SmsStore.markRead(app, listOf(thread))
-                        SmsNotify.cancel(app, thread); SmsStore.changed()
+                        SmsNotify.cancel(app, thread); SmsNotify.cancelOtp(app); SmsStore.changed()
                     } catch (e: Exception) {} finally { pr.finish() }
                 }
             }

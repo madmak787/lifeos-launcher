@@ -78,6 +78,14 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Call keypad, lock-screen calls and Messages fixes (v2.65)
+
+- **Call keypad**: a key's tone now plays for as long as you hold it (at least 150 ms), like a normal phone, so phone menus that ignored a quick "#" or "*" now get it. Mute and Speaker sit on the keypad screen too, and it says so if there's no call to send keys to.
+- **Incoming calls while locked**: the screen is woken, and if the call screen hasn't come up shortly after (some phones hold back the first start while locked) LIFE.OS opens it again at about 1, 2 and 4.5 seconds while it's still ringing. If calls still hide, Settings → Phone → Calls on the lock screen opens vivo's "Lock screen display" and "Pop-up windows" switches.
+- **One-time codes**: a new code replaces the older one in a single notification, showing only the newest code (Copy copies that one), whichever sender it came from. Before, a burst of codes could show an old one on top.
+- **Grouping**: a company's service, transactional and plain headers (VM-HDFCBK-S, JD-HDFCBK-T, AX-HDFCBK) are now one conversation; offers (-P) stay separate.
+- **Mark as read** from a notification now marks the whole conversation read across all its headers, and clears the code notification too.
+
 ### Buddy over all apps and the Wallet card (v2.64)
 
 - **Battery buddy over every app** (Settings → Status bar → Buddy over all apps): your character sits in Android's status-bar row, just left of the battery icon, in every app. Set how far from the right edge it sits so it lines up on your phone. Android doesn't let apps draw on its status bar, so it is a tiny see-through window in that row: touches pass through it, it hides when an app goes full screen, and it moves for a few seconds when the battery changes (plugged in, a new 10%, screen on) and otherwise holds still to save battery. Needs "Display over other apps".

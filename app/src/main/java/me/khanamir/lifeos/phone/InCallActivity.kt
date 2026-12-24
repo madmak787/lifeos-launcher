@@ -62,6 +62,8 @@ class InCallActivity : Activity() {
     private lateinit var heldBar: LinearLayout; private lateinit var heldText: TextView
     private lateinit var waiting: LinearLayout; private lateinit var waitingName: TextView
     private lateinit var dtmfV: TextView
+    private lateinit var kMute: CtlButton; private lateinit var kAudio: CtlButton
+    private var toneAt = 0L
     private lateinit var bMute: CtlButton; private lateinit var bKeys: CtlButton; private lateinit var bAudio: CtlButton; private lateinit var bHold: CtlButton
     private lateinit var bAdd: CtlButton; private lateinit var bMerge: CtlButton; private lateinit var bSwap: CtlButton; private lateinit var bNote: CtlButton
     private lateinit var bContact: CtlButton; private lateinit var bMsg: CtlButton; private lateinit var bHome: CtlButton
@@ -197,10 +199,14 @@ class InCallActivity : Activity() {
         keypadPane.addView(dtmfV, LinearLayout.LayoutParams(-1, Theme.dpi(48)))
         dtmfHint = tv(0xAAFFFFFF.toInt(), 13f).apply { text = "Keys will be sent when they answer"; visibility = View.GONE }
         keypadPane.addView(dtmfHint, LinearLayout.LayoutParams(-1, -2))
-        keypadPane.addView(KeypadView(this, onDark = true, onKey = { k -> key(k) }), LinearLayout.LayoutParams(-1, Theme.dpi(300)).apply { topMargin = Theme.dpi(8) })
+        keypadPane.addView(KeypadView(this, onDark = true, onKey = { k -> key(k) }, onRelease = { keyUp() }), LinearLayout.LayoutParams(-1, Theme.dpi(300)).apply { topMargin = Theme.dpi(8) })
+        // Mute and speaker stay at hand while the keypad is open (menus often need both).
+        kMute = CtlButton(this, PhoneGlyphs.MIC_OFF, "Mute") { CallCenter.mute(!CallCenter.muted) }
+        kAudio = CtlButton(this, PhoneGlyphs.SPEAKER, "Speaker") { audio() }
         keypadPane.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+            addView(kMute, LinearLayout.LayoutParams(0, Theme.dpi(76), 1f))
+            addView(kAudio, LinearLayout.LayoutParams(0, Theme.dpi(76), 1f))
             addView(endButton(), LinearLayout.LayoutParams(Theme.dpi(72), Theme.dpi(72)))
             addView(tv(0xDDFFFFFF.toInt(), 15f, Type.medium).apply { text = "Hide"; setPadding(0, Theme.dpi(16), 0, Theme.dpi(16)); setOnClickListener { showKeypad(false) } }, LinearLayout.LayoutParams(0, -2, 1f))
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Theme.dpi(16) })
@@ -263,6 +269,7 @@ class InCallActivity : Activity() {
         if (extra) { bAudio.label = when (route) { CallAudioState.ROUTE_BLUETOOTH -> "Bluetooth"; CallAudioState.ROUTE_WIRED_HEADSET -> "Headset"; CallAudioState.ROUTE_SPEAKER -> "Speaker"; else -> "Phone" }
             bAudio.glyph = when (route) { CallAudioState.ROUTE_BLUETOOTH -> PhoneGlyphs.BT; CallAudioState.ROUTE_WIRED_HEADSET -> PhoneGlyphs.HEADSET; CallAudioState.ROUTE_SPEAKER -> PhoneGlyphs.SPEAKER; else -> PhoneGlyphs.EARPIECE } }
         else { bAudio.label = "Speaker"; bAudio.glyph = PhoneGlyphs.SPEAKER }
+        if (::kMute.isInitialized) { kMute.checked = CallCenter.muted; kAudio.checked = route == CallAudioState.ROUTE_SPEAKER; kMute.invalidate(); kAudio.invalidate() }
         bHold.checked = st == Call.STATE_HOLDING; bHold.isEnabled = live && CallCenter.canHold(main)
         bAdd.isEnabled = st == Call.STATE_ACTIVE && held == null
         // The keypad works from the moment you dial: keys typed before they answer are sent once the call connects.
@@ -446,9 +453,15 @@ class InCallActivity : Activity() {
     /** A keypad key: straight to the call once it's connected, queued until then. */
     private fun key(k: Char) {
         dtmfV.append(k.toString())
-        val c = CallCenter.foreground() ?: return
-        if (CallCenter.stateOf(c) == Call.STATE_ACTIVE && pendingDtmf.isEmpty()) CallCenter.dtmf(c, k)
-        else { pendingDtmf.append(k); dtmfHint.visibility = View.VISIBLE }
+        val c = CallCenter.foreground() ?: run { dtmfHint.text = "No call to send keys to"; dtmfHint.visibility = View.VISIBLE; return }
+        // Connected: the tone plays for as long as the key is held (at least 150 ms). Otherwise it waits.
+        if (CallCenter.stateOf(c) == Call.STATE_ACTIVE && pendingDtmf.isEmpty()) { CallCenter.dtmfStart(c, k); toneAt = android.os.SystemClock.uptimeMillis() }
+        else { pendingDtmf.append(k); dtmfHint.text = "Keys will be sent when they answer"; dtmfHint.visibility = View.VISIBLE }
+    }
+    private fun keyUp() {
+        if (toneAt == 0L) return
+        val c = CallCenter.foreground(); val held = android.os.SystemClock.uptimeMillis() - toneAt; toneAt = 0L
+        if (held >= 150) CallCenter.dtmfStop(c) else h.postDelayed({ CallCenter.dtmfStop(c) }, 150 - held)
     }
     /** Sends the queued keys one by one, spaced so the other end hears each tone. */
     private fun flushDtmf(c: Call) {

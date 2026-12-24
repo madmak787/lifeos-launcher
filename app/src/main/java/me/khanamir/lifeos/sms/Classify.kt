@@ -35,7 +35,8 @@ object Sender {
      */
     fun groupKey(address: String?, digitsKey: (String?) -> String): String {
         val i = info(address)
-        return if (i.business) "b:" + i.root + (i.suffix?.let { "-$it" } ?: "") else "n:" + digitsKey(address).ifEmpty { address.orEmpty() }
+        // Service, transactional, government and plain headers (-S, -T, -G, none) are one conversation; offers (-P) stay apart.
+        return if (i.business) "b:" + i.root + (if (i.suffix == 'P') "-P" else "") else "n:" + digitsKey(address).ifEmpty { address.orEmpty() }
     }
 
     private val NAMES = mapOf(

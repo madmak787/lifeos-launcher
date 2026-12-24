@@ -286,6 +286,20 @@ object SmsStore {
         try { ctx.contentResolver.update(Telephony.Sms.CONTENT_URI, v, "thread_id IN ($ids) AND read=0", null) } catch (e: Exception) {}
         try { ctx.contentResolver.update(Telephony.Mms.CONTENT_URI, v, "thread_id IN ($ids) AND read=0", null) } catch (e: Exception) {}
         threads.forEach { SmsNotify.cancel(ctx, it) }
+        if (SmsNotify.otpThread in threads) SmsNotify.cancelOtp(ctx)
+    }
+    /**
+     * Marks read every unread message of the conversation [address] belongs to, across all its threads (a company's
+     * VM-/AD-/JD- headers are separate threads but one conversation), and clears its notification.
+     */
+    fun markReadConv(ctx: Context, address: String, thread: Long) {
+        val merge = Prefs.get(ctx).smsMerge
+        val key = convKey(listOf(address), merge, thread)
+        val ts = HashSet<Long>(); ts.add(thread)
+        try { ctx.contentResolver.query(Telephony.Sms.CONTENT_URI, arrayOf("thread_id", "address"), "read=0", null, null)?.use { c ->
+            while (c.moveToNext()) { val t = c.getLong(0); if (convKey(listOf(c.getString(1) ?: ""), merge, t) == key) ts.add(t) } } } catch (e: Exception) {}
+        markRead(ctx, ts)
+        SmsNotify.cancelOtp(ctx)
     }
     fun markUnread(ctx: Context, threads: Collection<Long>) {
         if (!SmsRole.isDefault(ctx)) return
@@ -464,8 +478,13 @@ object SmsNotify {
             // Unread messages of this conversation (up to 6), so a burst of texts reads as one conversation.
             val unread = ArrayList<Pair<String, Long>>()
             try { ctx.contentResolver.query(Telephony.Sms.CONTENT_URI, arrayOf("body", "date"), "thread_id=$thread AND read=0 AND type=1", null, "date DESC LIMIT 6")?.use { c -> while (c.moveToNext()) unread.add((c.getString(0) ?: "") to c.getLong(1)) } } catch (e: Exception) {}
-            if (unread.isEmpty()) unread.add(body to System.currentTimeMillis())
-            unread.reversed().forEach { (t, d) -> style.addMessage(Notification.MessagingStyle.Message(if (p.smsPreview) t else "New message", d, from)) }
+            // The message that just came is always shown last (newest), even if the inbox hasn't caught up yet.
+            val now = System.currentTimeMillis()
+            if (unread.none { it.first == body }) unread.add(0, body to now)
+            val otp = Otp.find(body) != null
+            // A new one-time code replaces older ones: only the newest code is shown, so you never copy a stale OTP.
+            val shown = if (otp) listOf(body to now) else unread.sortedBy { it.second }.takeLast(6)
+            shown.forEach { (t, d) -> style.addMessage(Notification.MessagingStyle.Message(if (p.smsPreview || otp) t else "New message", d, from)) }
             val open = PendingIntent.getActivity(ctx, id(thread), ThreadActivity.intent(ctx, thread), FLAGS)
             val b = Notification.Builder(ctx, ch).setSmallIcon(icon(ctx)).setStyle(style).setContentIntent(open).setAutoCancel(true)
                 .setCategory(Notification.CATEGORY_MESSAGE).setShowWhen(true).setWhen(System.currentTimeMillis())
@@ -482,11 +501,19 @@ object SmsNotify {
                 b.addAction(Notification.Action.Builder(null, "Reply", reply).addRemoteInput(ri).setAllowGeneratedReplies(true).build())
             }
             b.addAction(Notification.Action.Builder(null, "Mark as read", action(SmsActionReceiver.ACT_READ)).build())
-            nm(ctx)?.notify(id(thread), b.build())
+            if (code != null) {
+                // One notification for codes, whichever sender: the new code replaces the old one.
+                b.setGroup("sms_otp").setSortKey("0")
+                nm(ctx)?.cancel(id(thread)); nm(ctx)?.notify(OTP_ID, b.build()); otpThread = thread
+            } else nm(ctx)?.notify(id(thread), b.build())
         } catch (e: Throwable) { Diag.caught("sms notification", e) }
     }
 
+    private val OTP_ID = "sms_otp_latest".hashCode()
+    /** Thread of the code now showing, so reading that conversation clears it. */
+    @Volatile var otpThread = -1L
     fun cancel(ctx: Context, thread: Long) { try { nm(ctx)?.cancel(id(thread)) } catch (e: Exception) {} }
+    fun cancelOtp(ctx: Context) { try { nm(ctx)?.cancel(OTP_ID) } catch (e: Exception) {} }
 
     fun failed(ctx: Context, to: String, body: String, uri: Uri?) {
         try {

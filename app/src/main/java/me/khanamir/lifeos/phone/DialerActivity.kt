@@ -776,7 +776,7 @@ class RowView(ctx: Context) : LinearLayout(ctx) {
 }
 
 /** 12-key keypad: digit with letters, touch-down response, long-press for + / voicemail / speed dial. */
-class KeypadView(ctx: Context, private val onDark: Boolean, private val onKey: (Char) -> Unit, private val onLong: ((Char) -> Boolean)? = null) : View(ctx) {
+class KeypadView(ctx: Context, private val onDark: Boolean, private val onKey: (Char) -> Unit, private val onLong: ((Char) -> Boolean)? = null, private val onRelease: (() -> Unit)? = null) : View(ctx) {
     private val keys = "123456789*0#"
     private val letters = listOf("", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ", "", "+", "")
     private val dp = Theme.text(if (onDark) Color.WHITE else Theme.p.text1, 30f, Type.regular).apply { textAlign = Paint.Align.CENTER; fontFeatureSettings = "tnum" }
@@ -806,7 +806,7 @@ class KeypadView(ctx: Context, private val onDark: Boolean, private val onKey: (
                 onKey(keys[pressed]); invalidate()
                 if (onLong != null) postDelayed(longRun, 550)
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { removeCallbacks(longRun); pressed = -1; invalidate() }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { removeCallbacks(longRun); pressed = -1; invalidate(); onRelease?.invoke() }
         }
         return true
     }

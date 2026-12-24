@@ -55,6 +55,8 @@ class SmsTest {
         val key = { s: String? -> s.orEmpty().filter { it.isDigit() }.takeLast(10) }
         assertEquals(Sender.groupKey("VM-HDFCBK-S", key), Sender.groupKey("AD-HDFCBK-S", key))     // same bank, different operator codes
         assertTrue(Sender.groupKey("VM-HDFCBK-S", key) != Sender.groupKey("VM-HDFCBK-P", key))    // offers kept apart
+        assertEquals(Sender.groupKey("VM-HDFCBK-S", key), Sender.groupKey("JD-HDFCBK-T", key))     // service and transactional together
+        assertEquals(Sender.groupKey("VM-HDFCBK-S", key), Sender.groupKey("AX-HDFCBK", key))       // and headers without a suffix
         assertFalse(Sender.info("+91 98765 43210").business)
         assertEquals(Sender.groupKey("+919876543210", key), Sender.groupKey("09876543210", key))
         assertEquals("HDFC Bank", Sender.display("JD-HDFCBK-T"))

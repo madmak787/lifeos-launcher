@@ -124,8 +124,24 @@ object CallCenter {
         val waiting = ring && top().size > 1   // a second call while you talk: the call screen shows it as a banner
         // Outgoing calls always open the call screen. Incoming: full screen, or (if you chose it) a pop-up while
         // you're using the phone; when it's locked or the screen is off the notification opens full screen anyway.
-        if (!ring || (!waiting && (Prefs.get(svc).phoneIncoming == 0 || !svc.inUse()))) InCallActivity.open(svc)
+        val full = !ring || (!waiting && (Prefs.get(svc).phoneIncoming == 0 || !svc.inUse()))
+        if (full) InCallActivity.open(svc)
+        if (ring && !waiting && !svc.inUse()) {
+            // Locked or screen off: light the screen, and if the call screen still isn't up shortly after (some
+            // phones hold back the first start while locked), open it again, until it shows or the call stops ringing.
+            wake(svc)
+            for (d in longArrayOf(900, 2200, 4500)) main.postDelayed({ if (stateOf(call) == Call.STATE_RINGING && !InCallActivity.showing) { wake(svc); InCallActivity.open(svc) } }, d)
+        }
         changed()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun wake(svc: LifeInCallService) {
+        try {
+            val pm = svc.getSystemService(android.os.PowerManager::class.java) ?: return
+            if (pm.isInteractive) return
+            pm.newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK or android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP or android.os.PowerManager.ON_AFTER_RELEASE, "lifeos:ring").acquire(3000)
+        } catch (e: Exception) {}
     }
 
     fun removed(svc: LifeInCallService, call: Call) {
@@ -190,6 +206,9 @@ object CallCenter {
     fun setRoute(r: Int) { try { service?.setAudioRoute(r) } catch (e: Exception) {} }
     @Suppress("DEPRECATION")
     fun bluetooth(d: android.bluetooth.BluetoothDevice) { try { service?.requestBluetoothAudio(d) } catch (e: Exception) {} }
+    /** Tone held while the key is pressed, like a real phone (menus that need a longer "#" press work). */
+    fun dtmfStart(c: Call?, k: Char) { try { c?.playDtmfTone(k) } catch (e: Exception) {} }
+    fun dtmfStop(c: Call?) { try { c?.stopDtmfTone() } catch (e: Exception) {} }
     fun dtmf(c: Call?, k: Char) { try { c?.playDtmfTone(k); main.postDelayed({ try { c?.stopDtmfTone() } catch (e: Exception) {} }, 160) } catch (e: Exception) {} }
     /** Merge two calls into a conference (where the network allows it). */
     fun merge() {
