@@ -53,7 +53,7 @@ class PlannerPage(ctx: Context) : FrameLayout(ctx) {
             cards.forEach { c -> c.rotationX = tilt; c.animate().rotationX(0f).setDuration(320).setInterpolator(Theme.EASE).start() }
         }
         addView(scroll, LayoutParams(-1, -1))
-        listOf(TodayCard(), TopCard(), HabitsCard(), MonthCard(), WaterMoodCard(), TreeCard(), BalanceCard(), VisionCard(), MoneyCard(), ReadingCard(), LineCard(), GoalsCard(), YearCard()).forEach { c ->
+        listOf(TodayCard(), TopCard(), HabitsCard(), MonthCard(), WaterMoodCard(), TreeCard(), BalanceCard(), VisionCard(), WalletCard(), MoneyCard(), ReadingCard(), LineCard(), GoalsCard(), YearCard()).forEach { c ->
             c.cameraDistance = Theme.dp(1200) * 8
             cards += c
             col.addView(c, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = Theme.dpi(12) })
@@ -301,6 +301,54 @@ class PlannerPage(ctx: Context) : FrameLayout(ctx) {
             branch(c, x2, y2, ang + spread * 0.9, len * 0.70f, depth + 1, max, paint, g)
         }
         override fun tap(x: Float, y: Float) { Snack.show(this@PlannerPage, "It grows as you tick habits. Longest streak now: $days day" + if (days == 1) "" else "s") }
+    }
+
+    // ---- Wallet: a card-shaped panel with this month's spending against your budget ----
+    inner class WalletCard : Card() {
+        override val hDp = 330f
+        private var spent = 0.0; private var budget = 1.0; private var days = listOf<Double>(); private var kinds = listOf<Pair<String, Double>>()
+        override fun reload() { val s = st(); spent = s.monthSpent(); budget = s.budget; days = s.daily(7); kinds = s.topKinds(3) }
+        private fun fmt(v: Double) = java.text.NumberFormat.getNumberInstance(Locale("en", "IN")).format(Math.round(v))
+        override fun body(c: Canvas) {
+            // The card: accent body with a deeper band, soft raised shadow, chip and contactless marks; no real bank or brand.
+            val l = Theme.dp(18); val t = Theme.dp(18); val r = width - Theme.dp(18); val b = t + Theme.dp(170)
+            fill.color = Theme.withAlpha(0xFF000000.toInt(), 0.18f); c.drawRoundRect(l + Theme.dp(2), t + Theme.dp(6), r + Theme.dp(2), b + Theme.dp(6), Theme.dp(20), Theme.dp(20), fill)
+            fill.color = P.accent; c.drawRoundRect(l, t, r, b, Theme.dp(20), Theme.dp(20), fill)
+            c.save(); c.clipRect(l, t, r, b)
+            fill.color = Theme.withAlpha(0xFF000000.toInt(), 0.14f); c.drawCircle(r - Theme.dp(10), t + Theme.dp(10), Theme.dp(120), fill)
+            fill.color = Theme.withAlpha(0xFFFFFFFF.toInt(), 0.10f); c.drawCircle(l + Theme.dp(30), b + Theme.dp(40), Theme.dp(110), fill)
+            c.restore()
+            val on = P.onAccent
+            c.drawText("LIFE.OS Wallet", l + Theme.dp(18), t + Theme.dp(30), txt(on, 13f, Type.semibold))
+            fill.color = Theme.withAlpha(on, 0.30f); c.drawRoundRect(l + Theme.dp(18), t + Theme.dp(44), l + Theme.dp(54), t + Theme.dp(70), Theme.dp(5), Theme.dp(5), fill)
+            val wv = Theme.stroke(Theme.withAlpha(on, 0.8f), 1.6f)
+            for (k in 0..2) { val rr = Theme.dp(6f + k * 5f); c.drawArc(r - Theme.dp(30) - rr, t + Theme.dp(26) - rr, r - Theme.dp(30) + rr, t + Theme.dp(26) + rr, -50f, 100f, false, wv) }
+            c.drawText("Spent this month", l + Theme.dp(18), t + Theme.dp(98), txt(Theme.withAlpha(on, 0.8f), 12f))
+            c.drawText("₹${fmt(spent)}", l + Theme.dp(18), t + Theme.dp(128), txt(on, 26f, Type.semibold).apply { fontFeatureSettings = "'tnum' 1" })
+            val left = budget - spent
+            val ls = if (left >= 0) "₹${fmt(left)} left of ₹${fmt(budget)}" else "₹${fmt(-left)} over ₹${fmt(budget)}"
+            c.drawText(ls, l + Theme.dp(18), t + Theme.dp(152), txt(Theme.withAlpha(on, 0.85f), 12f))
+            // Below the card: the last 7 days as bars, and the top kinds of spending
+            val bt = b + Theme.dp(26); val bb = bt + Theme.dp(70); val bw = (r - l) / 7f; val mx = (days.maxOrNull() ?: 0.0).coerceAtLeast(1.0)
+            val today = LocalDate.now()
+            days.forEachIndexed { k, v ->
+                val h = ((v / mx) * (bb - bt - Theme.dp(14))).toFloat().coerceAtLeast(Theme.dp(3)); val x = l + bw * k + bw * 0.25f
+                fill.color = if (k == 6) P.accent else Theme.withAlpha(P.accent, 0.35f); c.drawRoundRect(x, bb - Theme.dp(14) - h, x + bw * 0.5f, bb - Theme.dp(14), Theme.dp(3), Theme.dp(3), fill)
+                c.drawText(today.minusDays((6 - k).toLong()).dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()), x + bw * 0.25f, bb, txt(P.text3, 10f).apply { textAlign = Paint.Align.CENTER })
+            }
+            val kt = kinds.joinToString("   ") { "${it.first} ₹${fmt(it.second)}" }.ifBlank { "Tap to add what you spend" }
+            c.drawText(cut(kt, txt(P.text2, 12f), r - l), l, height - Theme.dp(16), txt(P.text2, 12f))
+        }
+        override fun tap(x: Float, y: Float) {
+            var amount = 0.0
+            sheet().title("Add spending", "Kept on this phone only")
+                .input("Amount (₹)", numeric = true) { a -> amount = a.toDoubleOrNull() ?: 0.0
+                    if (amount > 0) { val sh = sheet().title("What was it for?")
+                        listOf("Food", "Travel", "Shopping", "Bills", "Health", "Fun", "Family", "Other").forEach { k -> sh.item(k) { st().addSpend(amount, k); changed(); Snack.show(this@PlannerPage, "Added ₹${fmt(amount)} · $k", "Undo") { st().undoSpend(); changed() } } }
+                        sh.show() } }
+                .item("Monthly budget: ₹${fmt(budget)}") { sheet().title("Monthly budget").input("Budget (₹)", Math.round(budget).toString(), numeric = true) { v -> v.toDoubleOrNull()?.let { st().budget = it; changed() } }.show() }
+                .show()
+        }
     }
 
     // ---- Savings goal ----

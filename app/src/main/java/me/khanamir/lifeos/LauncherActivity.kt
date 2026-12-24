@@ -1001,6 +1001,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "Buddy everywhere and Wallet" to "Your battery buddy can sit in Android's status bar in every app, and the Planner has a Wallet card for spending against a budget",
             "Liquid heart and more" to "Liquid-fill favourites, shimmer loading, menus that grow from your finger, and a month calendar, life balance wheel and vision board in the Planner",
             "Battery buddy" to "A character beside your battery, switches that squash, gliding drawer tabs and hold-to-confirm for deletes",
             "Planner and new themes" to "A Planner page in Notifications (score, Top 3, habits, water, mood, tree, savings, reading, goals) and 7 themes: Ember, Cloud, Aurora, Garden, Blush, Sage, Midnight",

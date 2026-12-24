@@ -104,6 +104,26 @@ class PlannerStore(private val load: (String) -> JSONObject, private val store: 
     /** Share of habits ticked on [day], 0..1 (for the month calendar). */
     fun dayShare(day: LocalDate): Float { val l = habits(); if (l.isEmpty()) return 0f; val d = day.toString(); return l.count { d in it.done }.toFloat() / l.size }
 
+    // ---- Wallet: what you spend, against a monthly budget ----
+    class Spend(val day: String, val amount: Double, val what: String)
+    var budget: Double get() = o.optDouble("budget", 30000.0); set(v) { o.put("budget", v.coerceAtLeast(1.0)); save() }
+    fun spends(): List<Spend> { val a = o.optJSONArray("spends") ?: return emptyList()
+        return (0 until a.length()).map { val x = a.getJSONObject(it); Spend(x.optString("d"), x.optDouble("a"), x.optString("w")) } }
+    fun addSpend(amount: Double, what: String) {
+        if (amount <= 0) return
+        // Keep about four months so the pref stays small.
+        val cut = today.minusDays(120).toString()
+        val l = spends().filter { it.day >= cut } + Spend(iso, amount, what.trim().ifBlank { "Other" })
+        o.put("spends", JSONArray(l.map { JSONObject().put("d", it.day).put("a", it.amount).put("w", it.what) })); save()
+    }
+    fun undoSpend() { val l = spends().dropLast(1); o.put("spends", JSONArray(l.map { JSONObject().put("d", it.day).put("a", it.amount).put("w", it.what) })); save() }
+    /** Spent so far this calendar month. */
+    fun monthSpent(): Double { val m = iso.take(7); return spends().filter { it.day.startsWith(m) }.sumOf { it.amount } }
+    /** Spending for each of the last [days] days, oldest first. */
+    fun daily(days: Int): List<Double> { val by = spends().groupBy { it.day }; return (days - 1 downTo 0).map { k -> by[today.minusDays(k.toLong()).toString()]?.sumOf { it.amount } ?: 0.0 } }
+    /** This month's biggest kinds of spending: (what, total), largest first. */
+    fun topKinds(n: Int): List<Pair<String, Double>> { val m = iso.take(7); return spends().filter { it.day.startsWith(m) }.groupBy { it.what }.map { it.key to it.value.sumOf { s -> s.amount } }.sortedByDescending { it.second }.take(n) }
+
     // ---- Top 3 (the Today widget's list) ----
     class Task(val text: String, val done: Boolean)
     fun top3(): List<Task> {

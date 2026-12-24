@@ -109,6 +109,9 @@ class Prefs private constructor(ctx: Context) {
     var statusBuddy by s("statusBuddy", "")
     /** LIFE.OS status bar: height and side margins in dp. */
     var statusHeight by i("statusHeight", 32)
+    /** Show the battery buddy over every app too (in the status-bar row), and its distance from the right edge in dp. */
+    var buddyEverywhere by b("buddyEverywhere", false)
+    var buddyOffset by i("buddyOffset", 96)
     var statusMargin by i("statusMargin", 12)   // Planner button added to Notifications once
     var intruder by b("intruder", false)   // intruder photo on wrong unlock attempts (off unless turned on)   // Play / Characters buttons added to Notifications once
     var snakeButton by s("snakeButton", "open")   // Snake button: "open" (snake on screen, no lock) or "lock" (locks the phone and shows it over the lock screen)   // v2.43.3: automatic snake-on-lock switched off once; you turn it on if you want it

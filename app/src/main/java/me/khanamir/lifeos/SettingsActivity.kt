@@ -66,7 +66,7 @@ class SettingsActivity : Activity() {
     @Suppress("DEPRECATION")
     private fun bars(ins: WindowInsets): Pair<Int, Int> = if (Build.VERSION.SDK_INT >= 30) ins.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()).let { it.top to it.bottom } else ins.systemWindowInsetTop to ins.systemWindowInsetBottom
 
-    override fun onResume() { super.onResume(); build() }
+    override fun onResume() { super.onResume(); build(); try { me.khanamir.lifeos.status.BuddyOverlay.sync(this) } catch (_: Exception) {} }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
@@ -380,9 +380,21 @@ class SettingsActivity : Activity() {
             val pals = listOf("knight", "mage", "rogue", "barbarian", "skeleton", "robot", "bot", "fox", "cubey")
             row("Battery buddy", prefs.statusBuddy.ifBlank { "None" }.replaceFirstChar { it.uppercase() }, "A character beside the battery: rests when it's low, livens up while charging") {
                 val sh = Sheet(root).title("Battery buddy", "Shown on the home screen's LIFE.OS bar")
-                sh.item("None", checked = prefs.statusBuddy.isBlank()) { prefs.statusBuddy = ""; changed() }
-                pals.forEach { id -> sh.item(id.replaceFirstChar { it.uppercase() }, checked = prefs.statusBuddy == id) { prefs.statusBuddy = id; changed() } }
+                sh.item("None", checked = prefs.statusBuddy.isBlank()) { prefs.statusBuddy = ""; changed(); me.khanamir.lifeos.status.BuddyOverlay.sync(this) }
+                pals.forEach { id -> sh.item(id.replaceFirstChar { it.uppercase() }, checked = prefs.statusBuddy == id) { prefs.statusBuddy = id; changed(); me.khanamir.lifeos.status.BuddyOverlay.sync(this) } }
                 sh.show()
+            }
+            if (prefs.statusBuddy.isNotBlank()) {
+                val ok = me.khanamir.lifeos.status.BuddyOverlay.allowed(this)
+                toggle("Buddy over all apps", prefs.buddyEverywhere && ok, "Sits in Android's status-bar row, left of the battery, in every app. Moves for a few seconds when the battery changes, then holds still; hides in full-screen apps. Needs Display over other apps") { on ->
+                    if (on && !ok) { startSafely(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName"))); prefs.buddyEverywhere = true }
+                    else prefs.buddyEverywhere = on
+                    me.khanamir.lifeos.status.BuddyOverlay.sync(this)
+                }
+                if (prefs.buddyEverywhere && ok) row("Buddy position", "${prefs.buddyOffset} dp from the right", "Move it until it sits just left of Android's battery icon") {
+                    val opts = listOf(48, 64, 80, 96, 112, 128, 144, 160, 180, 200)
+                    choose("Distance from the right edge", opts.map { "$it dp" }, opts.indexOf(prefs.buddyOffset).coerceAtLeast(3)) { prefs.buddyOffset = opts[it]; me.khanamir.lifeos.status.BuddyOverlay.sync(this) }
+                }
             }
             row("Bar height", "${prefs.statusHeight} dp", "Taller gives the buddy more room") {
                 choose("Bar height", listOf("Slim (26 dp)", "Normal (32 dp)", "Tall (38 dp)", "Extra tall (44 dp)"), listOf(26, 32, 38, 44).indexOf(prefs.statusHeight).coerceAtLeast(1)) { prefs.statusHeight = listOf(26, 32, 38, 44)[it] } }

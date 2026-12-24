@@ -78,6 +78,11 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Buddy over all apps and the Wallet card (v2.64)
+
+- **Battery buddy over every app** (Settings → Status bar → Buddy over all apps): your character sits in Android's status-bar row, just left of the battery icon, in every app. Set how far from the right edge it sits so it lines up on your phone. Android doesn't let apps draw on its status bar, so it is a tiny see-through window in that row: touches pass through it, it hides when an app goes full screen, and it moves for a few seconds when the battery changes (plugged in, a new 10%, screen on) and otherwise holds still to save battery. Needs "Display over other apps".
+- **Wallet** (Planner): a card-shaped panel with what you've spent this month against your monthly budget (or how much you're over), the last 7 days as bars, and your top kinds of spending. Tap to add an amount and pick what it was for (Food, Travel, Shopping, Bills, Health, Fun, Family, Other), with Undo. On the phone only; not linked to any bank.
+
 ### The rest of the motion set and three new Planner cards (v2.63)
 
 - **Liquid heart**: favourites in Music are now a heart that fills with liquid (with a little slosh) when you like a song or station, and drains when you unlike it.

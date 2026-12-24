@@ -46,6 +46,10 @@ Every future version is signed with the same certificate. If an update ever show
 - Releases are built only by `.github/workflows/build.yml` from a tagged commit; the signing key lives in repository secrets, never in the repository.
 - R8 minification is off so the shipped bytecode can be compared against this source.
 
+## Battery buddy overlay (v2.64)
+
+"Buddy over all apps" uses Display over other apps for one small, untouchable window in the status-bar row. It shows only the character picture, never reads the screen or other apps, and takes no touches. Turning it off (or picking no buddy) removes the window.
+
 ## Security review (v2.58.1)
 
 A full pass over the manifest, receivers, PendingIntents, WebViews, network and storage:

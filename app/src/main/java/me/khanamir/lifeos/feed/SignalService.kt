@@ -89,6 +89,7 @@ class SignalService : NotificationListenerService() {
     }
     private var batteryOn = false
     override fun onListenerConnected() {
+        try { me.khanamir.lifeos.status.BuddyOverlay.sync(this) } catch (_: Exception) {}
         if (!batteryOn) try { registerReceiver(batteryRx, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)); batteryOn = true } catch (e: Exception) {}
         instance = this
         refresh()
