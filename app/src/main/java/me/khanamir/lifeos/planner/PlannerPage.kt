@@ -82,8 +82,8 @@ class PlannerPage(ctx: Context) : FrameLayout(ctx) {
         override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), Theme.dpi(hDp))
         override fun onDraw(c: Canvas) {
             rect.set(0f, 0f, width.toFloat(), height.toFloat())
-            fill.color = Theme.withAlpha(P.surface, 0.94f); c.drawRoundRect(rect, Theme.r(20f), Theme.r(20f), fill)
-            fill.color = P.outline; fill.style = Paint.Style.STROKE; fill.strokeWidth = Theme.dp(1); c.drawRoundRect(rect, Theme.r(20f), Theme.r(20f), fill); fill.style = Paint.Style.FILL
+            // The theme's panel style (soft, glass, paper or flat), same as every other card.
+            me.khanamir.lifeos.theme.Skin.drawPanel(c, rect, 20f)
             body(c)
         }
         override fun onTouchEvent(e: MotionEvent): Boolean {

@@ -841,7 +841,7 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
         if (row.childCount == 0) {
             val edit = android.widget.EditText(context).apply {
                 Theme.style(this, p.text1, 15f); setHintTextColor(p.text3); hint = a.reply?.label?.toString()?.takeIf { it.isNotBlank() } ?: "Reply"
-                background = roundBg(p.surface2, 22f); setPadding(Theme.dpi(16), 0, Theme.dpi(16), 0); maxLines = 4
+                background = me.khanamir.lifeos.theme.Skin.field(22f); setPadding(Theme.dpi(16), 0, Theme.dpi(16), 0); maxLines = 4
                 inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
                 imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND
             }

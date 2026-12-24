@@ -78,6 +78,16 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Themes change the whole interface (v2.69)
+
+- **Interface styles**: every panel, card, chip, sheet, search bar and text field in LIFE.OS (home search, app drawer, Settings, Notifications, Messages, Phone, News, Music, App Library, the Planner) now takes its shape from the theme, not only its colours:
+  - **Soft** (Ember, Cloud): moulded, neumorphic shapes that rise out of the background with a light and a dark edge; buttons raised; text fields and search bars pressed in.
+  - **Glass** (Aurora, Sage, Midnight): see-through panels with a fine light rim over the wallpaper; fields clear with a rim; sheets slightly see-through with an edge.
+  - **Paper** (Garden, Blush): printed-page panels with hairline borders, **serif headings and big numbers**, and fields that are just an underline (accent while typing).
+  - **Flat** (Graphite, Paper, AMOLED, Signal): solid rounded shapes, as before.
+- **Settings → Look → Interface style** to mix them: keep "From the theme", or put any style with any theme (Glass on Graphite, Soft on Garden…).
+- Shadows are drawn inside each shape with no blur or extra layers, so it costs about the same as flat.
+
 ### Peeking battery buddies (v2.68)
 
 - **Peeking buddies** (Settings → Status bar → Battery buddy): a Cat, Bunny, Bear, Frog, Penguin, Ghost, Robot or Fox hides **behind** the battery, its head peeking over the top and its paws resting on the **front** of it. They bob gently and blink, beam with happy eyes and wave a paw while charging, and sink down with a worried look and a sweat drop when the battery is low. Drawn by LIFE.OS itself (original characters, no image files), so they add nothing to the download.

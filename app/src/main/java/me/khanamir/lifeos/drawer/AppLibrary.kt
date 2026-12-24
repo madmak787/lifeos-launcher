@@ -159,7 +159,7 @@ class AppLibrary(ctx: Context, private val cb: HomeCallbacks) : FrameLayout(ctx)
     init {
         setBackgroundColor(p.bg); isClickable = true; visibility = GONE
         col.orientation = LinearLayout.VERTICAL; col.setPadding(Theme.dpi(10), Theme.dpi(4), Theme.dpi(10), Theme.dpi(32))
-        val bar = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = roundBg(p.surface, 26f); setPadding(Theme.dpi(16), 0, Theme.dpi(8), 0) }
+        val bar = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = me.khanamir.lifeos.theme.Skin.field(26f); setPadding(Theme.dpi(16), 0, Theme.dpi(8), 0) }
         bar.addView(object : View(ctx) { override fun onDraw(c: Canvas) = Glyphs.draw(c, Glyphs.SEARCH, width / 2f, height / 2f, Theme.dp(20), p.text2) }, LinearLayout.LayoutParams(Theme.dpi(24), Theme.dpi(52)))
         Theme.style(field, p.text1, 16f); field.setHintTextColor(p.text3); field.hint = "App Library"; field.background = null; field.isSingleLine = true
         field.imeOptions = EditorInfo.IME_ACTION_GO; field.setPadding(Theme.dpi(10), 0, 0, 0)

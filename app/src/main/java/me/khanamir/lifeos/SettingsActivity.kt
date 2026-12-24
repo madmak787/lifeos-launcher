@@ -108,7 +108,7 @@ class SettingsActivity : Activity() {
         // Search through everything.
         val search = android.widget.EditText(this).apply {
             Theme.style(this, p.text1, 16f); hint = "Search settings"; setHintTextColor(p.text3); isSingleLine = true
-            background = roundBg(p.surface, 22f); setPadding(Theme.dpi(18), 0, Theme.dpi(18), 0)
+            background = me.khanamir.lifeos.theme.Skin.field(22f); setPadding(Theme.dpi(18), 0, Theme.dpi(18), 0)
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
             setText(query)
             addTextChangedListener(object : android.text.TextWatcher {
@@ -296,6 +296,15 @@ class SettingsActivity : Activity() {
         }
         val lbs = listOf("Off", "Soft glow over your wallpaper", "Replace the wallpaper")
         row("Living background", lbs[prefs.livingBg.coerceIn(0, 2)], "Slow-drifting colour that follows the time of day (dawn, day, golden hour, night) and breathes with your music") { choose("Living background", lbs, prefs.livingBg) { prefs.livingBg = it } }
+        run {
+            val sk = me.khanamir.lifeos.theme.Skin.values()
+            row("Interface style", if (prefs.uiStyle in 1..sk.size) sk[prefs.uiStyle - 1].label else "From the theme (${Theme.skin.label})", "How panels, cards, buttons, sheets and text fields are built: Flat, Soft (moulded), Glass or Paper. Each theme comes with its own") {
+                val sh = Sheet(root).title("Interface style", "Changes every panel, card, sheet, search bar and text field")
+                sh.item("From the theme", "Ember and Cloud are Soft; Aurora, Sage and Midnight are Glass; Garden and Blush are Paper", checked = prefs.uiStyle == 0) { prefs.uiStyle = 0; changed() }
+                sk.forEachIndexed { i, s -> sh.item(s.label, s.blurb, checked = prefs.uiStyle == i + 1) { prefs.uiStyle = i + 1; changed() } }
+                sh.show()
+            }
+        }
         row("Theme", Theme.PRESETS[prefs.theme.coerceIn(0, Theme.PRESETS.size - 1)], Theme.PRESET_BLURBS[prefs.theme.coerceIn(0, Theme.PRESETS.size - 1)]) {
             val sh = Sheet(root).title("Theme", "The newer themes bring their own accent; pick another under Accent if you like")
             Theme.PRESETS.forEachIndexed { i, n -> sh.item(n, Theme.PRESET_BLURBS[i], checked = i == prefs.theme) { prefs.theme = i; changed() } }

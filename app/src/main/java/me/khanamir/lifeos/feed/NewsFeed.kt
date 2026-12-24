@@ -316,7 +316,7 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
         scroll.pullable = { (tab == 0 || tab == 1 || tab == 4) && reader == null && jobView == null }
         scroll.setOnScrollChangeListener { _, _, y, _, _ -> if (pill.visibility == VISIBLE && y < Theme.dpi(40)) applyPending(false) }
         Theme.style(searchBox, p.text1, 16f); searchBox.setHintTextColor(p.text3); searchBox.hint = "Search stories"
-        searchBox.background = roundBg(p.surface, 26f); searchBox.setPadding(Theme.dpi(20), 0, Theme.dpi(20), 0)
+        searchBox.background = me.khanamir.lifeos.theme.Skin.field(26f); searchBox.setPadding(Theme.dpi(20), 0, Theme.dpi(20), 0)
         searchBox.isSingleLine = true; searchBox.imeOptions = EditorInfo.IME_ACTION_SEARCH
         searchBox.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}

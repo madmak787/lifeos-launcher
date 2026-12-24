@@ -36,6 +36,8 @@ object Theme {
     var density = 3f; private set
     var scaled = 3f; private set
     var radiusScale = 1f; private set
+    /** How surfaces and fields are built (flat, soft, glass, paper): from the theme unless chosen in Settings. */
+    var skin = Skin.FLAT; private set
 
     val PRESETS = arrayOf("Follow system", "Graphite", "Paper", "AMOLED", "Signal", "Ember", "Cloud", "Aurora", "Garden", "Blush", "Sage", "Midnight")
     /** One line on each theme, for the theme picker. */
@@ -82,9 +84,10 @@ object Theme {
         scaled = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 1f, dm)
         val pr = Prefs.get(ctx)
         radiusScale = if (pr.cornersFine in 0..100) 0.1f + pr.cornersFine / 100f * 1.8f else floatArrayOf(0.15f, 0.6f, 1f, 1.35f, 1.8f)[pr.corners.coerceIn(0, 4)]
-        Type.init(ctx, pr.font)
         val systemDark = (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val preset = when (pr.theme) { 0 -> if (systemDark) 1 else 2; else -> pr.theme }
+        skin = if (pr.uiStyle in 1..Skin.values().size) Skin.values()[pr.uiStyle - 1] else Skin.forPreset(preset)
+        Type.init(ctx, pr.font, serifHeads = skin == Skin.PAPER)
         val seed = if (pr.wallpaperColors) seedColor(ctx) else null
         val accent = when {
             pr.accent == CUSTOM -> pr.accentCustom or 0xFF000000.toInt()
@@ -211,8 +214,9 @@ object Type {
     private var loaded = -1
     val NAMES = arrayOf("Inter", "System font", "JetBrains Mono")
 
-    fun init(ctx: Context, choice: Int) {
-        if (choice == loaded) return
+    fun init(ctx: Context, choice: Int, serifHeads: Boolean = false) {
+        val key = choice * 2 + if (serifHeads) 1 else 0
+        if (key == loaded) return
         val am = ctx.assets
         fun inter(w: Int, opsz: Int) = try {
             Typeface.Builder(am, "fonts/Inter.ttf").setFontVariationSettings("'wght' $w, 'opsz' $opsz").build()
@@ -225,6 +229,8 @@ object Type {
                 semibold = medium; display = mono }
             else -> { regular = inter(400, 14); medium = inter(500, 14); semibold = inter(600, 18); display = inter(300, 32) }
         }
-        loaded = choice
+        // Paper style: headings and big numbers in a serif, like a printed planner.
+        if (serifHeads) { semibold = Typeface.create("serif", Typeface.BOLD); display = Typeface.create("serif", Typeface.NORMAL) }
+        loaded = key
     }
 }

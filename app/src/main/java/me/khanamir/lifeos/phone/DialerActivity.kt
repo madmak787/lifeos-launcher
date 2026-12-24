@@ -191,7 +191,7 @@ class DialerActivity : Activity() {
         root.addView(col, FrameLayout.LayoutParams(-1, -1))
         // Header: search is always there, so finding anyone is one tap from the first screen.
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(Theme.dpi(16), Theme.dpi(8), Theme.dpi(8), Theme.dpi(8)) }
-        val field = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = roundBg(p.surface2, 24f); setPadding(Theme.dpi(12), 0, Theme.dpi(4), 0) }
+        val field = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = me.khanamir.lifeos.theme.Skin.field(24f); setPadding(Theme.dpi(12), 0, Theme.dpi(4), 0) }
         field.addView(object : View(this) { override fun onDraw(c: Canvas) { Glyphs.draw(c, Glyphs.SEARCH, width / 2f, height / 2f, Theme.dp(20), p.text2) } }, LinearLayout.LayoutParams(Theme.dpi(28), Theme.dpi(28)))
         titleV = TextView(this)   // kept for older call sites; the search box is the title now
         searchBox = EditText(this).apply {

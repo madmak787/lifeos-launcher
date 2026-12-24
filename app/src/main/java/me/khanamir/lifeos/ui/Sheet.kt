@@ -25,9 +25,8 @@ import me.khanamir.lifeos.theme.Glyphs
 import me.khanamir.lifeos.theme.Theme
 import me.khanamir.lifeos.theme.Type
 
-fun roundBg(color: Int, radiusDp: Float, stroke: Int = 0) = GradientDrawable().apply {
-    setColor(color); cornerRadius = Theme.r(radiusDp); if (stroke != 0) setStroke(Theme.dpi(1).coerceAtLeast(1), stroke)
-}
+/** Every rounded background goes through the theme's interface style (flat, soft, glass or paper). */
+fun roundBg(color: Int, radiusDp: Float, stroke: Int = 0): android.graphics.drawable.Drawable = me.khanamir.lifeos.theme.Skin.bg(color, radiusDp, stroke)
 
 /** Bottom sheet used for every menu and dialog, so nothing falls back to stock Android dialogs. */
 class Sheet(from: ViewGroup) {
@@ -53,7 +52,10 @@ class Sheet(from: ViewGroup) {
         panel.orientation = LinearLayout.VERTICAL
         panel.isClickable = true
         panel.background = GradientDrawable().apply {
-            setColor(p.surface); val r = Theme.r(24f); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+            // Glass sheets are a little see-through; paper sheets get a hairline edge.
+            val sk = Theme.skin
+            setColor(if (sk == me.khanamir.lifeos.theme.Skin.GLASS) Theme.withAlpha(p.surface, 0.94f) else p.surface); val r = Theme.r(24f); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+            if (sk == me.khanamir.lifeos.theme.Skin.PAPER || sk == me.khanamir.lifeos.theme.Skin.GLASS) setStroke(Theme.dpi(1).coerceAtLeast(1), if (p.dark) 0x26FFFFFF else p.outlineStrong)
         }
         panel.setPadding(Theme.dpi(24), Theme.dpi(12), Theme.dpi(24), Theme.dpi(24))
         // grab handle
@@ -113,7 +115,7 @@ class Sheet(from: ViewGroup) {
         et.inputType = when { numeric -> InputType.TYPE_CLASS_NUMBER; multiline -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE; else -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES }
         if (multiline) { et.minLines = 4; et.maxLines = 10; et.gravity = Gravity.TOP }
         et.imeOptions = EditorInfo.IME_ACTION_DONE
-        et.background = roundBg(p.surface2, 14f)
+        et.background = me.khanamir.lifeos.theme.Skin.field(14f)
         et.setPadding(Theme.dpi(16), Theme.dpi(14), Theme.dpi(16), Theme.dpi(14))
         et.setOnEditorActionListener { _, id, ev -> if (id == EditorInfo.IME_ACTION_DONE || ev?.keyCode == KeyEvent.KEYCODE_ENTER) { submit(onSubmit); true } else false }
         // Mic: speak instead of typing (Android's speech recognizer; no permission needed by LIFE.OS).

@@ -109,6 +109,8 @@ class Prefs private constructor(ctx: Context) {
     var statusBuddy by s("statusBuddy", "")
     /** LIFE.OS status bar: height and side margins in dp. */
     var statusHeight by i("statusHeight", 32)
+    /** Interface style: 0 = from the theme, 1 flat, 2 soft, 3 glass, 4 paper. */
+    var uiStyle by i("uiStyle", 0)
     /** Show the battery buddy over every app too (in the status-bar row), and its distance from the right edge in dp. */
     var buddyEverywhere by b("buddyEverywhere", false)
     var buddyOffset by i("buddyOffset", 96)

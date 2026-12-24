@@ -131,7 +131,7 @@ class MessagesActivity : Activity() {
         head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(Theme.dpi(20), 0, Theme.dpi(8), 0) }
         titleV = TextView(this).apply { Theme.style(this, p.text1, 28f, Type.semibold); text = "Messages" }
         searchBox = EditText(this).apply {
-            Theme.style(this, p.text1, 17f); hint = "Search messages, people, codes"; setHintTextColor(p.text3); background = roundBg(p.surface2, 22f)
+            Theme.style(this, p.text1, 17f); hint = "Search messages, people, codes"; setHintTextColor(p.text3); background = me.khanamir.lifeos.theme.Skin.field(22f)
             setPadding(Theme.dpi(16), 0, Theme.dpi(16), 0); setSingleLine(); visibility = View.GONE
             addTextChangedListener(object : TextWatcher {
                 override fun afterTextChanged(s: Editable?) { query = s?.toString()?.trim().orEmpty(); h.removeCallbacks(searchRun); h.postDelayed(searchRun, 250) }

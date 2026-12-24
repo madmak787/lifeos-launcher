@@ -442,7 +442,8 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
 
     private fun searchPill(): View = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-        background = roundBg(Theme.withAlpha(Theme.p.surface, if (prefs.wallpaper) 0.82f else 1f), 26f)
+        // Home search: the theme's field style (pressed in, glass rim or underline); flat keeps the see-through pill.
+        background = if (Theme.skin == me.khanamir.lifeos.theme.Skin.FLAT) roundBg(Theme.withAlpha(Theme.p.surface, if (prefs.wallpaper) 0.82f else 1f), 26f) else me.khanamir.lifeos.theme.Skin.field(26f)
         setPadding(Theme.dpi(16), 0, Theme.dpi(8), 0)
         addView(me.khanamir.lifeos.theme.GlyphButton(context, Glyphs.SEARCH, Theme.p.text2).apply { isClickable = false }, LinearLayout.LayoutParams(Theme.dpi(28), Theme.dpi(28)))
         addView(TextView(context).apply { Theme.style(this, Theme.p.text2, 15f); text = "Search apps, calculate, convert"; setPadding(Theme.dpi(8), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -1001,6 +1002,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "Themes change everything" to "Soft, Glass and Paper styles reshape every panel, card, sheet and text field; pick one in Settings → Look → Interface style",
             "Peeking battery buddies" to "A cat, bunny, bear, frog, penguin, ghost, robot or fox peeks from behind your battery with its paws on top",
             "Messages read properly" to "Opening a conversation clears its badge, the inbox opens on Unread, and the newest code always shows",
             "Truecaller names" to "Unknown callers show the name Truecaller gave them, with a spam mark, on the call screen and in history",

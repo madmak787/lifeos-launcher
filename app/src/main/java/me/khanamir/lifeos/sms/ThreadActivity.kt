@@ -162,7 +162,7 @@ class ThreadActivity : Activity() {
         toChips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         toBox.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(toChips) })
         toInput = EditText(this).apply {
-            Theme.style(this, p.text1, 16f); hint = "To: name or number"; setHintTextColor(p.text3); background = roundBg(p.surface2, 20f); setPadding(Theme.dpi(16), 0, Theme.dpi(16), 0); setSingleLine()
+            Theme.style(this, p.text1, 16f); hint = "To: name or number"; setHintTextColor(p.text3); background = me.khanamir.lifeos.theme.Skin.field(20f); setPadding(Theme.dpi(16), 0, Theme.dpi(16), 0); setSingleLine()
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_NEXT
             addTextChangedListener(object : TextWatcher { override fun afterTextChanged(s: Editable?) { suggestFor(s?.toString().orEmpty()) }; override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}; override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {} })
             setOnEditorActionListener { _, _, _ -> val t = text.toString().trim(); if (t.any { it.isDigit() }) { addRecipient(t); setText("") }; true }
@@ -182,7 +182,7 @@ class ThreadActivity : Activity() {
         // Composer.
         composer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM; setPadding(Theme.dpi(8), Theme.dpi(6), Theme.dpi(8), Theme.dpi(8)) }
         composer.addView(GlyphButton(this, Glyphs.TEXT, p.text2).apply { contentDescription = "Quick texts"; setOnClickListener { quickTexts() } }, LinearLayout.LayoutParams(Theme.dpi(44), Theme.dpi(48)))
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = roundBg(p.surface2, 22f); setPadding(Theme.dpi(14), Theme.dpi(4), Theme.dpi(8), Theme.dpi(4)) }
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = me.khanamir.lifeos.theme.Skin.field(22f); setPadding(Theme.dpi(14), Theme.dpi(4), Theme.dpi(8), Theme.dpi(4)) }
         input = EditText(this).apply {
             Theme.style(this, p.text1, 16f); hint = "Text message"; setHintTextColor(p.text3); background = null; minHeight = Theme.dpi(40); maxLines = 6
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES

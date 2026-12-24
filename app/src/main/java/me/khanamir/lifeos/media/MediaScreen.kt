@@ -463,7 +463,7 @@ class MediaScreen(ctx: Context, private val start: (Intent) -> Unit, private val
         .input("Client ID", prefs.jamendoKey) { prefs.jamendoKey = it.trim(); tracksCache.clear(); renderMusic() }.show()
 
     private fun search(f: EditText, hint: String, go: (String) -> Unit): View {
-        val bar = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = roundBg(p.surface, 22f); setPadding(Theme.dpi(14), 0, Theme.dpi(8), 0) }
+        val bar = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = me.khanamir.lifeos.theme.Skin.field(22f); setPadding(Theme.dpi(14), 0, Theme.dpi(8), 0) }
         bar.addView(object : View(context) { override fun onDraw(c: Canvas) = Glyphs.draw(c, Glyphs.SEARCH, width / 2f, height / 2f, Theme.dp(18), p.text2) }, LinearLayout.LayoutParams(Theme.dpi(22), -1))
         Theme.style(f, p.text1, 15f); f.setHintTextColor(p.text3); f.hint = hint; f.background = null; f.isSingleLine = true; f.imeOptions = EditorInfo.IME_ACTION_SEARCH
         f.setPadding(Theme.dpi(10), 0, 0, 0)

@@ -84,7 +84,7 @@ class AppDrawer(ctx: Context, private val cb: HomeCallbacks, private val runActi
         panel.setPadding(Theme.dpi(16), Theme.dpi(12), Theme.dpi(16), 0)
         handle.background = roundBg(p.outlineStrong, 2f)
 
-        bar = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = roundBg(p.surface2, 26f); setPadding(Theme.dpi(8), 0, Theme.dpi(4), 0) }
+        bar = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = me.khanamir.lifeos.theme.Skin.field(26f); setPadding(Theme.dpi(8), 0, Theme.dpi(4), 0) }
         bar.addView(GlyphButton(ctx, Glyphs.SEARCH).apply { isClickable = false }, LinearLayout.LayoutParams(Theme.dpi(40), Theme.dpi(52)))
         Theme.style(field, p.text1, 16f); field.setHintTextColor(p.text3); field.hint = "Search, or try: note … · timer 25 · job dubai"
         field.background = null; field.isSingleLine = true; field.imeOptions = EditorInfo.IME_ACTION_GO
