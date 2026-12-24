@@ -46,6 +46,10 @@ Every future version is signed with the same certificate. If an update ever show
 - Releases are built only by `.github/workflows/build.yml` from a tagged commit; the signing key lives in repository secrets, never in the repository.
 - R8 minification is off so the shipped bytecode can be compared against this source.
 
+## Caller names from caller ID apps (v2.66)
+
+With notification access already granted, LIFE.OS reads the title and text of notifications from known caller ID apps only (Truecaller, Whoscall, Hiya, CallApp) to keep the name they gave an unknown number. Stored on the phone in LIFE.OS's private settings (newest 500), never sent anywhere; off with Settings → Phone → Names from Truecaller.
+
 ## Battery buddy overlay (v2.64)
 
 "Buddy over all apps" uses Display over other apps for one small, untouchable window in the status-bar row. It shows only the character picture, never reads the screen or other apps, and takes no touches. Turning it off (or picking no buddy) removes the window.

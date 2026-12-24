@@ -78,6 +78,11 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Caller names from Truecaller (v2.66)
+
+- **Names from Truecaller** (Settings → Phone, on by default): when Truecaller (or Whoscall, Hiya, CallApp) names an unknown caller in its notification ("Missed call from Spam Stock Market", a call alert), LIFE.OS ties that name to the number of the call that just happened (or a number in the text) and shows it on the call screen and in call history, marked "via Truecaller" and "Spam" when it says spam. Updates live if the name arrives while it's ringing. LIFE.OS looks nothing up online; it only keeps what your caller ID app already showed you, on this phone. Saved contacts always win.
+- **Truecaller pop-up during calls**: Truecaller's own pop-up works with LIFE.OS as the phone app when Truecaller is chosen as Android's "Caller ID & spam app" and may display over other apps; the new row opens Android's default apps screen to choose it.
+
 ### Call keypad, lock-screen calls and Messages fixes (v2.65)
 
 - **Call keypad**: a key's tone now plays for as long as you hold it (at least 150 ms), like a normal phone, so phone menus that ignored a quick "#" or "*" now get it. Mute and Speaker sit on the keypad screen too, and it says so if there's no call to send keys to.

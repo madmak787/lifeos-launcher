@@ -118,6 +118,11 @@ class SignalService : NotificationListenerService() {
     private fun later(urgent: Boolean) { h.removeCallbacks(refreshSoon); if (urgent) refresh() else h.postDelayed(refreshSoon, 250) }
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val n = sbn.notification
+        if (sbn.packageName in me.khanamir.lifeos.phone.CallerNames.APPS && me.khanamir.lifeos.data.Prefs.get(this).callerIdNames) {
+            val t = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString(); val x = n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+            val app = applicationContext; val pkg = sbn.packageName
+            Thread { try { me.khanamir.lifeos.phone.CallerNames.learn(app, pkg, t, x); me.khanamir.lifeos.phone.CallCenter.changed() } catch (_: Exception) {} }.start()
+        }
         later(n.category == Notification.CATEGORY_CALL || n.category == Notification.CATEGORY_ALARM || n.fullScreenIntent != null || n.extras.getInt(EXTRA_CALL_TYPE, 0) != 0)
     }
     override fun onNotificationRemoved(sbn: StatusBarNotification) = later(true)

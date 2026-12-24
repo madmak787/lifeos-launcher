@@ -1001,6 +1001,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "Truecaller names" to "Unknown callers show the name Truecaller gave them, with a spam mark, on the call screen and in history",
             "Calls and Messages fixes" to "Held keypad tones (# works in phone menus), stronger lock-screen calls, newest OTP only, better grouping and mark-as-read",
             "Buddy everywhere and Wallet" to "Your battery buddy can sit in Android's status bar in every app, and the Planner has a Wallet card for spending against a budget",
             "Liquid heart and more" to "Liquid-fill favourites, shimmer loading, menus that grow from your finger, and a month calendar, life balance wheel and vision board in the Planner",

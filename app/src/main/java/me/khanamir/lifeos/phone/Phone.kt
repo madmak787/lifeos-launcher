@@ -108,7 +108,7 @@ object CallCenter {
     }
 
     fun added(svc: LifeInCallService, call: Call) {
-        calls.add(call); call.registerCallback(cb)
+        calls.add(call); call.registerCallback(cb); CallerNames.noteCall(number(call))
         if (stateOf(call) == Call.STATE_RINGING) {
             silenced = false
             // Spam settings again, for phones where Android doesn't ask LIFE.OS to screen the call before it rings.
@@ -145,7 +145,7 @@ object CallCenter {
     }
 
     fun removed(svc: LifeInCallService, call: Call) {
-        val n = number(call)
+        val n = number(call); CallerNames.noteCall(n)
         val connect = call.details.connectTimeMillis
         val secs = if (connect > 0) (System.currentTimeMillis() - connect) / 1000 else 0
         val missed = call.details.callDirection == Call.Details.DIRECTION_INCOMING && connect <= 0
@@ -456,6 +456,8 @@ object PhoneBook {
         } catch (e: Exception) { Diag.caught("call log", e) }
         // Names the call log hasn't cached yet.
         out.filter { it.name == null }.forEach { e -> lookup(ctx, e.number)?.let { e.name = it.name; e.photo = it.photo; e.label = it.label } }
+        // Unknown numbers your caller ID app named (Truecaller…): show that name, marked where it came from.
+        out.filter { it.name == null }.forEach { e -> CallerNames.of(ctx, e.number)?.let { id -> e.name = id.name; e.label = (if (id.spam) "Spam · " else "") + id.app } }
         log = out; return out
     }
 

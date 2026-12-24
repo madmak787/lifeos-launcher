@@ -776,6 +776,12 @@ class SettingsActivity : Activity() {
             if (bonded.isEmpty()) sh.note("To pick a particular earbud or headset by name, allow Nearby devices for LIFE.OS in Android settings.")
             sh.show()
         }
+        // Caller ID app (Truecaller…): its names in LIFE.OS, and its own pop-up.
+        val cid = me.khanamir.lifeos.phone.CallerNames.installed(this)
+        toggle("Names from ${cid ?: "Truecaller"}", prefs.callerIdNames, if (cid != null) "Unknown callers show the name $cid gave them, read from its notifications on this phone (marked \"via $cid\"). Needs notification access for LIFE.OS" else "Install Truecaller (or Whoscall, Hiya, CallApp) and LIFE.OS shows the names it finds for unknown callers") { prefs.callerIdNames = it }
+        row("${cid ?: "Truecaller"} pop-up during calls", "Caller ID & spam app", "Its pop-up works with LIFE.OS as your phone app when it is chosen as Android's Caller ID & spam app and may display over other apps. Tap to choose it") {
+            startSafely(Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+        }
         // Lock screen: Android 14+ needs "full-screen notifications" allowed, and vivo/OPPO/Xiaomi have their own lock-screen switch.
         val fsiOk = Build.VERSION.SDK_INT < 34 || getSystemService(android.app.NotificationManager::class.java)?.canUseFullScreenIntent() != false
         row("Calls on the lock screen", if (fsiOk) "Allowed" else "Tap to allow", if (fsiOk) "If calls still don't show while locked, tap for your phone's own lock-screen and pop-up switches" else "Lets an incoming call fill the screen while the phone is locked") {
