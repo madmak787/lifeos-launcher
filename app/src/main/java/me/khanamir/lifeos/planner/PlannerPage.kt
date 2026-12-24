@@ -43,8 +43,18 @@ class PlannerPage(ctx: Context) : FrameLayout(ctx) {
         set(v) { field = v; if (v) refresh() }
 
     init {
-        addView(ScrollView(ctx).apply { isVerticalScrollBarEnabled = false; addView(col) }, LayoutParams(-1, -1))
-        listOf(TodayCard(), TopCard(), HabitsCard(), WaterMoodCard(), TreeCard(), MoneyCard(), ReadingCard(), LineCard(), GoalsCard(), YearCard()).forEach { c ->
+        // Velocity tilt: while you fling the page, the cards lean back a little with the speed, then settle.
+        val scroll = ScrollView(ctx).apply { isVerticalScrollBarEnabled = false; addView(col) }
+        var lastY = 0; var lastT = 0L
+        scroll.setOnScrollChangeListener { _, _, y, _, _ ->
+            val now = android.os.SystemClock.uptimeMillis(); val dt = (now - lastT).coerceAtLeast(1)
+            val v = (y - lastY).toFloat() / dt; lastY = y; lastT = now
+            val tilt = (v * 2.2f).coerceIn(-7f, 7f)
+            cards.forEach { c -> c.rotationX = tilt; c.animate().rotationX(0f).setDuration(320).setInterpolator(Theme.EASE).start() }
+        }
+        addView(scroll, LayoutParams(-1, -1))
+        listOf(TodayCard(), TopCard(), HabitsCard(), MonthCard(), WaterMoodCard(), TreeCard(), BalanceCard(), VisionCard(), MoneyCard(), ReadingCard(), LineCard(), GoalsCard(), YearCard()).forEach { c ->
+            c.cameraDistance = Theme.dp(1200) * 8
             cards += c
             col.addView(c, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = Theme.dpi(12) })
         }
@@ -404,6 +414,97 @@ class PlannerPage(ctx: Context) : FrameLayout(ctx) {
                 .input("Target (number)", target.toString(), numeric = true) { target = it.toIntOrNull() ?: target; put() }
                 .input("Done so far", now.toString(), numeric = true) { now = it.toIntOrNull() ?: now; put() }.show()
         }
+    }
+
+    // ---- Month calendar: each day shaded by how many habits you ticked ----
+    inner class MonthCard : Card() {
+        override val hDp = 348f
+        private var month = java.time.YearMonth.now()
+        override fun body(c: Canvas) {
+            val s = st()
+            title(c, month.atDay(1).format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())), "‹  ›")
+            val gap = (width - Theme.dp(36)) / 7f
+            val lab = txt(P.text3, 10f).apply { textAlign = Paint.Align.CENTER }
+            val first = month.atDay(1); val lead = (first.dayOfWeek.value + 6) % 7   // Monday first
+            for (k in 0..6) c.drawText(java.time.DayOfWeek.of(k + 1).getDisplayName(TextStyle.NARROW, Locale.getDefault()), Theme.dp(18) + gap * k + gap / 2, Theme.dp(54), lab)
+            val today = LocalDate.now()
+            val num = txt(P.text1, 12f).apply { textAlign = Paint.Align.CENTER; fontFeatureSettings = "'tnum' 1" }
+            for (d in 1..month.lengthOfMonth()) {
+                val i = lead + d - 1; val x = Theme.dp(18) + gap * (i % 7) + gap / 2; val y = Theme.dp(70) + gap * (i / 7) * 0.92f + gap * 0.4f
+                val day = month.atDay(d); val share = if (day.isAfter(today)) 0f else s.dayShare(day)
+                val r = gap * 0.40f
+                fill.color = if (share > 0f) Theme.withAlpha(P.accent, 0.25f + 0.75f * share) else P.surface2; c.drawCircle(x, y, r, fill)
+                if (day == today) c.drawCircle(x, y, r + Theme.dp(2), Theme.stroke(P.accent, 1.5f))
+                num.color = if (share > 0.6f) P.onAccent else if (day.isAfter(today)) P.text3 else P.text1
+                c.drawText("$d", x, y + Theme.dp(4), num)
+            }
+        }
+        override fun tap(x: Float, y: Float) {
+            if (y < Theme.dp(44)) { month = if (x > width - Theme.dp(40)) month.plusMonths(1) else if (x > width - Theme.dp(80)) month.minusMonths(1) else java.time.YearMonth.now(); performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); invalidate() }
+        }
+    }
+
+    // ---- Life balance wheel ----
+    inner class BalanceCard : Card() {
+        override val hDp = 300f
+        private var b = IntArray(8)
+        override fun reload() { b = st().balance() }
+        override fun body(c: Canvas) {
+            title(c, "Life balance", "Tap an area to rate it")
+            val names = st().areas; val n = names.size
+            val cx = width / 2f; val cy = Theme.dp(170); val R = min(width / 2f - Theme.dp(70), Theme.dp(100))
+            val ring = Theme.stroke(P.outline, 1f)
+            for (k in 1..5) c.drawCircle(cx, cy, R * k / 5f, ring)
+            val shape = Path()
+            for (i in 0 until n) {
+                val a = -PI / 2 + i * 2 * PI / n
+                c.drawLine(cx, cy, cx + (cos(a) * R).toFloat(), cy + (sin(a) * R).toFloat(), ring)
+                val rr = R * b[i] / 10f; val px = cx + (cos(a) * rr).toFloat(); val py = cy + (sin(a) * rr).toFloat()
+                if (i == 0) shape.moveTo(px, py) else shape.lineTo(px, py)
+                val lx = cx + (cos(a) * (R + Theme.dp(22))).toFloat(); val ly = cy + (sin(a) * (R + Theme.dp(22))).toFloat()
+                c.drawText(names[i], lx, ly + Theme.dp(4), txt(P.text2, 11f).apply { textAlign = Paint.Align.CENTER })
+                c.drawText("${b[i]}", lx, ly + Theme.dp(17), txt(P.accent, 10f, Type.semibold).apply { textAlign = Paint.Align.CENTER })
+            }
+            shape.close()
+            fill.color = Theme.withAlpha(P.accent, 0.28f); c.drawPath(shape, fill)
+            c.drawPath(shape, Theme.stroke(P.accent, 2f))
+        }
+        override fun tap(x: Float, y: Float) {
+            val n = 8; val cx = width / 2f; val cy = Theme.dp(170)
+            var a = Math.atan2((y - cy).toDouble(), (x - cx).toDouble()) + PI / 2; if (a < 0) a += 2 * PI
+            val i = Math.round(a / (2 * PI / n)).toInt() % n
+            val names = st().areas
+            val sh = sheet().title(names[i], "How does it feel right now? 1 is poor, 10 is great")
+            for (v in 10 downTo 1) sh.item("$v", checked = b[i] == v) { st().setBalance(i, v); changed() }
+            sh.show()
+        }
+    }
+
+    // ---- Vision board: words for the year, as tiles ----
+    inner class VisionCard : Card() {
+        private var words = listOf<String>()
+        private val tiles = ArrayList<RectF>()
+        override val hDp get() = 60f + 64f * ((words.size + 2) / 3) + 36f
+        override fun reload() { words = st().vision() }
+        override fun body(c: Canvas) {
+            title(c, "Vision board")
+            tiles.clear()
+            val gap = Theme.dp(8); val tw = (width - Theme.dp(36) - gap * 2) / 3f; val th = Theme.dp(56)
+            words.forEachIndexed { i, w ->
+                val x = Theme.dp(18) + (i % 3) * (tw + gap); val y = Theme.dp(46) + (i / 3) * (th + gap)
+                val r = RectF(x, y, x + tw, y + th); tiles += r
+                fill.color = Theme.withAlpha(P.accent, 0.12f + 0.10f * (i % 3)); c.drawRoundRect(r, Theme.r(14f), Theme.r(14f), fill)
+                val tp = txt(P.text1, 12.5f, Type.medium).apply { textAlign = Paint.Align.CENTER }
+                val l = cut(w, tp, tw - Theme.dp(12)); c.drawText(l, r.centerX(), r.centerY() + Theme.dp(4), tp)
+            }
+            c.drawText("+ Add  ·  long-press a tile to change it", Theme.dp(18), height - Theme.dp(14), txt(P.accent, 12f, Type.medium))
+        }
+        override fun tap(x: Float, y: Float) { if (y > height - Theme.dp(36)) add() else tiles.indexOfFirst { it.contains(x, y) }.takeIf { it >= 0 }?.let { Snack.show(this@PlannerPage, words[it]) } }
+        override fun long(x: Float, y: Float) {
+            val i = tiles.indexOfFirst { it.contains(x, y) }; if (i < 0) { add(); return }
+            sheet().title("Edit tile", "Clear it to remove").input("Words", words[i]) { t -> val l = words.toMutableList(); if (t.isBlank()) l.removeAt(i) else l[i] = t.trim(); st().setVision(l); changed() }.show()
+        }
+        private fun add() = sheet().title("Add to your vision board", "A few words: a place, a feeling, a goal").input("Words") { t -> if (t.isNotBlank()) { st().setVision(words + t.trim()); changed() } }.show()
     }
 
     // ---- The year in dots ----

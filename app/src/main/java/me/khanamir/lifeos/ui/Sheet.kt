@@ -139,6 +139,7 @@ class Sheet(from: ViewGroup) {
             background = if (primary) roundBg(p.accent, 24f) else roundBg(p.surface2, 24f)
             isClickable = true; setOnClickListener { action() }
         }
+        Magnet.attach(b)
         buttons.addView(b, LinearLayout.LayoutParams(-2, Theme.dpi(44)).apply { leftMargin = Theme.dpi(8) })
         return this
     }
@@ -277,8 +278,12 @@ class Popup(private val host: ViewGroup) {
         val ax = anchor.centerX() - loc[0]; val top = anchor.top - loc[1]; val bottom = anchor.bottom - loc[1]
         card.x = (ax - w / 2f).coerceIn(Theme.dp(12), host.width - w - Theme.dp(12))
         card.y = if (top - h - Theme.dp(8) > Theme.dp(40)) top - h - Theme.dp(8) else (bottom + Theme.dp(8)).toFloat().coerceAtMost(host.height - h - Theme.dp(12))
-        card.alpha = 0f; card.scaleX = 0.94f; card.scaleY = 0.94f
-        card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(Theme.FAST).setInterpolator(Theme.EASE).start()
+        // Grows out of the place you pressed, so it's clear where it came from; rows arrive one after another.
+        card.pivotX = (ax - card.x).coerceIn(0f, w.toFloat()); card.pivotY = if (card.y < top) h.toFloat() else 0f
+        card.alpha = 0f; card.scaleX = 0.6f; card.scaleY = 0.6f
+        card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(Theme.FAST + 60).setInterpolator(android.view.animation.OvershootInterpolator(1.1f)).start()
+        for (i in 0 until card.childCount) { val ch = card.getChildAt(i); ch.alpha = 0f; ch.translationY = if (card.y < top) Theme.dp(6) else -Theme.dp(6)
+            ch.animate().alpha(1f).translationY(0f).setStartDelay(30L + i * 22L).setDuration(Theme.FAST).setInterpolator(Theme.EASE).start() }
         current = this
     }
 

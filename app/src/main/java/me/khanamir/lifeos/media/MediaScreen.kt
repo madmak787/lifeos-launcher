@@ -362,7 +362,7 @@ class MediaScreen(ctx: Context, private val start: (Intent) -> Unit, private val
                 val tab = musicTab
                 Net.async({ IndiaFM.all(context) }) { r -> if (musicTab == tab && r != null) showIndia(r) else if (musicTab == tab && cached == null) { musicItems.removeAllViews(); musicItems.addView(note("Couldn't load. Check your connection.")) } }
             }
-            "Favourites" -> showTracks(History.favourites(context).filter(q), "Tap the star on a song or station to keep it here")
+            "Favourites" -> showTracks(History.favourites(context).filter(q), "Tap the heart on a song or station to keep it here")
             "History" -> showTracks(History.recent(context).filter(q), "Nothing played yet")
             "Free songs" -> {
                 if (!online) { musicItems.addView(note("Online sources are in the standard build.")); return }
@@ -432,11 +432,8 @@ class MediaScreen(ctx: Context, private val start: (Intent) -> Unit, private val
             names.addView(name)
             names.addView(TextView(context).apply { Theme.style(this, p.text3, 12f); text = listOf(if (t.live) "Live" else "", t.artist).filter { it.isNotBlank() }.joinToString(" · "); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
             addView(names, LayoutParams(0, -2, 1f))
-            var fav = History.isFav(context, t)
-            addView(object : View(context) {
-                init { isClickable = true; contentDescription = "Favourite"; setOnClickListener { fav = History.toggleFav(context, t); invalidate() } }
-                override fun onDraw(c: Canvas) = Glyphs.draw(c, Glyphs.STAR, width / 2f, height / 2f, Theme.dp(20), if (fav) p.accent else p.text3)
-            }, LayoutParams(Theme.dpi(44), Theme.dpi(44)))
+            // Favourite: a heart that fills with liquid when you like it.
+            addView(me.khanamir.lifeos.ui.LiquidHeart(context, History.isFav(context, t)) { History.toggleFav(context, t) }, LayoutParams(Theme.dpi(44), Theme.dpi(44)))
             setOnClickListener { play() }
         }
         fun mark(it: String?) { name.setTextColor(if (it == t.id) p.accent else p.text1) }

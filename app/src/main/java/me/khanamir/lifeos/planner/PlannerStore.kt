@@ -92,6 +92,18 @@ class PlannerStore(private val load: (String) -> JSONObject, private val store: 
     }
     fun setGoals(l: List<Goal>) { o.put("goals", JSONArray(l.map { JSONObject().put("n", it.name).put("now", it.now).put("target", it.target) })); save() }
 
+    // ---- Life balance wheel: how each area of life feels, 1..10 ----
+    val areas = listOf("Health", "Career", "Money", "Family", "Friends", "Growth", "Fun", "Mind")
+    fun balance(): IntArray { val b = o.optJSONObject("balance") ?: JSONObject(); return IntArray(areas.size) { b.optInt(areas[it], 5).coerceIn(1, 10) } }
+    fun setBalance(i: Int, v: Int) { val b = o.optJSONObject("balance") ?: JSONObject(); b.put(areas[i], v.coerceIn(1, 10)); o.put("balance", b); save() }
+
+    // ---- Vision board: short words or phrases for the year ----
+    fun vision(): List<String> { val a = o.optJSONArray("vision") ?: return listOf("Fit and strong", "Dubai role", "Read 20 books", "Calm mornings", "Family trip"); return (0 until a.length()).map { a.getString(it) } }
+    fun setVision(l: List<String>) { o.put("vision", JSONArray(l.filter { it.isNotBlank() }.take(12))); save() }
+
+    /** Share of habits ticked on [day], 0..1 (for the month calendar). */
+    fun dayShare(day: LocalDate): Float { val l = habits(); if (l.isEmpty()) return 0f; val d = day.toString(); return l.count { d in it.done }.toFloat() / l.size }
+
     // ---- Top 3 (the Today widget's list) ----
     class Task(val text: String, val done: Boolean)
     fun top3(): List<Task> {

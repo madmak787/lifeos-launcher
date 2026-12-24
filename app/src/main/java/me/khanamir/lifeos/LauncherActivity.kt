@@ -446,7 +446,14 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         setPadding(Theme.dpi(16), 0, Theme.dpi(8), 0)
         addView(me.khanamir.lifeos.theme.GlyphButton(context, Glyphs.SEARCH, Theme.p.text2).apply { isClickable = false }, LinearLayout.LayoutParams(Theme.dpi(28), Theme.dpi(28)))
         addView(TextView(context).apply { Theme.style(this, Theme.p.text2, 15f); text = "Search apps, calculate, convert"; setPadding(Theme.dpi(8), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
-        setOnClickListener { drawer.open(search = true) }
+        // Search expand: the pill stretches up and out before the search opens, then settles back behind it.
+        setOnClickListener { v ->
+            v.pivotY = v.height.toFloat()
+            v.animate().scaleX(1.04f).scaleY(1.12f).translationY(-Theme.dp(10)).alpha(0.6f).setDuration(120).setInterpolator(Theme.EASE).withEndAction {
+                drawer.open(search = true)
+                v.animate().scaleX(1f).scaleY(1f).translationY(0f).alpha(1f).setStartDelay(220).setDuration(200).start()
+            }.start()
+        }
     }
 
     private fun itemView(item: Item, source: DragSource, dockLabel: Boolean = true): View? = when (item.type) {
@@ -994,6 +1001,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "Liquid heart and more" to "Liquid-fill favourites, shimmer loading, menus that grow from your finger, and a month calendar, life balance wheel and vision board in the Planner",
             "Battery buddy" to "A character beside your battery, switches that squash, gliding drawer tabs and hold-to-confirm for deletes",
             "Planner and new themes" to "A Planner page in Notifications (score, Top 3, habits, water, mood, tree, savings, reading, goals) and 7 themes: Ember, Cloud, Aurora, Garden, Blush, Sage, Midnight",
             "Smarter search box" to "15% of 200, 5'10 to cm, 5 kilometers to miles, timer 1.5h, alarm noon, and web searches open in your browser",

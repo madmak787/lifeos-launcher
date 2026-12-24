@@ -446,7 +446,12 @@ class FeedPanel(ctx: Context, private val startSafely: (Intent) -> Unit, private
                 News.error != null && News.stories.isEmpty() -> News.error
                 else -> null
             }
-            if (st != null) content.addView(TextView(context).apply { Theme.style(this, p.text3, 14f); text = st; setPadding(Theme.dpi(4), Theme.dpi(24), 0, 0) })
+            if (News.loading && News.stories.isEmpty()) content.addView(me.khanamir.lifeos.ui.Skeleton(context, 5))
+            else if (st != null) {
+                content.addView(TextView(context).apply { Theme.style(this, p.text3, 14f); text = st; setPadding(Theme.dpi(4), Theme.dpi(24), 0, 0) })
+                content.addView(me.khanamir.lifeos.ui.ProgressButton(context, "Try again") { done -> if (News.loading || !News.available(context)) done(false) else News.refresh(context, true) { done(News.error == null); postDelayed({ onNews() }, 1400) } },
+                    LinearLayout.LayoutParams(Theme.dpi(160), Theme.dpi(44)).apply { topMargin = Theme.dpi(12) })
+            }
             else if (News.error != null) content.addView(TextView(context).apply { Theme.style(this, p.text3, 13f); text = News.error; setPadding(Theme.dpi(4), Theme.dpi(4), 0, 0) })
             val list = filtered()
             if (filter == "All" && list.isNotEmpty()) {

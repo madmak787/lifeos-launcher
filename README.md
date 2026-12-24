@@ -78,6 +78,17 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### The rest of the motion set and three new Planner cards (v2.63)
+
+- **Liquid heart**: favourites in Music are now a heart that fills with liquid (with a little slosh) when you like a song or station, and drains when you unlike it.
+- **Shimmer loading**: News, Jobs and the article reader show shimmering placeholder lines shaped like what's coming, instead of "Loading…".
+- **Button to progress**: when News or Jobs can't load, "Try again" turns into a spinner, then a tick or a cross.
+- **Menus grow from your finger**: long-press menus open out of the spot you pressed, and their rows arrive one after another.
+- **Magnetic buttons**: buttons in sheets lean toward your finger and spring back when you let go.
+- **Search expand**: the home search pill stretches up and out as the search opens.
+- **Velocity tilt**: Planner cards lean back slightly with the speed you scroll, then settle.
+- **Planner, new cards**: a **month calendar** with each day shaded by how many habits you ticked (‹ › to change month), a **life balance wheel** (rate Health, Career, Money, Family, Friends, Growth, Fun and Mind from 1 to 10) and a **vision board** of word tiles for the year.
+
 ### Moving controls and a battery buddy (v2.62)
 
 - **Switches that squash**: every on/off row in Settings now has a switch; the knob stretches as it slides and squashes as it lands, and the page updates once it has landed.

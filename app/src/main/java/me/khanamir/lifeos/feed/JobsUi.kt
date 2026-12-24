@@ -71,8 +71,12 @@ class JobsTab(private val host: FrameLayout, private val start: (Intent) -> Unit
             }, LinearLayout.LayoutParams(-2, Theme.dpi(36)))
         })
         when {
-            Jobs.loading && Jobs.all.isEmpty() -> into.addView(note("Loading jobs…"))
-            Jobs.error != null && Jobs.all.isEmpty() -> into.addView(note(Jobs.error!!))
+            Jobs.loading && Jobs.all.isEmpty() -> into.addView(me.khanamir.lifeos.ui.Skeleton(ctx, 4, withThumb = false))
+            Jobs.error != null && Jobs.all.isEmpty() -> {
+                into.addView(note(Jobs.error!!))
+                into.addView(me.khanamir.lifeos.ui.ProgressButton(ctx, "Try again") { done -> if (Jobs.loading || !me.khanamir.lifeos.feed.News.available(ctx)) done(false) else Jobs.refresh(ctx, true) { done(Jobs.error == null); host.postDelayed({ rerender() }, 1400) } },
+                    LinearLayout.LayoutParams(Theme.dpi(160), Theme.dpi(44)).apply { topMargin = Theme.dpi(8) })
+            }
             list.isEmpty() -> into.addView(note("Nothing matches yet. Try a lower minimum pay or fewer filters in Preferences."))
         }
         val cap = if (showAll) list.size else 10

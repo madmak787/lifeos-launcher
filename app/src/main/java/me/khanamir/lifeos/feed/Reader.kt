@@ -243,6 +243,9 @@ class ArticleView(ctx: Context, private val s: Story, private val onClose: () ->
         sheet.addView(View(ctx).apply { setBackgroundColor(p.outline) }, LinearLayout.LayoutParams(-1, Theme.dpi(1)).apply { topMargin = Theme.dpi(18); bottomMargin = Theme.dpi(18) })
         Theme.style(status, p.text3, 14f); status.text = "Loading…"
         sheet.addView(status)
+        // Shimmering lines where the article will appear; removed with the first real content.
+        val sk = me.khanamir.lifeos.ui.Skeleton(ctx, 3, withThumb = false)
+        body.addView(sk)
         body.orientation = LinearLayout.VERTICAL
         sheet.addView(body, LinearLayout.LayoutParams(-1, -2))
         col.addView(sheet, LinearLayout.LayoutParams(-1, -2).apply { topMargin = -Theme.dpi(28) })
@@ -293,7 +296,7 @@ class ArticleView(ctx: Context, private val s: Story, private val onClose: () ->
         val cached = Articles.cached(context, s)
         if (cached != null) { show(cached); return }
         Net.async({ Articles.load(s) }) { a ->
-            if (a == null) { status.text = "Couldn't load this story."; showOpenButton(); return@async }
+            if (a == null) { body.removeAllViews(); status.text = "Couldn't load this story."; showOpenButton(); return@async }
             if (Saved.has(context, s)) Articles.store(context, s, a)
             show(a)
         }
