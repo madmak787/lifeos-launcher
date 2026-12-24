@@ -85,7 +85,7 @@ class StatusStrip(ctx: Context, private val onPull: () -> Unit, private val onLi
     }
     private fun loadBuddy() {
         val id = me.khanamir.lifeos.data.Prefs.get(context).statusBuddy
-        if (id.isBlank()) { (buddy as? android.graphics.drawable.AnimatedImageDrawable)?.stop(); buddy = null; buddyKey = ""; return }
+        if (id.isBlank() || id.startsWith("peek:")) { (buddy as? android.graphics.drawable.AnimatedImageDrawable)?.stop(); buddy = null; buddyKey = ""; return }
         val clip = buddyClip(id); val key = "$id/$clip"
         if (key == buddyKey) return
         val rid = resources.getIdentifier("pal_${id}_$clip", "raw", context.packageName); if (rid == 0) return
@@ -170,18 +170,30 @@ class StatusStrip(ctx: Context, private val onPull: () -> Unit, private val onLi
             // Battery filled as far as the charge, with the percentage written inside it; a bolt while charging.
             if (charging) { Glyphs.draw(c, Glyphs.BOLT, r - Theme.dp(6), cy, Theme.dp(13), 0xFF3DBE6B.toInt()); r -= Theme.dp(14) }
             val bw = Theme.dp(30); val bh = Theme.dp(14)
-            batR.set(r - bw - Theme.dp(3), cy - bh / 2, r - Theme.dp(3), cy + bh / 2)
+            val peek = me.khanamir.lifeos.data.Prefs.get(context).statusBuddy.removePrefix("peek:").let { id -> if (me.khanamir.lifeos.data.Prefs.get(context).statusBuddy.startsWith("peek:")) Peekers.kind(id) else null }
+            // A peeking buddy needs room above the battery for its head, so the battery sits a little lower.
+            val by = if (peek != null) cy + minOf(Theme.dp(6), height * 0.16f) else cy
+            batR.set(r - bw - Theme.dp(3), by - bh / 2, r - Theme.dp(3), by + bh / 2)
+            val mood = when { charging -> 1; battery in 0..15 -> 2; else -> 0 }
+            val tt = (System.nanoTime() % 3_600_000_000_000L) / 1e9f
+            if (peek != null) {
+                Peekers.behind(c, peek, batR, tt, mood)
+                // The battery is solid when someone hides behind it.
+                c.drawRoundRect(batR, Theme.dp(4), Theme.dp(4), Theme.fill(0xFF181A20.toInt()))
+                if (isShown) postInvalidateDelayed(80)
+            }
             batStroke.color = fg; c.drawRoundRect(batR, Theme.dp(4), Theme.dp(4), batStroke)
-            c.drawRoundRect(batR.right + Theme.dp(1), cy - Theme.dp(2.5f), batR.right + Theme.dp(3), cy + Theme.dp(2.5f), Theme.dp(1), Theme.dp(1), Theme.fill(fg))
+            c.drawRoundRect(batR.right + Theme.dp(1), by - Theme.dp(2.5f), batR.right + Theme.dp(3), by + Theme.dp(2.5f), Theme.dp(1), Theme.dp(1), Theme.fill(fg))
             val col = when { charging -> 0xFF3DBE6B.toInt(); battery <= 15 -> 0xFFE5484D.toInt(); else -> fg }
             val ins = Theme.dp(2)
             batFill.set(batR.left + ins, batR.top + ins, batR.left + ins + (batR.width() - ins * 2) * (battery.coerceIn(0, 100) / 100f), batR.bottom - ins)
             if (batFill.width() > 0.5f) c.drawRoundRect(batFill, Theme.dp(2.5f), Theme.dp(2.5f), Theme.fill(col))
-            val t = "$battery"; val ty = cy - (batNum.fontMetrics.ascent + batNum.fontMetrics.descent) / 2
+            val t = "$battery"; val ty = by - (batNum.fontMetrics.ascent + batNum.fontMetrics.descent) / 2
             c.save(); c.clipRect(batFill); batNum.color = if (Theme.luminance(col) > 0.5) 0xFF101114.toInt() else 0xFFFFFFFF.toInt(); c.drawText(t, batR.centerX(), ty, batNum); c.restore()
             c.save(); c.clipRect(batFill.right, batR.top, batR.right, batR.bottom); batNum.color = fg; c.drawText(t, batR.centerX(), ty, batNum); c.restore()
+            if (peek != null) Peekers.front(c, peek, batR, tt, mood)
             r = batR.left - Theme.dp(8)
-            loadBuddy()
+            if (peek == null) loadBuddy()
             buddy?.let { d ->
                 // The buddy stands just left of the battery, as tall as the bar.
                 val sz = height.toFloat(); val l = r - sz + Theme.dp(4)

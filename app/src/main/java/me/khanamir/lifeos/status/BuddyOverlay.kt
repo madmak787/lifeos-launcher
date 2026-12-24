@@ -47,7 +47,8 @@ object BuddyOverlay {
 
     private fun params(ctx: Context, p: Prefs): WindowManager.LayoutParams {
         val sb = statusBarHeight(ctx)
-        return WindowManager.LayoutParams(sb, sb, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        val w = if (p.statusBuddy.startsWith("peek:")) (sb * 1.6f).toInt() else sb
+        return WindowManager.LayoutParams(w, sb, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT).apply {
@@ -91,8 +92,13 @@ object BuddyOverlay {
         }
         fun release() { try { context.unregisterReceiver(batt) } catch (_: Exception) {}; removeCallbacks(stop); (d as? AnimatedImageDrawable)?.stop(); d = null }
 
+        private var peek: Peekers.Kind? = null
+        private var animUntil = 0L
         fun reload() {
             val id = Prefs.get(context).statusBuddy; if (id.isBlank()) return
+            // Peeking buddies are drawn, not decoded: Android's own battery icon covers their lower half.
+            if (id.startsWith("peek:")) { peek = Peekers.kind(id.removePrefix("peek:")); (d as? AnimatedImageDrawable)?.stop(); d = null; key = id; wake(); return }
+            peek = null
             val low = level in 0..15 && !charging
             fun has(n: String) = resources.getIdentifier("pal_${id}_$n", "raw", context.packageName) != 0
             val clip = when { low && has("sit") -> "sit"; charging && has("wave") -> "wave"; charging && has("run") -> "run"; else -> "idle" }
@@ -107,8 +113,20 @@ object BuddyOverlay {
             key = k; wake()
         }
         /** Moves for a few seconds, then holds still to save battery. */
-        fun wake() { (d as? AnimatedImageDrawable)?.start(); removeCallbacks(stop); postDelayed(stop, 6000); invalidate() }
+        fun wake() { (d as? AnimatedImageDrawable)?.start(); removeCallbacks(stop); postDelayed(stop, 6000); animUntil = System.currentTimeMillis() + 6000; invalidate() }
         override fun verifyDrawable(who: Drawable) = who === d || super.verifyDrawable(who)
-        override fun onDraw(c: Canvas) { d?.let { it.setBounds(0, 0, width, height); it.draw(c) } }
+        private val br = android.graphics.RectF()
+        override fun onDraw(c: Canvas) {
+            peek?.let { k ->
+                // Where Android's battery icon sits in this window: centred, a little wider than tall.
+                val bh = height * 0.42f; val bw = bh * 1.9f
+                br.set(width / 2f - bw / 2, height / 2f - bh / 2 + height * 0.08f, width / 2f + bw / 2, height / 2f + bh / 2 + height * 0.08f)
+                val mood = when { charging -> 1; level in 0..15 -> 2; else -> 0 }
+                Peekers.behind(c, k, br, (System.nanoTime() % 3_600_000_000_000L) / 1e9f, mood)
+                if (System.currentTimeMillis() < animUntil) postInvalidateDelayed(80)
+                return
+            }
+            d?.let { it.setBounds(0, 0, width, height); it.draw(c) }
+        }
     }
 }

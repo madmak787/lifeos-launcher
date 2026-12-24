@@ -1001,6 +1001,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "Peeking battery buddies" to "A cat, bunny, bear, frog, penguin, ghost, robot or fox peeks from behind your battery with its paws on top",
             "Messages read properly" to "Opening a conversation clears its badge, the inbox opens on Unread, and the newest code always shows",
             "Truecaller names" to "Unknown callers show the name Truecaller gave them, with a spam mark, on the call screen and in history",
             "Calls and Messages fixes" to "Held keypad tones (# works in phone menus), stronger lock-screen calls, newest OTP only, better grouping and mark-as-read",

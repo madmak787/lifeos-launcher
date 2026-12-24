@@ -78,6 +78,12 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Peeking battery buddies (v2.68)
+
+- **Peeking buddies** (Settings → Status bar → Battery buddy): a Cat, Bunny, Bear, Frog, Penguin, Ghost, Robot or Fox hides **behind** the battery, its head peeking over the top and its paws resting on the **front** of it. They bob gently and blink, beam with happy eyes and wave a paw while charging, and sink down with a worried look and a sweat drop when the battery is low. Drawn by LIFE.OS itself (original characters, no image files), so they add nothing to the download.
+- With **Buddy over all apps**, a peeking buddy sits behind Android's own battery icon in every app (Android's icon covers its lower half; its paws stay hidden there).
+- The battery moves down a little when a buddy peeks, so its head fits in the bar; a taller bar (Settings → Status bar → Bar height) gives it more room.
+
 ### Messages: read means read (v2.67)
 
 - **Opening a conversation marks it read in LIFE.OS**, even when Android won't let LIFE.OS change the inbox itself (when it isn't the default SMS app, or the phone refuses). LIFE.OS remembers when you last opened each conversation, so badges and the Unread count drop as soon as you've looked, and notifications only list messages you haven't seen.

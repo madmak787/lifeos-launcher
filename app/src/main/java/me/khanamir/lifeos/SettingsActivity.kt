@@ -378,8 +378,10 @@ class SettingsActivity : Activity() {
             choose("Status bar", listOf("Android's", "LIFE.OS bar", "Hidden"), prefs.statusBar) { prefs.statusBar = it } }
         if (prefs.statusBar == 1) {
             val pals = listOf("knight", "mage", "rogue", "barbarian", "skeleton", "robot", "bot", "fox", "cubey")
-            row("Battery buddy", prefs.statusBuddy.ifBlank { "None" }.replaceFirstChar { it.uppercase() }, "A character beside the battery: rests when it's low, livens up while charging") {
-                val sh = Sheet(root).title("Battery buddy", "Shown on the home screen's LIFE.OS bar")
+            val bname = prefs.statusBuddy.let { b -> if (b.startsWith("peek:")) (me.khanamir.lifeos.status.Peekers.kind(b.removePrefix("peek:"))?.name ?: "") + " (peeking)" else b.ifBlank { "None" }.replaceFirstChar { it.uppercase() } }
+            row("Battery buddy", bname, "Peeking: hides behind the battery with its paws on top, beams while charging, sinks down worried when low. Or a character standing beside it") {
+                val sh = Sheet(root).title("Battery buddy", "Peeking buddies hide behind the battery; the others stand beside it")
+                me.khanamir.lifeos.status.Peekers.KINDS.forEach { k -> sh.item("${k.name}, peeking", checked = prefs.statusBuddy == "peek:${k.id}") { prefs.statusBuddy = "peek:${k.id}"; changed(); me.khanamir.lifeos.status.BuddyOverlay.sync(this) } }
                 sh.item("None", checked = prefs.statusBuddy.isBlank()) { prefs.statusBuddy = ""; changed(); me.khanamir.lifeos.status.BuddyOverlay.sync(this) }
                 pals.forEach { id -> sh.item(id.replaceFirstChar { it.uppercase() }, checked = prefs.statusBuddy == id) { prefs.statusBuddy = id; changed(); me.khanamir.lifeos.status.BuddyOverlay.sync(this) } }
                 sh.show()
