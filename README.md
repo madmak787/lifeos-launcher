@@ -78,6 +78,13 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Messages: read means read (v2.67)
+
+- **Opening a conversation marks it read in LIFE.OS**, even when Android won't let LIFE.OS change the inbox itself (when it isn't the default SMS app, or the phone refuses). LIFE.OS remembers when you last opened each conversation, so badges and the Unread count drop as soon as you've looked, and notifications only list messages you haven't seen.
+- **The inbox opens on Unread**: once you've read something it drops out of that view (everything stays under All), and an empty Unread says "All caught up".
+- **Mark everything read** works on every phone, and "Mark all read" on the summary card clears all unread when you're on All or Unread.
+- Newest first everywhere: a new one-time code always replaces the older one in its notification (from v2.65), and lists and notifications put the latest message last in the conversation and first in the inbox.
+
 ### Caller names from Truecaller (v2.66)
 
 - **Names from Truecaller** (Settings → Phone, on by default): when Truecaller (or Whoscall, Hiya, CallApp) names an unknown caller in its notification ("Missed call from Spam Stock Market", a call alert), LIFE.OS ties that name to the number of the call that just happened (or a number in the text) and shows it on the call screen and in call history, marked "via Truecaller" and "Spam" when it says spam. Updates live if the name arrives while it's ringing. LIFE.OS looks nothing up online; it only keeps what your caller ID app already showed you, on this phone. Saved contacts always win.

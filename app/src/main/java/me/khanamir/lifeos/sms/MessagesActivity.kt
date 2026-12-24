@@ -80,7 +80,9 @@ class MessagesActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         @Suppress("DEPRECATION") run { window.statusBarColor = 0; window.navigationBarColor = 0 }
         if (!p.dark) Theme.lightBars(window, nav = true)
-        tab = prefs.smsTab.takeIf { t -> TABS.any { it.first == t } } ?: "important"
+        // The inbox opens on Unread: what you've read drops out of this view (it's all still under All).
+        if (!prefs.smsUnreadFirst) { prefs.smsTab = "unread"; prefs.smsUnreadFirst = true }
+        tab = prefs.smsTab.takeIf { t -> TABS.any { it.first == t } } ?: "unread"
         build()
         val miss = SmsRole.missing(this)
         if (miss.isNotEmpty()) @Suppress("DEPRECATION") requestPermissions(miss.toTypedArray(), REQ_PERMS)
@@ -247,6 +249,7 @@ class MessagesActivity : Activity() {
             !SmsStore.loaded -> "Loading…"
             searching -> if (query.length < 2) "Type to search every message: names, numbers, words or codes." else "Nothing found for \"$query\"."
             tab == "important" -> "Nothing important right now. Offers and updates are in their own tabs."
+            tab == "unread" -> "All caught up. Everything you've read is under All."
             tab == Cat.SPAM.name -> "No spam. Mark a sender as spam from its conversation."
             else -> "Nothing here."
         }
@@ -269,7 +272,7 @@ class MessagesActivity : Activity() {
         val imp = SmsStore.important(this)
         val unread = SmsStore.convs.filter { !it.archived && Cat.SPAM !in it.cats && it.cats.any { c -> c in imp } && it.unread > 0 }
         if (unread.size >= 3) cards.addView(card("Unread in Important", "${unread.sumOf { it.unread }} messages", "Mark all read") {
-            SmsStore.async({ SmsStore.markRead(this, unread.flatMap { it.threads }) }) { reload() } })
+            SmsStore.async({ if (tab == "all" || tab == "unread") SmsStore.markAllRead(this) else SmsStore.markRead(this, unread.flatMap { it.threads }) }) { reload() } })
         val sch = SmsSend.scheduled(this)
         if (sch.isNotEmpty()) cards.addView(card("Scheduled", "${sch.size} to send", "Next " + When.full(sch.first().at)) { scheduledSheet() })
     }
@@ -312,7 +315,7 @@ class MessagesActivity : Activity() {
         s.item(if (def) "LIFE.OS is your messages app" else "Make LIFE.OS your messages app", if (def) "Tap to choose another" else "Receive, sort and send texts here", checked = def) {
             if (def || !SmsRole.ask(this, REQ_ROLE)) startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
         s.item("Sort and filter", SORTS[prefs.smsSort.coerceIn(0, 3)], glyph = Glyphs.LIST) { sortSheet() }
-        if (def) s.item("Mark everything read", glyph = Glyphs.CHECK) { SmsStore.async({ SmsStore.markRead(this, SmsStore.convs.flatMap { it.threads }) }) { reload() } }
+        s.item("Mark everything read", glyph = Glyphs.CHECK) { SmsStore.async({ SmsStore.markAllRead(this) }) { reload() } }
         s.item("Scheduled messages", "${SmsSend.scheduled(this).size}", glyph = Glyphs.CLOCK) { scheduledSheet() }
         s.item("Messages settings", "Important, notifications, OTP and offer clean-up, SIM", glyph = Glyphs.GEAR) { startActivity(Intent(this, me.khanamir.lifeos.SettingsActivity::class.java).putExtra("section", "messages")) }
         s.show()
@@ -349,7 +352,7 @@ class MessagesActivity : Activity() {
         val cs = selected.mapNotNull { conv(it) }; if (cs.isEmpty()) return
         val def = SmsRole.isDefault(this)
         when (what) {
-            "read" -> { if (!def) { needDefault(); return }; SmsStore.async({ SmsStore.markRead(this, cs.flatMap { it.threads }) }) { reload() } }
+            "read" -> { SmsStore.async({ SmsStore.markRead(this, cs.flatMap { it.threads }) }) { reload() } }
             "pin" -> { val on = cs.any { !it.pinned }; SmsStore.setFlag(this, cs.map { it.key }, SmsStore.PIN, on) }
             "archive" -> { val on = cs.any { !it.archived }; SmsStore.setFlag(this, cs.map { it.key }, SmsStore.ARCHIVE, on); Snack.show(root, if (on) "Archived" else "Back in the inbox", "Undo") { SmsStore.setFlag(this, cs.map { it.key }, SmsStore.ARCHIVE, !on); reload() } }
             "delete" -> {

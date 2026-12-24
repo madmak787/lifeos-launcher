@@ -160,7 +160,10 @@ class Prefs private constructor(ctx: Context) {
     var homePage by i("homePage", 0)               // the home page LIFE.OS opens on and Home goes back to
     // LIFE.OS Messages (sms/), used once LIFE.OS is the default SMS app.
     var smsImportant by s("smsImportant", "PERSONAL,OTP,BANK,BILLS,ORDERS,TRAVEL")   // categories shown in "Important"
-    var smsTab by s("smsTab", "important")
+    var smsTab by s("smsTab", "unread")
+    /** Messages up to this time count as read in LIFE.OS ("Mark everything read"). */
+    var smsSeenAll: Long get() = sp.getLong("smsSeenAll", 0L); set(v) = put { putLong("smsSeenAll", v) }
+    var smsUnreadFirst by b("smsUnreadFirst", false)   // switched the inbox to open on Unread once
     var smsSort by i("smsSort", 0)                 // 0 newest, 1 oldest, 2 unread first, 3 name A–Z
     var smsMerge by b("smsMerge", true)            // one conversation per company across operator codes
     var smsNotifyOffers by b("smsNotifyOffers", false)

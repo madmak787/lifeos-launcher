@@ -222,14 +222,17 @@ object SmsStore {
         val byThread = all.groupBy { it.thread }
         val map = LinkedHashMap<String, Conv>()
         val keyOf = HashMap<Long, String>()
+        val seen = p.json("smsSeen"); val seenAll = p.smsSeenAll
         for (t in threads) {
             val key = convKey(t.addrs, p.smsMerge, t.id); keyOf[t.id] = key
+            val seenAt = maxOf(seen.optLong(key), seenAll)
             val c = map.getOrPut(key) { Conv(key) }
             c.threads.add(t.id)
             if (c.addresses.isEmpty()) c.addresses = t.addrs
             val msgs = byThread[t.id].orEmpty()
             c.count += t.count
-            c.unread += msgs.count { it.incoming && !it.read }
+            // Unread = not read in the inbox AND newer than when you last opened this conversation here.
+            c.unread += msgs.count { it.incoming && !it.read && it.date > seenAt }
             val latest = msgs.firstOrNull()
             val d = maxOf(t.date, latest?.date ?: 0)
             if (d > c.date) { c.date = d; c.snippet = latest?.let { m -> m.body.ifBlank { m.subject ?: if (m.parts.isNotEmpty() || m.mms) "Picture message" else "" } } ?: t.snippet; c.lastOut = latest?.incoming == false }
@@ -279,15 +282,29 @@ object SmsStore {
     }
 
     // Changing (only the default SMS app may write) ---------------------------------------------------
+    /**
+     * Marks these threads read. LIFE.OS also remembers, in its own settings, when you last opened each
+     * conversation, so it counts as read here even when Android won't let it change the inbox (when LIFE.OS isn't
+     * the default SMS app, or the phone refuses the write).
+     */
     fun markRead(ctx: Context, threads: Collection<Long>) {
-        if (threads.isEmpty() || !SmsRole.isDefault(ctx)) return
+        if (threads.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val p = Prefs.get(ctx); val o = p.json("smsSeen")
+        convs.filter { c -> c.threads.any { it in threads } }.forEach { c -> o.put(c.key, now); c.unread = 0 }
+        if (o.length() > 3000) { o.keys().asSequence().toList().sortedBy { o.optLong(it) }.take(o.length() - 3000).forEach { o.remove(it) } }
+        p.setJson("smsSeen", o)
+        threads.forEach { SmsNotify.cancel(ctx, it) }
+        if (SmsNotify.otpThread in threads) SmsNotify.cancelOtp(ctx)
+        changed()
+        if (!SmsRole.isDefault(ctx)) return
         val ids = threads.joinToString(",")
         val v = ContentValues().apply { put("read", 1); put("seen", 1) }
         try { ctx.contentResolver.update(Telephony.Sms.CONTENT_URI, v, "thread_id IN ($ids) AND read=0", null) } catch (e: Exception) {}
         try { ctx.contentResolver.update(Telephony.Mms.CONTENT_URI, v, "thread_id IN ($ids) AND read=0", null) } catch (e: Exception) {}
-        threads.forEach { SmsNotify.cancel(ctx, it) }
-        if (SmsNotify.otpThread in threads) SmsNotify.cancelOtp(ctx)
     }
+    /** Everything up to now counts as read (Mark everything read). */
+    fun markAllRead(ctx: Context) { Prefs.get(ctx).smsSeenAll = System.currentTimeMillis(); convs.forEach { it.unread = 0 }; markRead(ctx, convs.flatMap { it.threads }) }
     /**
      * Marks read every unread message of the conversation [address] belongs to, across all its threads (a company's
      * VM-/AD-/JD- headers are separate threads but one conversation), and clears its notification.
@@ -478,7 +495,9 @@ object SmsNotify {
             // Unread messages of this conversation (up to 6), so a burst of texts reads as one conversation.
             val unread = ArrayList<Pair<String, Long>>()
             try { ctx.contentResolver.query(Telephony.Sms.CONTENT_URI, arrayOf("body", "date"), "thread_id=$thread AND read=0 AND type=1", null, "date DESC LIMIT 6")?.use { c -> while (c.moveToNext()) unread.add((c.getString(0) ?: "") to c.getLong(1)) } } catch (e: Exception) {}
-            // The message that just came is always shown last (newest), even if the inbox hasn't caught up yet.
+            // Leave out what you already read in LIFE.OS, then always show the message that just came last (newest).
+            val seenAt = maxOf(p.json("smsSeen").optLong(key), p.smsSeenAll)
+            unread.removeAll { it.second <= seenAt }
             val now = System.currentTimeMillis()
             if (unread.none { it.first == body }) unread.add(0, body to now)
             val otp = Otp.find(body) != null
