@@ -53,14 +53,58 @@ class PlannerPage(ctx: Context) : FrameLayout(ctx) {
             cards.forEach { c -> c.rotationX = tilt; c.animate().rotationX(0f).setDuration(320).setInterpolator(Theme.EASE).start() }
         }
         addView(scroll, LayoutParams(-1, -1))
-        listOf(TodayCard(), TopCard(), HabitsCard(), MonthCard(), WaterMoodCard(), TreeCard(), BalanceCard(), VisionCard(), WalletCard(), MoneyCard(), ReadingCard(), LineCard(), GoalsCard(), YearCard()).forEach { c ->
+        listOf(SceneCard(), TilesCard(), LevelCard(), TodayCard(), TopCard(), HabitsCard(), MonthCard(), WaterMoodCard(), MindCard(), SleepCard(), TreeCard(), BalanceCard(), VisionCard(), WalletCard(), MoneyCard(), ReadingCard(), LineCard(), GoalsCard(), YearCard()).forEach { c ->
             c.cameraDistance = Theme.dp(1200) * 8
             cards += c
             col.addView(c, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = Theme.dpi(12) })
         }
     }
 
-    fun refresh() { cards.forEach { it.reload(); it.requestLayout(); it.invalidate() } }
+    fun refresh() { cards.forEach { it.reload(); it.requestLayout(); it.invalidate() }; checkLevel() }
+
+    /** Celebrate a new level once (the first time the Planner opens it just remembers where you are). */
+    private fun checkLevel() {
+        val s = st(); val l = s.level()
+        if (s.seenLevel == 0) { s.seenLevel = l; return }
+        if (l > s.seenLevel) { s.seenLevel = l; post { celebrate(l, s.levelName(l)) } }
+    }
+    private fun celebrate(level: Int, name: String) {
+        val ov = Celebration(context, level, name) { v -> removeView(v) }
+        addView(ov, LayoutParams(-1, -1))
+        performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+    }
+
+    /** Full-page "level up": confetti falls, a badge pops in, tap Lovely (or anywhere) to close. */
+    private class Celebration(ctx: Context, val level: Int, val name: String, val close: (View) -> Unit) : View(ctx) {
+        private val start = System.nanoTime(); private val pt = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val btn = RectF()
+        init { isClickable = true; setOnClickListener { animate().alpha(0f).setDuration(220).withEndAction { close(this) }.start() } }
+        override fun onDraw(c: Canvas) {
+            val t = (System.nanoTime() - start) / 1e9f; val P = Theme.p
+            pt.color = Theme.withAlpha(P.bg, 0.86f * (t / 0.3f).coerceAtMost(1f)); c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), pt)
+            val cols = intArrayOf(P.accent, 0xFFFFC94D.toInt(), 0xFFF06A8B.toInt(), 0xFF6FC3F2.toInt(), 0xFF7CC96B.toInt())
+            for (k in 0 until 90) {
+                val r1 = ((k * 7919) % 1000) / 1000f; val r2 = ((k * 104729) % 1000) / 1000f
+                val y = (t * (180 + r2 * 220) + r1 * -height) ; if (y < -20 || y > height) continue
+                val x = r1 * width + sin(t * 3 + k) * 18
+                c.save(); c.translate(x, y); c.rotate(t * 200 * (if (k % 2 == 0) 1 else -1) + k * 30)
+                pt.color = cols[k % cols.size]; c.drawRect(-Theme.dp(3), -Theme.dp(5), Theme.dp(3), Theme.dp(5), pt); c.restore()
+            }
+            val pop = (t / 0.45f).coerceAtMost(1f); val sc = if (pop < 1f) 0.6f + 0.5f * pop - 0.1f * pop * pop else 1f
+            val cx = width / 2f; val cy = height * 0.42f
+            c.save(); c.scale(sc, sc, cx, cy)
+            pt.color = P.accent; c.drawRoundRect(cx - Theme.dp(44), cy - Theme.dp(44), cx + Theme.dp(44), cy + Theme.dp(44), Theme.r(26f), Theme.r(26f), pt)
+            c.drawText("$level", cx, cy + Theme.dp(14), Theme.text(P.onAccent, 40f, Type.semibold).apply { textAlign = Paint.Align.CENTER })
+            c.restore()
+            c.drawText("Level up", cx, cy + Theme.dp(80), Theme.text(P.text2, 14f).apply { textAlign = Paint.Align.CENTER })
+            c.drawText(name, cx, cy + Theme.dp(116), Theme.text(P.text1, 32f, Type.display).apply { textAlign = Paint.Align.CENTER })
+            c.drawText("You reached level $level", cx, cy + Theme.dp(142), Theme.text(P.text3, 13f).apply { textAlign = Paint.Align.CENTER })
+            btn.set(cx - Theme.dp(64), cy + Theme.dp(168), cx + Theme.dp(64), cy + Theme.dp(212))
+            pt.color = P.accent; c.drawRoundRect(btn, btn.height() / 2, btn.height() / 2, pt)
+            c.drawText("Lovely", cx, btn.centerY() + Theme.dp(5), Theme.text(P.onAccent, 15f, Type.medium).apply { textAlign = Paint.Align.CENTER })
+            if (t < 6f) postInvalidateOnAnimation()
+        }
+    }
 
     // ---- Shared drawing ----
     private fun cut(s: String, pt: Paint, w: Float): String { if (pt.measureText(s) <= w) return s; val n = pt.breakText(s, true, (w - pt.measureText("…")).coerceAtLeast(0f), null); return s.take(n.coerceAtLeast(1)) + "…" }
@@ -107,6 +151,233 @@ class PlannerPage(ctx: Context) : FrameLayout(ctx) {
         }
         protected fun sheet() = Sheet(this@PlannerPage)
         protected fun changed() { refresh() }
+    }
+
+    // ---- The living view: a scene that fills up as you finish things today ----
+    inner class SceneCard : Card() {
+        override val hDp = 300f
+        private var view = 0; private var done = 0; private var total = 0
+        private val clip = Path(); private val start = System.nanoTime()
+        override fun body(c: Canvas) {}
+        override fun reload() {
+            val s = st(); view = s.view
+            val hb = s.habits(); val t3 = s.top3()
+            done = hb.count { s.iso in it.done } + t3.count { it.done } + (if (s.water >= s.waterGoal) 1 else 0) + (if (s.line.isNotBlank()) 1 else 0)
+            total = hb.size + t3.size + 2
+        }
+        override fun onDraw(c: Canvas) {
+            val w = width.toFloat(); val h = height.toFloat(); val r = Theme.r(24f)
+            clip.reset(); clip.addRoundRect(0f, 0f, w, h, r, r, Path.Direction.CW)
+            c.save(); c.clipPath(clip)
+            val t = (System.nanoTime() - start) / 1e9f
+            val now = LocalTime.now(); val hour = now.hour + now.minute / 60f
+            SceneArt.draw(c, w, h - Theme.dp(58), view, t, done, hour)
+            // Greeting over the sky
+            val hi = when { now.hour < 5 -> "Good night"; now.hour < 12 -> "Good morning"; now.hour < 17 -> "Good afternoon"; else -> "Good evening" }
+            val name = prefs.userName.trim().split(" ").firstOrNull().orEmpty()
+            val dark = view in 1..4 || now.hour < 6 || now.hour >= 20
+            val ink = if (dark) 0xFFFFFFFF.toInt() else 0xFF1E2A33.toInt()
+            c.drawText(if (name.isNotBlank()) "$hi," else hi, Theme.dp(18), Theme.dp(40), txt(ink, 22f, Type.display))
+            if (name.isNotBlank()) c.drawText(name, Theme.dp(18), Theme.dp(68), txt(ink, 22f, Type.display))
+            // "N of M done" pill with a little ring
+            val pillT = "$done of $total done"; val tp = txt(ink, 12f, Type.medium); val pw = tp.measureText(pillT) + Theme.dp(40)
+            fill.color = if (dark) 0x33FFFFFF else 0x66FFFFFF; c.drawRoundRect(w - pw - Theme.dp(14), Theme.dp(18), w - Theme.dp(14), Theme.dp(46), Theme.dp(14), Theme.dp(14), fill)
+            val rc = w - pw - Theme.dp(14) + Theme.dp(16); val ring = Theme.stroke(Theme.withAlpha(ink, 0.3f), 2.2f)
+            c.drawCircle(rc, Theme.dp(32), Theme.dp(6), ring); ring.color = ink
+            c.drawArc(rc - Theme.dp(6), Theme.dp(26), rc + Theme.dp(6), Theme.dp(38), -90f, 360f * done / total.coerceAtLeast(1), false, ring)
+            c.drawText(pillT, rc + Theme.dp(12), Theme.dp(36), tp)
+            // Bottom bar: what's growing, and the five views to pick from
+            val by = h - Theme.dp(58)
+            fill.color = Theme.withAlpha(P.surface, 0.96f); c.drawRect(0f, by, w, h, fill)
+            val grow = when (view) { 1 -> "lilies"; 2 -> "stars"; 3 -> "corals"; 4 -> "lights on"; else -> "in bloom" }
+            c.drawText("$done $grow", Theme.dp(18), by + Theme.dp(26), txt(P.text1, 14f, Type.semibold))
+            c.drawText(SceneArt.NAMES[view], Theme.dp(18), by + Theme.dp(44), txt(P.text3, 11f))
+            for (i in 0..4) { val cx = viewX(i); val cy = by + Theme.dp(29)
+                fill.color = if (i == view) P.accent else P.surface3; c.drawCircle(cx, cy, Theme.dp(15), fill)
+                drawViewIcon(c, i, cx, cy, if (i == view) P.onAccent else P.text2) }
+            c.restore()
+            if (shown) postInvalidateDelayed(33)
+        }
+        private fun viewX(i: Int) = width - Theme.dp(18) - Theme.dp(15) - (4 - i) * Theme.dp(38)
+        private fun drawViewIcon(c: Canvas, i: Int, x: Float, y: Float, col: Int) {
+            val pp = Theme.stroke(col, 1.6f); val f = Theme.fill(col); val u = Theme.dp(1)
+            when (i) {
+                0 -> { c.drawLine(x, y + 6 * u, x, y - 1 * u, pp); for (q in 0 until 5) { val a = q * 2 * PI / 5; c.drawCircle(x + (cos(a) * 3.5 * u).toFloat(), y - 4 * u + (sin(a) * 3.5 * u).toFloat(), 1.8f * u, f) } }
+                1 -> { c.drawOval(x - 7 * u, y - 3 * u, x + 5 * u, y + 3 * u, f); val pth = Path().apply { moveTo(x + 4 * u, y); lineTo(x + 8 * u, y - 4 * u); lineTo(x + 8 * u, y + 4 * u); close() }; c.drawPath(pth, f) }
+                2 -> { c.drawCircle(x - 3 * u, y - 2 * u, 1.6f * u, f); c.drawCircle(x + 4 * u, y - 4 * u, 1.6f * u, f); c.drawCircle(x + 2 * u, y + 4 * u, 1.6f * u, f); c.drawLine(x - 3 * u, y - 2 * u, x + 4 * u, y - 4 * u, pp); c.drawLine(x + 4 * u, y - 4 * u, x + 2 * u, y + 4 * u, pp) }
+                3 -> { c.drawLine(x, y + 6 * u, x, y - 5 * u, pp); c.drawLine(x, y, x - 4 * u, y - 4 * u, pp); c.drawLine(x, y + 2 * u, x + 4 * u, y - 3 * u, pp) }
+                else -> { val pth = Path().apply { moveTo(x - 6 * u, y + 5 * u); lineTo(x - 6 * u, y - 1 * u); lineTo(x, y - 6 * u); lineTo(x + 6 * u, y - 1 * u); lineTo(x + 6 * u, y + 5 * u); close() }; c.drawPath(pth, pp); c.drawRect(x - 1.5f * u, y + 1 * u, x + 1.5f * u, y + 5 * u, f) }
+            }
+        }
+        override fun tap(x: Float, y: Float) {
+            if (y > height - Theme.dp(58)) { val i = (0..4).minByOrNull { Math.abs(viewX(it) - x) } ?: return
+                if (Math.abs(viewX(i) - x) < Theme.dp(20)) { st().view = i; view = i; performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); invalidate() }; return }
+            Snack.show(this@PlannerPage, "Each thing you finish today adds to your ${SceneArt.NAMES[view].lowercase()}")
+        }
+        override fun long(x: Float, y: Float) {
+            val sh = sheet().title("Your view", "Pick the scene at the top of your Planner")
+            SceneArt.NAMES.forEachIndexed { i, n -> sh.item(n, checked = i == view) { st().view = i; changed() } }
+            sh.show()
+        }
+    }
+
+    // ---- Today's list as tiles: All / To do / Done, tap a tile to finish it ----
+    inner class TilesCard : Card() {
+        private var tab = 0
+        private var items = listOf<Triple<String, Boolean, Int>>()   // name, done, streak
+        private val tiles = ArrayList<RectF>(); private var pop = -1; private var popAt = 0L
+        override val hDp get() = 70f + 92f * ((shownItems().size + 1 + 1) / 2) + 6f
+        override fun reload() { val s = st(); items = s.habits().map { Triple(it.name, s.iso in it.done, s.streak(it)) } }
+        private fun shownItems() = items.withIndex().filter { when (tab) { 1 -> !it.value.second; 2 -> it.value.second; else -> true } }
+        override fun body(c: Canvas) {
+            val tabs = listOf("All ${items.size}", "To do ${items.count { !it.second }}", "Done ${items.count { it.second }}")
+            var x = Theme.dp(18)
+            tabs.forEachIndexed { i, l -> val tp = txt(if (i == tab) P.onAccent else P.text1, 13f, Type.medium); val w = tp.measureText(l) + Theme.dp(28)
+                fill.color = if (i == tab) P.accent else P.surface2; c.drawRoundRect(x, Theme.dp(18), x + w, Theme.dp(50), Theme.dp(16), Theme.dp(16), fill)
+                c.drawText(l, x + Theme.dp(14), Theme.dp(39), tp); x += w + Theme.dp(8) }
+            tiles.clear()
+            val gap = Theme.dp(10); val tw = (width - Theme.dp(36) - gap) / 2f; val th = Theme.dp(82)
+            val tint = intArrayOf(0xFFF6D7C3.toInt(), 0xFFD8E8C8.toInt(), 0xFFE3D6F2.toInt(), 0xFFF7E3B5.toInt(), 0xFFCFE4F2.toInt(), 0xFFF5D0D8.toInt())
+            val list = shownItems()
+            for ((k, iv) in list.withIndex()) {
+                val (name, done, streak) = iv.value
+                val l = Theme.dp(18) + (k % 2) * (tw + gap); val t = Theme.dp(64) + (k / 2) * (th + gap)
+                val r = RectF(l, t, l + tw, t + th); tiles += r
+                val base = tint[iv.index % tint.size]; fill.color = if (P.dark) Theme.withAlpha(base, 0.22f) else base
+                val sc = if (pop == iv.index) { val e = ((System.nanoTime() - popAt) / 1e9f / 0.35f).coerceIn(0f, 1f); if (e < 1f) postInvalidateOnAnimation(); 1f + 0.06f * sin(e * PI.toFloat()) } else 1f
+                c.save(); c.scale(sc, sc, r.centerX(), r.centerY())
+                c.drawRoundRect(r, Theme.r(18f), Theme.r(18f), fill)
+                val ink = if (P.dark) P.text1 else 0xFF2A2A2A.toInt()
+                val cx = l + Theme.dp(22); val cy = t + Theme.dp(22)
+                if (done) { fill.color = P.accent; c.drawCircle(cx, cy, Theme.dp(11), fill)
+                    val ck = Theme.stroke(P.onAccent, 2f); c.drawLine(cx - Theme.dp(5), cy, cx - Theme.dp(1.5f), cy + Theme.dp(4), ck); c.drawLine(cx - Theme.dp(1.5f), cy + Theme.dp(4), cx + Theme.dp(5.5f), cy - Theme.dp(4.5f), ck) }
+                else c.drawCircle(cx, cy, Theme.dp(11), Theme.stroke(Theme.withAlpha(ink, 0.5f), 1.6f))
+                if (streak > 0) { val st = "$streak d"; val sp = txt(Theme.withAlpha(ink, 0.7f), 11f, Type.medium); c.drawText(st, r.right - Theme.dp(12) - sp.measureText(st), cy + Theme.dp(4), sp) }
+                val np = txt(ink, 14f, Type.medium); c.drawText(cut(name, np, tw - Theme.dp(24)), l + Theme.dp(12), r.bottom - Theme.dp(26), np)
+                c.drawText(if (done) "Done" else "Not yet", l + Theme.dp(12), r.bottom - Theme.dp(10), txt(Theme.withAlpha(ink, 0.6f), 11f))
+                // A small flower opens on finished tiles
+                if (done) { val fx = r.right - Theme.dp(18); val fy = r.bottom - Theme.dp(20)
+                    for (q in 0 until 5) { val a = q * 2 * PI / 5; fill.color = P.accent; c.drawCircle(fx + (cos(a) * Theme.dp(5)).toFloat(), fy + (sin(a) * Theme.dp(5)).toFloat(), Theme.dp(3.5f), fill) }
+                    fill.color = 0xFFFFE9A8.toInt(); c.drawCircle(fx, fy, Theme.dp(2.6f), fill) }
+                c.restore()
+            }
+            // Add tile
+            val k = list.size; val l = Theme.dp(18) + (k % 2) * (tw + gap); val t = Theme.dp(64) + (k / 2) * (th + gap)
+            val r = RectF(l, t, l + tw, t + th); tiles += r
+            c.drawRoundRect(r, Theme.r(18f), Theme.r(18f), Theme.stroke(P.outlineStrong, 1.2f))
+            c.drawText("+  New habit", r.centerX(), r.centerY() + Theme.dp(5), txt(P.text2, 14f, Type.medium).apply { textAlign = Paint.Align.CENTER })
+        }
+        override fun tap(x: Float, y: Float) {
+            if (y < Theme.dp(56)) { val tp = txt(P.text1, 13f, Type.medium); var xx = Theme.dp(18)
+                val tabs = listOf("All ${items.size}", "To do ${items.count { !it.second }}", "Done ${items.count { it.second }}")
+                tabs.forEachIndexed { i, l -> val w = tp.measureText(l) + Theme.dp(28); if (x in xx..xx + w) { tab = i; performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); requestLayout(); invalidate() }; xx += w + Theme.dp(8) }; return }
+            val i = tiles.indexOfFirst { it.contains(x, y) }; if (i < 0) return
+            val list = shownItems()
+            if (i == list.size) { sheet().title("New habit", "Something small you want to do most days").input("Habit") { st().addHabit(it); changed() }.show(); return }
+            val idx = list[i].index; st().toggleHabit(idx); pop = idx; popAt = System.nanoTime()
+            performHapticFeedback(if (!list[i].value.second) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.CLOCK_TICK); changed()
+        }
+        override fun long(x: Float, y: Float) {
+            val i = tiles.indexOfFirst { it.contains(x, y) }; val list = shownItems(); if (i !in list.indices) return
+            val idx = list[i].index
+            sheet().title("Edit habit", "Clear the name to remove it").input("Habit", list[i].value.first) { st().renameHabit(idx, it); changed() }.show()
+        }
+    }
+
+    // ---- Level: grows with everything you keep up ----
+    inner class LevelCard : Card() {
+        override val hDp = 96f
+        private var xp = 0; private var lv = 1
+        override fun reload() { val s = st(); xp = s.xp(); lv = s.level(xp) }
+        override fun body(c: Canvas) {
+            val s = st(); val a = s.need(lv); val b = s.need(lv + 1)
+            fill.color = P.accent; c.drawRoundRect(Theme.dp(18), Theme.dp(18), Theme.dp(78), Theme.dp(78), Theme.r(16f), Theme.r(16f), fill)
+            c.drawText("$lv", Theme.dp(48), Theme.dp(58), txt(P.onAccent, 24f, Type.semibold).apply { textAlign = Paint.Align.CENTER })
+            c.drawText(s.levelName(lv), Theme.dp(92), Theme.dp(40), txt(P.text1, 17f, Type.display))
+            c.drawText("${xp - a} / ${b - a} to level ${lv + 1}", Theme.dp(92), Theme.dp(60), txt(P.text3, 12f))
+            bar(c, Theme.dp(92), Theme.dp(68), width - Theme.dp(18), (xp - a).toFloat() / (b - a))
+        }
+        override fun tap(x: Float, y: Float) = Snack.show(this@PlannerPage, "Habits 10 each, finished books 60, goal steps 6, journal lines 5, good things 4, sleep and mood 3")
+    }
+
+    // ---- How are you, really: energy and three good things ----
+    inner class MindCard : Card() {
+        override val hDp = 220f
+        private var energy = -1; private var goods = listOf<String>(); private var dragging = false
+        override fun reload() { val s = st(); energy = s.energy; goods = s.goods() }
+        private val sl get() = Theme.dp(18); private val sr get() = width - Theme.dp(18); private val sy get() = Theme.dp(72)
+        override fun body(c: Canvas) {
+            title(c, "Energy", when { energy < 0 -> "Slide to set"; energy < 25 -> "Drained"; energy < 50 -> "Low"; energy < 75 -> "Steady"; else -> "Charged" })
+            val v = (if (energy < 0) 50 else energy) / 100f
+            fill.color = P.surface3; c.drawRoundRect(sl, sy - Theme.dp(4), sr, sy + Theme.dp(4), Theme.dp(4), Theme.dp(4), fill)
+            fill.color = P.accent; c.drawRoundRect(sl, sy - Theme.dp(4), sl + (sr - sl) * v, sy + Theme.dp(4), Theme.dp(4), Theme.dp(4), fill)
+            fill.color = 0xFFFFFFFF.toInt(); c.drawCircle(sl + (sr - sl) * v, sy, Theme.dp(if (dragging) 13f else 11f), fill)
+            c.drawCircle(sl + (sr - sl) * v, sy, Theme.dp(if (dragging) 13f else 11f), Theme.stroke(P.accent, 2f))
+            c.drawText("Three good things", Theme.dp(18), Theme.dp(112), txt(P.text1, 15f, Type.semibold))
+            for (i in 0..2) { val y = Theme.dp(140f + 26f * i); val g = goods.getOrNull(i)
+                c.drawText("${i + 1}", Theme.dp(22), y, txt(P.accent, 13f, Type.semibold))
+                c.drawText(cut(g ?: "Tap to add", txt(P.text1, 14f), width - Theme.dp(60)), Theme.dp(42), y, txt(if (g == null) P.text3 else P.text1, 14f)) }
+        }
+        override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+            val near = Math.abs(e.y - sy) < Theme.dp(24)
+            if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN && near) { dragging = true; parent?.requestDisallowInterceptTouchEvent(true) }
+            if (dragging) {
+                energy = (((e.x - sl) / (sr - sl)).coerceIn(0f, 1f) * 100).toInt(); invalidate()
+                if (e.actionMasked == android.view.MotionEvent.ACTION_UP || e.actionMasked == android.view.MotionEvent.ACTION_CANCEL) { dragging = false; st().energy = energy; performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); changed() }
+                return true
+            }
+            return super.onTouchEvent(e)
+        }
+        override fun tap(x: Float, y: Float) {
+            if (y < Theme.dp(120)) return
+            val i = ((y - Theme.dp(122)) / Theme.dp(26)).toInt().coerceIn(0, 2)
+            sheet().title("A good thing today", "Small counts: a warm chai, a kind word").input("Good thing", goods.getOrNull(i) ?: "") { t ->
+                val l = goods.toMutableList(); if (i < l.size) { if (t.isBlank()) l.removeAt(i) else l[i] = t.trim() } else if (t.isNotBlank()) l += t.trim(); st().setGoods(l); changed() }.show()
+        }
+    }
+
+    // ---- Sleep: drag the moon along the arc to set last night's hours ----
+    inner class SleepCard : Card() {
+        override val hDp = 250f
+        private var hours = -1f; private var goal = 8f; private var week = listOf<Float>(); private var dragging = false
+        override fun reload() { val s = st(); hours = s.sleep; goal = s.sleepGoal; week = s.sleeps(7) }
+        private val cx get() = width / 2f; private val cy get() = Theme.dp(150); private val rad get() = minOf(width / 2f - Theme.dp(50), Theme.dp(92))
+        override fun body(c: Canvas) {
+            val v = if (hours < 0) 7f else hours
+            title(c, "Sleep", if (hours < 0) "Drag the moon" else if (hours >= goal) "Goal met" else "${fmtH(goal - hours)} short of ${fmtH(goal)}")
+            val arc = Theme.stroke(P.surface3, 8f).apply { strokeCap = Paint.Cap.ROUND }
+            c.drawArc(cx - rad, cy - rad, cx + rad, cy + rad, 180f, 180f, false, arc)
+            arc.color = P.accent; c.drawArc(cx - rad, cy - rad, cx + rad, cy + rad, 180f, 180f * (v / 12f), false, arc)
+            // goal tick
+            val ga = PI * (1 - goal / 12f); fill.color = P.text3; c.drawCircle(cx + (cos(ga) * rad).toFloat(), cy - (sin(ga) * rad).toFloat(), Theme.dp(3), fill)
+            val a = PI * (1 - v / 12f); val mx = cx + (cos(a) * rad).toFloat(); val my = cy - (sin(a) * rad).toFloat()
+            fill.color = 0x33FFFFFF; c.drawCircle(mx, my, Theme.dp(if (dragging) 22f else 18f), fill)
+            fill.color = 0xFFF3F0E0.toInt(); c.drawCircle(mx, my, Theme.dp(13), fill)
+            fill.color = Theme.withAlpha(P.surface, 1f); c.drawCircle(mx + Theme.dp(5), my - Theme.dp(4), Theme.dp(11), fill)
+            c.drawText(fmtH(v), cx, cy - Theme.dp(10), txt(P.text1, 34f, Type.display).apply { textAlign = Paint.Align.CENTER })
+            c.drawText(if (hours < 0) "last night" else "drag the moon", cx, cy + Theme.dp(10), txt(P.text3, 11f).apply { textAlign = Paint.Align.CENTER })
+            // The week as little capsules, filled by how close each night came to the goal
+            val bw = (width - Theme.dp(36)) / 7f; val today = LocalDate.now()
+            week.forEachIndexed { k, hv -> val x = Theme.dp(18) + bw * k + bw / 2; val top = height - Theme.dp(56); val bot = height - Theme.dp(26)
+                fill.color = P.surface3; c.drawRoundRect(x - Theme.dp(8), top, x + Theme.dp(8), bot, Theme.dp(8), Theme.dp(8), fill)
+                if (hv > 0) { val f = (hv / goal).coerceIn(0f, 1f); fill.color = if (k == 6) P.accent else Theme.withAlpha(P.accent, 0.55f); c.drawRoundRect(x - Theme.dp(8), bot - (bot - top) * f, x + Theme.dp(8), bot, Theme.dp(8), Theme.dp(8), fill) }
+                c.drawText(today.minusDays((6 - k).toLong()).dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()), x, height - Theme.dp(10), txt(P.text3, 10f).apply { textAlign = Paint.Align.CENTER }) }
+        }
+        private fun fmtH(h: Float): String { val m = Math.round(h * 60); return if (m % 60 == 0) "${m / 60}h" else "${m / 60}h ${m % 60}m" }
+        override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+            val d = Math.hypot((e.x - cx).toDouble(), (e.y - cy).toDouble())
+            if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN && e.y < cy + Theme.dp(10) && Math.abs(d - rad) < Theme.dp(40)) { dragging = true; parent?.requestDisallowInterceptTouchEvent(true) }
+            if (dragging) {
+                var ang = Math.atan2((cy - e.y).toDouble(), (e.x - cx).toDouble()); if (ang < 0) ang = if (e.x < cx) PI else 0.0
+                val nh = (Math.round((1 - ang / PI) * 12 * 4) / 4f).coerceIn(0f, 12f)
+                if (nh != hours) { if (Math.round(nh * 4) % 4 == 0) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); hours = nh }
+                invalidate()
+                if (e.actionMasked == android.view.MotionEvent.ACTION_UP || e.actionMasked == android.view.MotionEvent.ACTION_CANCEL) { dragging = false; st().sleep = hours; changed() }
+                return true
+            }
+            return super.onTouchEvent(e)
+        }
+        override fun long(x: Float, y: Float) { sheet().title("Sleep goal").input("Hours a night", fmtH(goal).replace("h", "").trim(), numeric = true) { it.toFloatOrNull()?.let { g -> st().sleepGoal = g; changed() } }.show() }
     }
 
     // ---- Today: greeting, date and the score ring ----
@@ -222,7 +493,7 @@ class PlannerPage(ctx: Context) : FrameLayout(ctx) {
         private val split get() = width * 0.42f
         override fun body(c: Canvas) {
             c.drawText("Water", Theme.dp(18), Theme.dp(30), txt(P.text1, 15f, Type.semibold))
-            c.drawText("$cups of $goal glasses", Theme.dp(18), Theme.dp(48), txt(P.text3, 12f))
+            c.drawText("$cups of $goal glasses · tap to pour", Theme.dp(18), Theme.dp(48), txt(P.text3, 12f))
             // Glass: a tapered cup; water eases to its level and its surface sways while the page is on screen.
             val now = System.nanoTime(); val dt = if (lastT == 0L) 0.016f else ((now - lastT) / 1e9f).coerceIn(0f, 0.05f); lastT = now
             val target = (cups.toFloat() / goal).coerceIn(0f, 1f)
@@ -237,6 +508,13 @@ class PlannerPage(ctx: Context) : FrameLayout(ctx) {
                 var x = gl; while (x <= gr) { w.lineTo(x, wy + sin((x / Theme.dp(22)) + phase).toFloat() * Theme.dp(2.5f)); x += Theme.dp(4) }
                 w.lineTo(gr, gb); w.close()
                 fill.color = Theme.withAlpha(P.accent, 0.75f); c.drawPath(w, fill)
+                // Ice cubes bobbing at the surface, bubbles rising
+                for (q in 0..2) { val ix = gl + (gr - gl) * (0.25f + 0.25f * q); val iy = wy + Theme.dp(4) + sin(phase * 0.8f + q) * Theme.dp(2)
+                    c.save(); c.rotate(12f * (q - 1) + sin(phase + q) * 4, ix, iy)
+                    fill.color = 0xB3FFFFFF.toInt(); c.drawRoundRect(ix - Theme.dp(8), iy - Theme.dp(8), ix + Theme.dp(8), iy + Theme.dp(8), Theme.dp(3), Theme.dp(3), fill)
+                    fill.color = 0x66FFFFFF; c.drawRoundRect(ix - Theme.dp(6), iy - Theme.dp(6), ix - Theme.dp(1), iy - Theme.dp(2), Theme.dp(1), Theme.dp(1), fill); c.restore() }
+                for (q in 0 until 6) { val bxp = gl + taper + (gr - gl - 2 * taper) * ((q * 0.37f) % 1f); val span = gb - wy; if (span > Theme.dp(10)) {
+                    val byp = gb - ((phase * Theme.dp(14) + q * Theme.dp(23)) % span); c.drawCircle(bxp, byp, Theme.dp(1.6f), Theme.stroke(0x88FFFFFF.toInt(), 1f)) } }
             }
             c.restore()
             c.drawPath(cup, Theme.stroke(P.outlineStrong, 1.6f))

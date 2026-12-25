@@ -42,4 +42,10 @@ class PlannerTest {
         assertEquals(0.5f, store().consistency(30), 0.001f)
         assertTrue(store().lines(3).isEmpty())
     }
+
+    @Test fun levelsGrowWithXp() {
+        val s = store()
+        assertEquals(1, s.level(0)); assertEquals(1, s.level(59)); assertEquals(2, s.level(60)); assertEquals(5, s.level(600)); assertEquals(10, s.level(2700))
+    }
+    @Test fun sleepRoundsToQuarterHours() { store().sleep = 7.4f; assertEquals(7.5f, store().sleep, 0.001f); assertEquals(-1f, store(day.plusDays(1)).sleep, 0.001f) }
 }

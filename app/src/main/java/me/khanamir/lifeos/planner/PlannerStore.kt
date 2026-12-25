@@ -104,6 +104,44 @@ class PlannerStore(private val load: (String) -> JSONObject, private val store: 
     /** Share of habits ticked on [day], 0..1 (for the month calendar). */
     fun dayShare(day: LocalDate): Float { val l = habits(); if (l.isEmpty()) return 0f; val d = day.toString(); return l.count { d in it.done }.toFloat() / l.size }
 
+    // ---- Living view: the scene at the top of the Planner ----
+    /** 0 Meadow, 1 Koi pond, 2 Night sky, 3 Coral reef, 4 Winter village. */
+    var view: Int get() = o.optInt("view", 0); set(v) { o.put("view", v.coerceIn(0, 4)); save() }
+
+    // ---- Sleep: hours per night (the night before each date) ----
+    var sleep: Float
+        get() = (o.optJSONObject("sleep")?.optDouble(iso, -1.0) ?: -1.0).toFloat()
+        set(v) { val m = o.optJSONObject("sleep") ?: JSONObject(); m.put(iso, Math.round(v.coerceIn(0f, 14f) * 4) / 4.0); trim(m, 60); o.put("sleep", m); save() }
+    var sleepGoal: Float get() = o.optDouble("sleepGoal", 8.0).toFloat(); set(v) { o.put("sleepGoal", v.coerceIn(4f, 12f).toDouble()); save() }
+    fun sleeps(days: Int): List<Float> { val m = o.optJSONObject("sleep") ?: JSONObject(); return (days - 1 downTo 0).map { m.optDouble(today.minusDays(it.toLong()).toString(), -1.0).toFloat() } }
+
+    // ---- Energy (0..100) and three good things, per day ----
+    var energy: Int
+        get() = o.optJSONObject("energy")?.optInt(iso, -1) ?: -1
+        set(v) { val m = o.optJSONObject("energy") ?: JSONObject(); m.put(iso, v.coerceIn(0, 100)); trim(m, 60); o.put("energy", m); save() }
+    fun goods(): List<String> { val a = o.optJSONObject("goods")?.optJSONArray(iso) ?: return emptyList(); return (0 until a.length()).map { a.getString(it) } }
+    fun setGoods(l: List<String>) { val m = o.optJSONObject("goods") ?: JSONObject(); m.put(iso, JSONArray(l.filter { it.isNotBlank() }.take(3))); trim(m, 120); o.put("goods", m); save() }
+
+    // ---- Level: grows with everything you keep up (worked out from your history, so it never double-counts) ----
+    fun xp(): Int {
+        var x = 0
+        habits().forEach { x += it.done.size * 10 }
+        x += shelf().size * 60
+        goals().forEach { x += it.now * 6 }
+        x += (o.optJSONObject("lines")?.length() ?: 0) * 5
+        x += (o.optJSONObject("goods")?.length() ?: 0) * 4
+        x += (o.optJSONObject("sleep")?.length() ?: 0) * 3
+        x += (o.optJSONObject("mood")?.length() ?: 0) * 3
+        return x
+    }
+    /** Level for [xp]: each level needs a little more than the last (level 2 at 60, 5 at 600, 10 at 2,700…). */
+    fun level(x: Int = xp()): Int { var l = 1; while (need(l + 1) <= x) l++; return l }
+    fun need(l: Int) = 30 * (l - 1) * l
+    val LEVEL_NAMES = listOf("Seedling", "Sprout", "Bud", "Bloom", "Meadow", "Thicket", "Grove", "Orchard", "Glade", "Woodland", "Wildwood", "Old forest", "Evergreen")
+    fun levelName(l: Int) = LEVEL_NAMES[((l - 1) / 1).coerceAtMost(LEVEL_NAMES.size - 1)]
+    /** The last level you were shown, so a new one can be celebrated once. */
+    var seenLevel: Int get() = o.optInt("seenLevel", 0); set(v) { o.put("seenLevel", v); save() }
+
     // ---- Wallet: what you spend, against a monthly budget ----
     class Spend(val day: String, val amount: Double, val what: String)
     var budget: Double get() = o.optDouble("budget", 30000.0); set(v) { o.put("budget", v.coerceAtLeast(1.0)); save() }

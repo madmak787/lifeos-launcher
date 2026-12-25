@@ -1002,6 +1002,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "Planner that changes with your day" to "A living meadow, koi pond, night sky, reef or village that grows as you finish things, habit tiles, levels, sleep and energy",
             "Themes change everything" to "Soft, Glass and Paper styles reshape every panel, card, sheet and text field; pick one in Settings → Look → Interface style",
             "Peeking battery buddies" to "A cat, bunny, bear, frog, penguin, ghost, robot or fox peeks from behind your battery with its paws on top",
             "Messages read properly" to "Opening a conversation clears its badge, the inbox opens on Unread, and the newest code always shows",

@@ -78,6 +78,21 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### A Planner that changes with your day (v2.70)
+
+- **Living view** at the top of the Planner, drawn by LIFE.OS (original art, no images to download), with your greeting and an "N of M done" ring. Everything you finish today adds to it:
+  - **Meadow**: the sky follows the clock (dawn peach, day blue, sunset pink, starry night with the moon), clouds drift, a boat bobs on the lake, the house lights up at night, and a flower grows in for each thing done; butterflies come once it's blooming.
+  - **Koi pond**: koi swim in loops over shimmering water and a lily pad (some with lotus flowers) floats up for each thing done.
+  - **Night sky**: twinkling stars, a shooting star now and then, and each thing done joins a glowing constellation.
+  - **Coral reef**: light rays, fish and bubbles, and a coral grows for each thing done.
+  - **Winter village**: snow falls, the tree's lights twinkle, and a window lights up for each thing done.
+  - Switch views from the bar under it (long-press for the list). It moves only while the Planner is on screen.
+- **Habit tiles** with All / To do / Done tabs: colourful tiles with a check, your streak and a flower that opens when done; tap to finish (it pops), long-press to rename, "+ New habit" tile.
+- **Levels**: Seedling, Sprout, Bud, Bloom, Meadow… Wildwood, worked out from everything you keep up (habits, books, goal steps, journal lines, good things, sleep and mood), with a progress bar; reaching a new level gets a confetti celebration ("Lovely" to close).
+- **Energy and three good things**: drag the energy slider (Drained → Charged) and write three good things from today.
+- **Sleep**: drag the moon along the arc to set last night's hours (quarter-hour steps with a tick), see how far from your goal you are, and the week as capsules. Long-press to change the goal.
+- **Water**: ice cubes bob on top and bubbles rise as the glass fills.
+
 ### Themes change the whole interface (v2.69)
 
 - **Interface styles**: every panel, card, chip, sheet, search bar and text field in LIFE.OS (home search, app drawer, Settings, Notifications, Messages, Phone, News, Music, App Library, the Planner) now takes its shape from the theme, not only its colours:
