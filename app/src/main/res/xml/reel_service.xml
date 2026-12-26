@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reel counter: listens only to scrolling and screen changes inside short-video apps; reads no text. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/reel_service_desc"
+    android:accessibilityEventTypes="typeViewScrolled|typeWindowStateChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagReportViewIds"
+    android:canRetrieveWindowContent="true"
+    android:notificationTimeout="120"
+    android:packageNames="com.instagram.android,com.instagram.lite,com.google.android.youtube,com.facebook.katana,com.facebook.lite,com.snapchat.android,in.mohalla.video,com.eterno.shortvideos,app.mitron,com.zhiliaoapp.musically,com.ss.android.ugc.trill" />

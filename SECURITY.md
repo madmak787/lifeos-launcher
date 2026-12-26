@@ -46,6 +46,10 @@ Every future version is signed with the same certificate. If an update ever show
 - Releases are built only by `.github/workflows/build.yml` from a tagged commit; the signing key lives in repository secrets, never in the repository.
 - R8 minification is off so the shipped bytecode can be compared against this source.
 
+## Reel counter (v2.71)
+
+The Reel counter is an accessibility service you switch on yourself in Android's Accessibility settings. It is limited to short-video apps (Instagram, YouTube, Facebook, Snapchat, Moj, Josh, Mitron, TikTok) and listens only to scroll and screen-change events. From each scroll it takes the scrolling view's size and position number to tell a swipe to the next full-screen video; it reads no text, messages, names or images, performs no actions, and sends nothing anywhere. Counts per day and app stay in LIFE.OS's private settings (last 60 days). Turn it off in Accessibility settings at any time.
+
 ## Caller names from caller ID apps (v2.66)
 
 With notification access already granted, LIFE.OS reads the title and text of notifications from known caller ID apps only (Truecaller, Whoscall, Hiya, CallApp) to keep the name they gave an unknown number. Stored on the phone in LIFE.OS's private settings (newest 500), never sent anywhere; off with Settings → Phone → Names from Truecaller.

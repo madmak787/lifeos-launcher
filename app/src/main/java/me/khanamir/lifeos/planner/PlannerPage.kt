@@ -53,7 +53,7 @@ class PlannerPage(ctx: Context) : FrameLayout(ctx) {
             cards.forEach { c -> c.rotationX = tilt; c.animate().rotationX(0f).setDuration(320).setInterpolator(Theme.EASE).start() }
         }
         addView(scroll, LayoutParams(-1, -1))
-        listOf(SceneCard(), TilesCard(), LevelCard(), TodayCard(), TopCard(), HabitsCard(), MonthCard(), WaterMoodCard(), MindCard(), SleepCard(), TreeCard(), BalanceCard(), VisionCard(), WalletCard(), MoneyCard(), ReadingCard(), LineCard(), GoalsCard(), YearCard()).forEach { c ->
+        listOf(SceneCard(), TilesCard(), LevelCard(), TodayCard(), TopCard(), HabitsCard(), MonthCard(), WaterMoodCard(), MindCard(), SleepCard(), ReelsCard(), TreeCard(), BalanceCard(), VisionCard(), WalletCard(), MoneyCard(), ReadingCard(), LineCard(), GoalsCard(), YearCard()).forEach { c ->
             c.cameraDistance = Theme.dp(1200) * 8
             cards += c
             col.addView(c, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = Theme.dpi(12) })
@@ -378,6 +378,40 @@ class PlannerPage(ctx: Context) : FrameLayout(ctx) {
             return super.onTouchEvent(e)
         }
         override fun long(x: Float, y: Float) { sheet().title("Sleep goal").input("Hours a night", fmtH(goal).replace("h", "").trim(), numeric = true) { it.toFloatOrNull()?.let { g -> st().sleepGoal = g; changed() } }.show() }
+    }
+
+    // ---- Reels: how many short videos you scrolled today, with the brain that tires ----
+    inner class ReelsCard : Card() {
+        override val hDp = 236f
+        private var n = 0; private var week = listOf<Int>(); private var apps = listOf<Pair<String, Int>>(); private var on = false
+        private val start = System.nanoTime()
+        override fun reload() { n = me.khanamir.lifeos.reels.ReelStore.today(context); week = me.khanamir.lifeos.reels.ReelStore.days(context, 7); apps = me.khanamir.lifeos.reels.ReelStore.byApp(context); on = me.khanamir.lifeos.reels.ReelStore.enabled(context) }
+        override fun body(c: Canvas) {
+            val lim = prefs.reelLimit; val t = (System.nanoTime() - start) / 1e9f
+            title(c, "Reels today", if (on) me.khanamir.lifeos.reels.ReelStore.mood(n, lim) else "Tap to turn on")
+            me.khanamir.lifeos.reels.BrainArt.draw(c, Theme.dp(62), Theme.dp(100), Theme.dp(40), me.khanamir.lifeos.reels.ReelStore.tiredness(n, lim), t)
+            c.drawText("$n", Theme.dp(122), Theme.dp(100), txt(if (n >= lim) P.danger else P.text1, 36f, Type.display).apply { fontFeatureSettings = "'tnum' 1" })
+            c.drawText("of $lim a day", Theme.dp(124), Theme.dp(122), txt(P.text3, 12f))
+            apps.take(3).forEachIndexed { i, (a, k) -> c.drawText("$a  $k", width - Theme.dp(18) - txt(P.text2, 12f).measureText("$a  $k"), Theme.dp(80f + 20f * i), txt(P.text2, 12f)) }
+            val bw = (width - Theme.dp(36)) / 7f; val mx = (week.maxOrNull() ?: 0).coerceAtLeast(lim).toFloat(); val today = LocalDate.now()
+            val top = Theme.dp(150); val bot = height - Theme.dp(26)
+            val ly = bot - (bot - top) * (lim / mx); c.drawLine(Theme.dp(18), ly, width - Theme.dp(18), ly, Theme.stroke(Theme.withAlpha(P.danger, 0.5f), 1f))
+            week.forEachIndexed { k, v -> val x = Theme.dp(18) + bw * k + bw * 0.25f; val hgt = ((bot - top) * (v / mx)).coerceAtLeast(Theme.dp(3))
+                fill.color = if (v >= lim) P.danger else if (k == 6) P.accent else Theme.withAlpha(P.accent, 0.45f); c.drawRoundRect(x, bot - hgt, x + bw * 0.5f, bot, Theme.dp(3), Theme.dp(3), fill)
+                c.drawText(today.minusDays((6 - k).toLong()).dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()), x + bw * 0.25f, height - Theme.dp(10), txt(P.text3, 10f).apply { textAlign = Paint.Align.CENTER }) }
+            if (shown && n >= lim / 2) postInvalidateDelayed(120)
+        }
+        override fun tap(x: Float, y: Float) {
+            val sh = sheet().title("Reel counter", "Counts the short videos you swipe in Instagram, YouTube Shorts, Facebook, Snapchat, Moj and Josh. It notices only scrolling, reads nothing on screen, and keeps the counts on this phone.")
+            if (!on) sh.button("Turn on in Accessibility", primary = true) {
+                try { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
+                Snack.show(this@PlannerPage, "Open Installed apps → LIFE.OS Reel counter → On") }
+            sh.item("Daily limit: ${prefs.reelLimit}", "The brain tires as you near it and the pill turns red past it") {
+                val opts = listOf(30, 50, 75, 100, 150, 200, 300)
+                val s2 = sheet().title("Daily limit"); opts.forEach { o -> s2.item("$o reels", checked = o == prefs.reelLimit) { prefs.reelLimit = o; changed() } }; s2.show() }
+            sh.item("Floating counter: " + if (prefs.reelPill) "On" else "Off", "The small pill at the top while you scroll") { prefs.reelPill = !prefs.reelPill; changed() }
+            sh.show()
+        }
     }
 
     // ---- Today: greeting, date and the score ring ----

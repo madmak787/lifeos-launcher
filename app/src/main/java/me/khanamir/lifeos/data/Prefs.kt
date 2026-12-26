@@ -111,6 +111,9 @@ class Prefs private constructor(ctx: Context) {
     var statusHeight by i("statusHeight", 32)
     /** Interface style: 0 = from the theme, 1 flat, 2 soft, 3 glass, 4 paper. */
     var uiStyle by i("uiStyle", 0)
+    /** Reel counter: show the floating pill, and the daily limit after which the pill turns red and the brain tires. */
+    var reelPill by b("reelPill", true)
+    var reelLimit by i("reelLimit", 100)
     /** Show the battery buddy over every app too (in the status-bar row), and its distance from the right edge in dp. */
     var buddyEverywhere by b("buddyEverywhere", false)
     var buddyOffset by i("buddyOffset", 96)

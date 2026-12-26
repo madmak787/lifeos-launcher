@@ -1002,6 +1002,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "Reel counter" to "Counts reels you scroll in Instagram, YouTube Shorts and more, with a floating brain that gets tired; turn it on from Planner → Reels today",
             "Planner that changes with your day" to "A living meadow, koi pond, night sky, reef or village that grows as you finish things, habit tiles, levels, sleep and energy",
             "Themes change everything" to "Soft, Glass and Paper styles reshape every panel, card, sheet and text field; pick one in Settings → Look → Interface style",
             "Peeking battery buddies" to "A cat, bunny, bear, frog, penguin, ghost, robot or fox peeks from behind your battery with its paws on top",

@@ -78,6 +78,14 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Reel counter (v2.71)
+
+- **Counts the reels you scroll** in Instagram Reels, YouTube Shorts, Facebook, Snapchat, Moj, Josh, Mitron and TikTok: each swipe to the next full-screen video counts once (quick double swipes count once, going back doesn't count).
+- **Floating counter**: while you're in one of those apps, a small pill at the top shows today's count next to the **reel brain**, an original LIFE.OS character that wilts as you scroll: bright and smiling when fresh, half-shut eyes when foggy, droopy lids and eye bags when tired, a frown, a sweat drop and a wobble when fried. The number bumps on every reel and the pill turns red past your daily limit.
+- **Planner → Reels today**: the brain, today's count against your limit, the top apps, and the week as bars with your limit line (red where you went over).
+- **Settings in the card**: turn it on in Accessibility (Installed apps → LIFE.OS Reel counter), daily limit (30 to 300), floating counter on or off.
+- **Privacy**: it notices only scrolling inside those apps; it reads nothing on screen and keeps counts on the phone (see SECURITY.md).
+
 ### A Planner that changes with your day (v2.70)
 
 - **Living view** at the top of the Planner, drawn by LIFE.OS (original art, no images to download), with your greeting and an "N of M done" ring. Everything you finish today adds to it:
