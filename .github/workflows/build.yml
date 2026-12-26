@@ -95,6 +95,11 @@ jobs:
           for P in READ_SMS RECEIVE_SMS BIND_ACCESSIBILITY_SERVICE; do
             if grep -q "android.permission.$P" permissions-standard.txt permissions-offline.txt; then echo "::error::$P in the standard or offline build: Play Protect would block installing it"; exit 1; fi
           done
+          # Services are guarded by android:permission attributes that "dump permissions" doesn't list, so read the manifests too.
+          for A in "$STD" "$OFF"; do
+            if "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$A" | grep -q -E "BIND_ACCESSIBILITY_SERVICE|android.permission.(READ|RECEIVE)_SMS"; then
+              echo "::error::Accessibility service or SMS in $A: Play Protect would block installing it from a browser"; exit 1; fi
+          done
           MEXTRA=$(diff <(grep uses-permission permissions-standard.txt | sort) <(grep uses-permission permissions-messages.txt | sort) | grep '^>' | grep -v -E "READ_SMS|SEND_SMS|RECEIVE_SMS|RECEIVE_MMS|RECEIVE_WAP_PUSH|READ_PHONE_NUMBERS|SCHEDULE_EXACT_ALARM" || true)
           if [ -n "$MEXTRA" ]; then echo "::error::Unexpected extra permission in messages build: $MEXTRA"; exit 1; fi
           "$BT/apksigner" verify "$MSG"

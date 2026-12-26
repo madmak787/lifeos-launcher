@@ -162,17 +162,6 @@
             android:excludeFromRecents="true"
             android:taskAffinity="me.khanamir.lifeos.play"
             android:theme="@style/Theme.LifeOS.Wall" />
-        <!-- Reel counter: Android binds it only after you switch it on in Accessibility settings. -->
-        <service
-            android:name=".reels.ReelService"
-            android:exported="true"
-            android:label="LIFE.OS Reel counter"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data android:name="android.accessibilityservice" android:resource="@xml/reel_service" />
-        </service>
         <activity
             android:name=".extras.PlannerActivity"
             android:exported="false"

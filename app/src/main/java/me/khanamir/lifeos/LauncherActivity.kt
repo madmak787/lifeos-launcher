@@ -1002,6 +1002,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "Installs from a browser again" to "The reel counter moved to the Messages build, so the standard download isn't blocked by Play Protect",
             "Rainy café wallpaper" to "Rain is now a café street through a misted window: neon reflections, puddle ripples, dripping awning. Touch to wipe the glass",
             "Reel counter" to "Counts reels you scroll in Instagram, YouTube Shorts and more, with a floating brain that gets tired; turn it on from Planner → Reels today",
             "Planner that changes with your day" to "A living meadow, koi pond, night sky, reef or village that grows as you finish things, habit tiles, levels, sleep and energy",

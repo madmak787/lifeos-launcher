@@ -78,6 +78,11 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Standard downloads install from a browser again (v2.72.1)
+v2.71 put the reel counter's accessibility service into every build, and Play Protect in India blocks browser installs of any app with one. The counter now ships only in **LifeOS-Launcher-Messages.apk** (with Life Text), so the standard and offline downloads install with Play Protect on, as before. The Planner's Reels card says so when the counter isn't in the build. CI now reads each manifest, not only its permission list, so this can't slip through again.
+
+To install the Messages build on the phone itself without a computer: Play Store → your profile picture → Play Protect → settings (gear) → turn off **Scan apps with Play Protect** → install the file → turn scanning back on. Or install it from a computer with `adb install -r LifeOS-Launcher-Messages.apk`.
+
 ### Rain wallpaper, rebuilt with twelve rules of real rain (v2.72)
 
 The Rain live wallpaper is now a rainy café street seen through a misted window:

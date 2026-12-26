@@ -35,6 +35,10 @@ object ReelStore {
         val d = Prefs.get(ctx).json("reels").optJSONObject(LocalDate.now().toString()) ?: return emptyList()
         return d.keys().asSequence().groupBy { APPS[it] ?: it }.map { (n, ks) -> n to ks.sumOf { d.optInt(it) } }.sortedByDescending { it.second }
     }
+    /** Is the counter in this build? Only the Messages build declares it (Play Protect blocks it in browser installs). */
+    fun available(ctx: Context): Boolean = try {
+        ctx.packageManager.getServiceInfo(android.content.ComponentName(ctx, "me.khanamir.lifeos.reels.ReelService"), 0); true
+    } catch (_: Exception) { false }
     /** Is the counter switched on in Android's accessibility settings? */
     fun enabled(ctx: Context): Boolean {
         val on = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false

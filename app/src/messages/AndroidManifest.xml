@@ -18,6 +18,18 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
 
     <application android:networkSecurityConfig="@xml/network_security_config">
+        <!-- Reel counter (Messages build only: Play Protect in India blocks browser installs of apps with an accessibility
+             service). Android binds it only after you switch it on in Accessibility settings. -->
+        <service
+            android:name="me.khanamir.lifeos.reels.ReelService"
+            android:exported="true"
+            android:label="LIFE.OS Reel counter"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/reel_service" />
+        </service>
         <!-- LIFE.OS Messages. Android's "default SMS app" needs: an activity for sms:/smsto:, the SMS and MMS
              receivers below (only Android can send to them), and the respond-via-message service. -->
         <activity

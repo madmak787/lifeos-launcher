@@ -383,12 +383,12 @@ class PlannerPage(ctx: Context) : FrameLayout(ctx) {
     // ---- Reels: how many short videos you scrolled today, with the brain that tires ----
     inner class ReelsCard : Card() {
         override val hDp = 236f
-        private var n = 0; private var week = listOf<Int>(); private var apps = listOf<Pair<String, Int>>(); private var on = false
+        private var n = 0; private var week = listOf<Int>(); private var apps = listOf<Pair<String, Int>>(); private var on = false; private var has = true
         private val start = System.nanoTime()
-        override fun reload() { n = me.khanamir.lifeos.reels.ReelStore.today(context); week = me.khanamir.lifeos.reels.ReelStore.days(context, 7); apps = me.khanamir.lifeos.reels.ReelStore.byApp(context); on = me.khanamir.lifeos.reels.ReelStore.enabled(context) }
+        override fun reload() { n = me.khanamir.lifeos.reels.ReelStore.today(context); week = me.khanamir.lifeos.reels.ReelStore.days(context, 7); apps = me.khanamir.lifeos.reels.ReelStore.byApp(context); on = me.khanamir.lifeos.reels.ReelStore.enabled(context); has = me.khanamir.lifeos.reels.ReelStore.available(context) }
         override fun body(c: Canvas) {
             val lim = prefs.reelLimit; val t = (System.nanoTime() - start) / 1e9f
-            title(c, "Reels today", if (on) me.khanamir.lifeos.reels.ReelStore.mood(n, lim) else "Tap to turn on")
+            title(c, "Reels today", if (on) me.khanamir.lifeos.reels.ReelStore.mood(n, lim) else if (has) "Tap to turn on" else "In the Messages build")
             me.khanamir.lifeos.reels.BrainArt.draw(c, Theme.dp(62), Theme.dp(100), Theme.dp(40), me.khanamir.lifeos.reels.ReelStore.tiredness(n, lim), t)
             c.drawText("$n", Theme.dp(122), Theme.dp(100), txt(if (n >= lim) P.danger else P.text1, 36f, Type.display).apply { fontFeatureSettings = "'tnum' 1" })
             c.drawText("of $lim a day", Theme.dp(124), Theme.dp(122), txt(P.text3, 12f))
@@ -403,7 +403,8 @@ class PlannerPage(ctx: Context) : FrameLayout(ctx) {
         }
         override fun tap(x: Float, y: Float) {
             val sh = sheet().title("Reel counter", "Counts the short videos you swipe in Instagram, YouTube Shorts, Facebook, Snapchat, Moj and Josh. It notices only scrolling, reads nothing on screen, and keeps the counts on this phone.")
-            if (!on) sh.button("Turn on in Accessibility", primary = true) {
+            if (!has) sh.item("Not in this build", "Play Protect blocks browser installs of apps with an accessibility service, so the counter ships in LifeOS-Launcher-Messages.apk. Install that one with Play Protect scanning paused or over USB (adb install -r)") {}
+            else if (!on) sh.button("Turn on in Accessibility", primary = true) {
                 try { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
                 Snack.show(this@PlannerPage, "Open Installed apps → LIFE.OS Reel counter → On") }
             sh.item("Daily limit: ${prefs.reelLimit}", "The brain tires as you near it and the pill turns red past it") {
