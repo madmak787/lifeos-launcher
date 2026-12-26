@@ -135,86 +135,7 @@ object CallLooks {
     val PHONE_PERMS = arrayOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG, Manifest.permission.ANSWER_PHONE_CALLS)
     fun has(ctx: Context, p: String) = ctx.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
     fun phoneOk(ctx: Context) = PHONE_PERMS.all { has(ctx, it) }
-    fun overlayOk(ctx: Context) = Settings.canDrawOverlays(ctx)
     fun contactsOk(ctx: Context) = has(ctx, Manifest.permission.READ_CONTACTS)
-    fun ready(ctx: Context) = Prefs.get(ctx).callScreen && overlayOk(ctx) && has(ctx, Manifest.permission.READ_PHONE_STATE)
-}
-
-/** Android tells every app with phone access when a call starts ringing, is picked up or ends. */
-class CallReceiver : BroadcastReceiver() {
-    override fun onReceive(ctx: Context, i: Intent) {
-        if (i.action != TelephonyManager.ACTION_PHONE_STATE_CHANGED) return
-        // This receiver has to be open to the system's broadcast, so any app could send a fake "ringing". Only act
-        // when the phone itself says a call is ringing.
-        if (i.getStringExtra(TelephonyManager.EXTRA_STATE) == TelephonyManager.EXTRA_STATE_RINGING) {
-            val real = try {
-                @Suppress("DEPRECATION")
-                ctx.getSystemService(TelephonyManager::class.java)?.callState == TelephonyManager.CALL_STATE_RINGING
-            } catch (e: SecurityException) { true }    // can't check without the permission: keep the old behaviour
-            if (!real) return
-        }
-        @Suppress("DEPRECATION")
-        CallFlow.onState(ctx.applicationContext, i.getStringExtra(TelephonyManager.EXTRA_STATE), i.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER), goAsync())
-    }
-}
-
-object CallFlow {
-    private val main = Handler(Looper.getMainLooper())
-    private var last: String? = TelephonyManager.EXTRA_STATE_IDLE
-    @Volatile var number: String? = null; private set
-    private var pending: Runnable? = null
-    var screen: WeakReference<CallScreenActivity>? = null
-
-    fun onState(ctx: Context, state: String?, num: String?, res: BroadcastReceiver.PendingResult?) {
-        try {
-            when (state) {
-                TelephonyManager.EXTRA_STATE_RINGING -> {
-                    if (last == TelephonyManager.EXTRA_STATE_OFFHOOK) return
-                    // LIFE.OS is the phone app: its own call screen already shows the call (phone/InCallActivity).
-                    if (me.khanamir.lifeos.phone.PhoneRole.isDefault(ctx)) { last = state; return }   // a second call while you're talking: leave it to the phone app
-                    if (!num.isNullOrBlank()) { number = num; screen?.get()?.setNumber(num) }
-                    if (last != TelephonyManager.EXTRA_STATE_RINGING) number = num
-                    last = state
-                    if (!CallLooks.ready(ctx) || pending != null || screen?.get() != null) return
-                    // Wait a moment: Android sends the number in a second message, and its own call screen opens first.
-                    val r = Runnable {
-                        pending = null
-                        if (last != TelephonyManager.EXTRA_STATE_RINGING) return@Runnable
-                        withMarker(ctx) {
-                            try {
-                                ctx.startActivity(Intent(ctx, CallScreenActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS))
-                            } catch (e: Exception) { me.khanamir.lifeos.data.Diag.caught("callscreen", e) }
-                        }
-                    }
-                    pending = r; main.postDelayed(r, 450)
-                }
-                else -> {
-                    last = state
-                    pending?.let { main.removeCallbacks(it) }; pending = null
-                    screen?.get()?.callOver()
-                    if (state == TelephonyManager.EXTRA_STATE_IDLE) number = null
-                }
-            }
-        } finally { main.postDelayed({ try { res?.finish() } catch (e: Exception) {} }, 600) }
-    }
-    val ringing get() = last == TelephonyManager.EXTRA_STATE_RINGING
-
-    /**
-     * Android 15+ lets an app with "Display over other apps" open a screen from the background only while it
-     * has a window showing. A 1-pixel, invisible, untouchable marker is shown for a moment around the launch.
-     */
-    private fun withMarker(ctx: Context, go: () -> Unit) {
-        val wm = ctx.getSystemService(WindowManager::class.java)
-        val v = View(ctx).apply { setBackgroundColor(0x01000000) }
-        val lp = WindowManager.LayoutParams(1, 1, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            android.graphics.PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.START }
-        val added = try { wm?.addView(v, lp); wm != null } catch (e: Exception) { false }
-        main.postDelayed({
-            go()
-            if (added) main.postDelayed({ try { wm?.removeView(v) } catch (e: Exception) {} }, 1500)
-        }, if (added) 80 else 0)
-    }
 }
 
 /** Pen that draws on an Android canvas. Paths and paints are reused every frame. */
@@ -438,12 +359,12 @@ class CallScreenActivity : Activity() {
     private fun build() {
         Theme.init(this)
         preview = intent.getBooleanExtra("preview", false)
-        if (!preview && !CallFlow.ringing) { finish(); return }
+        // Only a preview now: on real calls the clips play on LIFE.OS Phone's own call screen (no overlay needed).
+        if (!preview) { finish(); return }
         setShowWhenLocked(true); setTurnScreenOn(true)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.statusBarColor = 0; window.navigationBarColor = 0
-        CallFlow.screen = WeakReference(this)
-        number = if (preview) null else CallFlow.number
+        number = null
         root = object : FrameLayout(this) {
             // A drawing problem in any part of the screen is logged, not allowed to close the screen.
             override fun dispatchDraw(c: Canvas) { try { super.dispatchDraw(c) } catch (e: Throwable) { me.khanamir.lifeos.data.Diag.caught("caller screen draw", e) } }
@@ -576,7 +497,6 @@ class CallScreenActivity : Activity() {
         (stage as? DanceView)?.running = false; video?.release()
         if (torchOn) try { getSystemService(CameraManager::class.java)?.setTorchMode(torchId!!, false) } catch (e: Exception) {}
         try { tts?.stop(); tts?.shutdown() } catch (e: Exception) {}
-        if (CallFlow.screen?.get() === this) CallFlow.screen = null
         super.onDestroy()
     }
 

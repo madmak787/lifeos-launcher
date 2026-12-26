@@ -61,7 +61,6 @@ import me.khanamir.lifeos.home.PageIndicator
 import me.khanamir.lifeos.home.Pager
 import me.khanamir.lifeos.home.ResizeFrame
 import me.khanamir.lifeos.home.screenRect
-import me.khanamir.lifeos.lock.Locker
 import me.khanamir.lifeos.standby.StandbyActivity
 import me.khanamir.lifeos.status.StatusStrip
 import me.khanamir.lifeos.theme.Glyphs
@@ -119,7 +118,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         super.onCreate(savedInstanceState)
         Theme.init(this)
         prefs = Prefs.get(this); repo = AppRepository.get(this)
-        if (!prefs.snakeLockV2) { prefs.snakeOnLock = false; prefs.snakeLockV2 = true }   // the snake on every lock is now opt-in again
+        prefs.snakeOnLock = false; prefs.snakeLockV2 = true   // the snake on every lock is now opt-in again
         // Play and Characters moved from home pages to buttons in Notifications: add them once, right after Snake.
         if (!prefs.extrasToTiles) {
             val t = prefs.ccTiles.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
@@ -187,7 +186,6 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         // Background jobs aren't kept across reboots; the launcher starts at boot, so set them up here.
         if (!me.khanamir.lifeos.Rescue.safe(this)) try {
             me.khanamir.lifeos.widgets.Utility.schedule(this); me.khanamir.lifeos.widgets.Utility.scheduleAlerts(this); me.khanamir.lifeos.data.Backup.scheduleAuto(this)
-            if (me.khanamir.lifeos.sms.SmsRole.included(this)) me.khanamir.lifeos.sms.SmsSend.rearm(this)   // scheduled texts survive a reboot
         } catch (e: Exception) { me.khanamir.lifeos.data.Diag.caught("schedule jobs", e) }
         if (intent?.action == me.khanamir.lifeos.feed.JobAlerts.ACTION_OPEN) root.post { feed.openJobs() }
     }
@@ -221,11 +219,6 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (prefs.rev != rev) { recreate(); return }
         applyRotation(); lastOrientation = resources.configuration.orientation
         repo.reloadAsync()
-        // Someone got the unlock wrong while you were away: show who, to delete or keep.
-        root.postDelayed({ if (resumed && getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked != true) {
-            val p = me.khanamir.lifeos.lock.Intruder.pending(this)
-            if (p.isNotEmpty() && !me.khanamir.lifeos.lock.IntruderSheet.showing) me.khanamir.lifeos.lock.IntruderSheet.show(root, p, kept = false)
-        } }, 400)
         // Morning greeting, night journal or weekly review: at most one, at most once a day.
         if (me.khanamir.lifeos.Rescue.safe(this)) root.postDelayed({ if (resumed) Snack.show(root, "Safe mode: widgets and extras are paused", "Exit") { me.khanamir.lifeos.Rescue.setSafe(this, false); recreate() } }, 600)
         else root.postDelayed({ if (resumed && !drawer.isOpen && !notif.isOpen && !feed.isOpen && !library.isOpen && !media.isOpen) try { me.khanamir.lifeos.widgets.Moments.check(root) { m -> Focus.start(prefs, m) } } catch (e: Exception) { me.khanamir.lifeos.data.Diag.caught("moments", e) } }, 700)
@@ -914,10 +907,8 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
             Actions.SHADE -> expandShade()
             Actions.QUICK_SETTINGS -> expandShade(quick = true)
             Actions.STANDBY -> startActivity(Intent(this, StandbyActivity::class.java))
-            Actions.LOCK -> Locker.lock(this)?.let { i ->
-                Sheet(root).title("Allow screen lock", "Android needs your OK once. LIFE.OS asks only for the lock-screen policy; your next unlock will need your PIN.")
-                    .button("Not now") { Sheet.back(root) }.button("Continue", primary = true) { Sheet.back(root); startSafely(i) }.show()
-            }
+            // Locking from a gesture needed device admin, which LIFE.OS no longer asks for: the screen goes dark instead.
+            Actions.LOCK -> startActivity(Intent(this, StandbyActivity::class.java))
             Actions.OPEN_APP -> gesture?.let { repo.find(prefs.gestureApp(it)) }?.let { e -> repo.launch(e) } ?: drawer.open()
             Actions.TORCH -> Torch.toggle(this)
             Actions.CONFIG -> openConfig(null)
@@ -986,9 +977,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
             override fun isHome() = rm?.isRoleHeld(RoleManager.ROLE_HOME) == true
             override fun askHome() { if (rm != null) try { @Suppress("DEPRECATION") startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_HOME), REQ_ROLE) } catch (e: Exception) { startSafely(Intent(Settings.ACTION_HOME_SETTINGS)) } }
             override fun setHomeMode(mode: Int) { prefs.homeMode = mode; if (mode != 0) seedFavorites(); buildHome() }
-            override fun notificationsOn() = SignalService.isEnabled(this@LauncherActivity)
             override fun usageOn() = repo.hasUsageAccess()
-            override fun openNotificationAccess() = startSafely(if (Build.VERSION.SDK_INT >= 30) Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, SignalService.component(this@LauncherActivity).flattenToString()) else Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             override fun done(lookChanged: Boolean) { guide = null; if (lookChanged) recreate() }
         }).also { it.show() }
     }
@@ -1002,6 +991,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "Banking apps work again" to "Removed everything banking apps and Play Protect object to: reel counter, Life Text, notification reading, overlays, gesture lock and intruder photo",
             "Installs from a browser again" to "The reel counter moved to the Messages build, so the standard download isn't blocked by Play Protect",
             "Rainy café wallpaper" to "Rain is now a café street through a misted window: neon reflections, puddle ripples, dripping awning. Touch to wipe the glass",
             "Reel counter" to "Counts reels you scroll in Instagram, YouTube Shorts and more, with a floating brain that gets tired; turn it on from Planner → Reels today",
@@ -1023,7 +1013,6 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
             "Arcade games screen" to "Play opens on an animated arcade backdrop, with grid or list view, console filters and badges, and the close button in its place",
             "Tidier Config" to "Config opens on ten categories, most-used first, with a search box that finds any setting",
             "AI live wallpaper" to "An assistant orb that reacts to voices around the phone, with a face scan and recording timer when someone talks. Great on the lock screen. Nothing is recorded",
-            "Intruder photo" to "Optional: a wrong PIN, pattern or password takes a quiet front-camera photo, shown to you after you unlock to delete or keep. Settings → Screen lock",
             "Play and Characters buttons" to "Games and characters open instantly from their own buttons in Notifications, next to Snake, instead of being pages after your home pages",
             "Battery: percent inside, and how long it lasts" to "The battery shows its percentage inside, filled to the charge. Notifications shows when it should run out, learned from how you use the phone, or when it'll be full",
             "Light controls" to "With the flashlight on, Notifications shows every light your phone has, each with its own switch and a brightness slider where the phone allows",
@@ -1048,7 +1037,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
             "New Control Center" to "Connections block, tall brightness and volume sliders, wide or small tiles, stacked notifications with inline reply and swipe to snooze",
             "Discover stays fresh" to "Ranked by freshness, New marks for stories since your last visit, pull down to refresh",
             "Tech news" to "TechCrunch, The Verge, Gadgets 360 and Ars Technica in Discover (Feed settings → Sources)",
-            "Life Call and Life Text" to "Your dialer and messages, with spam and telemarketer controls",
+            "Life Call" to "Your dialer, with spam and telemarketer controls",
         ).forEach { (t, d) -> s.item(t, d) {} }
         s.button("Setup guide") { Sheet.back(root); openGuide() }.button("Got it", primary = true) { Sheet.back(root) }.show()
     }

@@ -64,7 +64,6 @@ class InCallActivity : Activity() {
     private lateinit var dtmfV: TextView
     private lateinit var kMute: CtlButton; private lateinit var kAudio: CtlButton
     private var toneAt = 0L
-    private var shownTc: String? = null
     private lateinit var bMute: CtlButton; private lateinit var bKeys: CtlButton; private lateinit var bAudio: CtlButton; private lateinit var bHold: CtlButton
     private lateinit var bAdd: CtlButton; private lateinit var bMerge: CtlButton; private lateinit var bSwap: CtlButton; private lateinit var bNote: CtlButton
     private lateinit var bContact: CtlButton; private lateinit var bMsg: CtlButton; private lateinit var bHome: CtlButton
@@ -310,23 +309,20 @@ class InCallActivity : Activity() {
 
     private fun showCaller(c: Call) {
         val n = CallCenter.number(c)
-        val tc = CallerNames.of(this, n)
-        if (c === shownKey && n == shownNumber && tc?.name == shownTc) return
-        shownKey = c; shownNumber = n; shownTc = tc?.name
+        if (c === shownKey && n == shownNumber) return
+        shownKey = c; shownNumber = n
         val conf = c.children.isNotEmpty() || c.details.hasProperty(Call.Details.PROPERTY_CONFERENCE)
         val who = PhoneBook.lookup(this, n)
         val own = CallLooks.forNumber(this, n)?.name?.takeIf { it.isNotBlank() }
-        // Your contact first, then your own name for it, then what your caller ID app (Truecaller…) called it.
-        val idName = if (who == null && own == null) tc?.name else null
-        val name = if (conf) "Conference call" else who?.name ?: own ?: idName ?: c.details.callerDisplayName?.takeIf { it.isNotBlank() } ?: n?.takeIf { it.isNotBlank() } ?: "Private number"
+        // Your contact first, then your own name for it.
+        val name = if (conf) "Conference call" else who?.name ?: own ?: c.details.callerDisplayName?.takeIf { it.isNotBlank() } ?: n?.takeIf { it.isNotBlank() } ?: "Private number"
         nameV.text = name
-        subV.text = if (conf) "" else listOfNotNull(who?.label, if (who != null || own != null || idName != null) n else null).joinToString(" · ").ifEmpty { if (n.isNullOrBlank()) "Number hidden" else "" }
+        subV.text = if (conf) "" else listOfNotNull(who?.label, if (who != null || own != null) n else null).joinToString(" · ").ifEmpty { if (n.isNullOrBlank()) "Number hidden" else "" }
         avatar.set(if (who != null || own != null) name else null, who?.photo)
         photo.bind(if (conf) null else n)
         chips.removeAllViews()
         Notes.get(this, n)?.let { chips.addView(chip("Note: $it")) }
         val spam = if (conf) null else Spam.check(this, n, c.details.handlePresentation)
-        if (idName != null && tc != null) chips.addView(chip((if (tc.spam) "Spam · " else "") + "via ${tc.app}").apply { if (tc.spam) background = roundBg(0x66B3261E, 14f, 0x55FF8A80) })
         if (spam != null) chips.addView(chip("Likely spam · " + spam.cat.name).apply { background = roundBg(0x66B3261E, 14f, 0x55FF8A80) })
         else if (Rules.isPromo(n)) chips.addView(chip("140 series · promotional call"))
         if (who == null && !n.isNullOrBlank()) PhoneBook.log.firstOrNull { it.key == CallLooks.key(n) }?.let { chips.addView(chip("Called before · " + When.short(it.date))) }

@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Names of LIFE.OS's own phone and messages apps, as shown under their icons. -->
+<!-- Names of LIFE.OS's own phone app, as shown under their icons. -->
 <resources>
     <string name="app_phone">Life Call</string>
-    <string name="app_messages">Life Text</string>
-    <string name="reel_service_desc">LIFE.OS Reel counter counts the short videos you scroll in Instagram Reels, YouTube Shorts, Facebook and similar apps, and shows the count in a small pill with a brain that gets tired. It only notices scrolling and which app is open; it reads no text, messages or anything on screen, and keeps the counts on this phone.</string>
 </resources>

@@ -3,6 +3,9 @@
   LIFE.OS Launcher — complete permission list (shared by both builds).
   The "offline" build has NO internet permission; CI fails if it ever appears there.
   The "standard" build adds INTERNET in src/standard/AndroidManifest.xml for the news feed only.
+  Never add: accessibility services, notification listeners, SMS/MMS, display over other apps, device admin,
+  app installs, VPN, screen capture, autofill or QUERY_ALL_PACKAGES. Play Protect blocks sideloaded apps with them
+  and banking/UPI apps refuse to run beside them. CI fails the build if any appears.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
@@ -32,7 +35,6 @@
     <!-- Music snake: real music bars from Android's audio Visualizer, which sits behind the microphone permission.
          Optional and off until you turn it on; nothing is recorded or stored. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.CAMERA" />                   <!-- intruder photo (off unless you turn it on) -->
     <uses-feature android:name="android.hardware.camera.front" android:required="false" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Music snake on lock: wakes the screen to the snake when you lock the phone while music plays. -->
@@ -49,7 +51,6 @@
     <uses-permission android:name="android.permission.CALL_PHONE" />              <!-- place calls -->
     <uses-permission android:name="android.permission.WRITE_CALL_LOG" />          <!-- mark missed calls seen, delete from recents -->
     <uses-permission android:name="android.permission.WRITE_CONTACTS" />          <!-- star a favourite -->
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />     <!-- open the caller screen when a call arrives -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />                                     <!-- scroll meter, most-used sort -->
 
@@ -144,16 +145,6 @@
             android:taskAffinity="me.khanamir.lifeos.standby"
             android:theme="@style/Theme.LifeOS.Standby" />
 
-        <!-- Intruder photo: opens invisibly over the lock screen for a moment to take one front-camera photo. -->
-        <activity
-            android:name=".lock.IntruderActivity"
-            android:exported="false"
-            android:showWhenLocked="true"
-            android:excludeFromRecents="true"
-            android:noHistory="true"
-            android:taskAffinity="me.khanamir.lifeos.intruder"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" />
-
         <!-- Play and Characters screens, opened from their buttons in Notifications (they used to be home pages). -->
         <activity
             android:name=".extras.PlayActivity"
@@ -221,11 +212,6 @@
             android:taskAffinity="me.khanamir.lifeos.call"
             android:screenOrientation="portrait"
             android:theme="@style/Theme.LifeOS.Standby" />
-        <receiver android:name=".call.CallReceiver" android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.PHONE_STATE" />
-            </intent-filter>
-        </receiver>
 
         <!-- LIFE.OS Phone: keypad, recents, contacts. Android's "default phone app" needs it to handle DIAL. -->
         <activity
@@ -313,28 +299,6 @@
             <meta-data android:name="android.service.dream" android:resource="@xml/dream" />
         </service>
 
-        <!-- Optional, off until you allow it: lets a gesture lock the screen. Policy: force-lock only. -->
-        <receiver
-            android:name=".lock.LockAdmin"
-            android:exported="true"
-            android:label="LIFE.OS screen lock"
-            android:permission="android.permission.BIND_DEVICE_ADMIN">
-            <meta-data android:name="android.app.device_admin" android:resource="@xml/device_admin" />
-            <intent-filter>
-                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
-            </intent-filter>
-        </receiver>
-
-        <!-- Optional notification access. Bound by the system only after you enable it. -->
-        <service
-            android:name=".feed.SignalService"
-            android:exported="true"
-            android:label="LIFE.OS signal feed"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
         <!-- Shown after two crashes in a row. Own process, so the crashing launcher can't take it down. -->
         <activity
             android:name=".RescueActivity"
@@ -354,16 +318,6 @@
             android:name=".media.MusicService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
-        <!-- Quick Settings tile: Lock + snake from the notification shade. -->
-        <service
-            android:name=".standby.SnakeTile"
-            android:exported="true"
-            android:icon="@drawable/ic_launcher_mono"
-            android:label="Lock + snake"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
-        </service>
-
         <service
             android:name=".standby.SnakeOpenTile"
             android:exported="true"

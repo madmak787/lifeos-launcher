@@ -39,11 +39,7 @@ android {
     productFlavors {
         create("standard") { dimension = "net" }
         create("offline") { dimension = "net"; versionNameSuffix = "-offline" }
-        // standard + Life Text (SMS). A separate file because Play Protect blocks SMS apps installed from a browser.
-        create("messages") { dimension = "net"; versionNameSuffix = "-messages" }
     }
-    // The messages build shares the standard build's network settings.
-    sourceSets["messages"].res.srcDirs("src/standard/res")
 
     buildTypes {
         release {

@@ -111,15 +111,7 @@ class Prefs private constructor(ctx: Context) {
     var statusHeight by i("statusHeight", 32)
     /** Interface style: 0 = from the theme, 1 flat, 2 soft, 3 glass, 4 paper. */
     var uiStyle by i("uiStyle", 0)
-    /** Reel counter: show the floating pill, and the daily limit after which the pill turns red and the brain tires. */
-    var reelPill by b("reelPill", true)
-    var reelLimit by i("reelLimit", 100)
-    /** Show the battery buddy over every app too (in the status-bar row), and its distance from the right edge in dp. */
-    var buddyEverywhere by b("buddyEverywhere", false)
-    var buddyOffset by i("buddyOffset", 96)
     var statusMargin by i("statusMargin", 12)   // Planner button added to Notifications once
-    var intruder by b("intruder", false)   // intruder photo on wrong unlock attempts (off unless turned on)   // Play / Characters buttons added to Notifications once
-    var snakeButton by s("snakeButton", "open")   // Snake button: "open" (snake on screen, no lock) or "lock" (locks the phone and shows it over the lock screen)   // v2.43.3: automatic snake-on-lock switched off once; you turn it on if you want it
     var ccSliders by b("ccSliders", true)
     var ccCritters by b("ccCritters", true)
     var calmOnLowBattery by b("calmOnLowBattery", true)
@@ -149,8 +141,6 @@ class Prefs private constructor(ctx: Context) {
     var phoneVideo by i("phoneVideo", 2)           // clip on the call screen: 0 never, 1 while ringing, 2 ringing and talking
     /** Where LIFE.OS calls start: 0 automatic (Android decides), 1 phone earpiece, 2 speaker, 3 Bluetooth. */
     var phoneRoute by i("phoneRoute", 0)
-    /** Show names your caller ID app (Truecaller…) gave unknown callers, read from its notifications. */
-    var callerIdNames by b("callerIdNames", true)
     /** With phoneRoute 3: the Bluetooth device's name to prefer ("" = whichever is connected). */
     var phoneBt by s("phoneBt", "")
     var phoneIncoming by i("phoneIncoming", 0)     // 0 full screen always, 1 pop-up while you're using the phone
@@ -163,23 +153,6 @@ class Prefs private constructor(ctx: Context) {
     var phoneBannerHidden by b("phoneBannerHidden", false)
     var phoneKeypadOpen by b("phoneKeypadOpen", true)   // keypad docked open on the first screen
     var homePage by i("homePage", 0)               // the home page LIFE.OS opens on and Home goes back to
-    // LIFE.OS Messages (sms/), used once LIFE.OS is the default SMS app.
-    var smsImportant by s("smsImportant", "PERSONAL,OTP,BANK,BILLS,ORDERS,TRAVEL")   // categories shown in "Important"
-    var smsTab by s("smsTab", "unread")
-    /** Messages up to this time count as read in LIFE.OS ("Mark everything read"). */
-    var smsSeenAll: Long get() = sp.getLong("smsSeenAll", 0L); set(v) = put { putLong("smsSeenAll", v) }
-    var smsUnreadFirst by b("smsUnreadFirst", false)   // switched the inbox to open on Unread once
-    var smsSort by i("smsSort", 0)                 // 0 newest, 1 oldest, 2 unread first, 3 name A–Z
-    var smsMerge by b("smsMerge", true)            // one conversation per company across operator codes
-    var smsNotifyOffers by b("smsNotifyOffers", false)
-    var smsNotifyUpdates by b("smsNotifyUpdates", true)
-    var smsOtpDelete by i("smsOtpDelete", 0)       // hours; 0 = keep
-    var smsOfferDelete by i("smsOfferDelete", 0)   // days; 0 = keep
-    var smsDelivery by b("smsDelivery", false)
-    var smsSignature by s("smsSignature", "")
-    var smsSim by s("smsSim", "")                  // "" = phone's default SMS SIM, else a subscription id
-    var smsBannerHidden by b("smsBannerHidden", false)
-    var smsPreview by b("smsPreview", true)        // message text in notifications
     var userName by s("userName", "")
     var livingBg by i("livingBg", 0)   // 0 off, 1 glow over wallpaper, 2 replace wallpaper
     var focusRestFolders: Set<String> get() = sp.getStringSet("focusRestFolders", setOf("social", "entertainment", "games"))!!.toSet(); set(v) = put { putStringSet("focusRestFolders", v) }
@@ -302,6 +275,6 @@ object Actions {
     const val QUICK_SETTINGS = 5; const val STANDBY = 6; const val LOCK = 7; const val OPEN_APP = 8; const val TORCH = 9
     const val CONFIG = 10; const val VAULT = 11; const val EDIT = 12; const val FIRST_PAGE = 13; const val TOGGLE_STATUS = 14; const val FEED = 15; const val LIBRARY = 16; const val MEDIA = 17; const val SNAKE = 18
     val NAMES = arrayOf("Nothing", "App drawer", "Search", "Control Center (LIFE.OS)", "Android's notification shade",
-        "Quick settings", "Standby screen", "Lock screen", "Open an app", "Torch", "Config", "Vault", "Edit home",
-        "First page", "Show or hide status bar", "News feed", "App Library", "Media", "Music snake (lock + snake)")
+        "Quick settings", "Standby screen", "Dark screen (standby)", "Open an app", "Torch", "Config", "Vault", "Edit home",
+        "First page", "Show or hide status bar", "News feed", "App Library", "Media", "Music snake")
 }

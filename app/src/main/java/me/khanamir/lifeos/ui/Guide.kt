@@ -30,9 +30,7 @@ class Guide(private val act: Activity, private val host: FrameLayout, private va
         fun isHome(): Boolean
         fun askHome()
         fun setHomeMode(mode: Int)
-        fun notificationsOn(): Boolean
         fun usageOn(): Boolean
-        fun openNotificationAccess()
         /** Called when the guide closes; [lookChanged] means the screen should restart to apply a new colour. */
         fun done(lookChanged: Boolean)
     }
@@ -187,10 +185,9 @@ class Guide(private val act: Activity, private val host: FrameLayout, private va
 
     private fun access() {
         badge(Glyphs.BELL)
-        title("Two optional permissions")
-        text("Both are off unless you allow them, and both stay on this phone. LIFE.OS works without them.")
-        val n = hooks.notificationsOn(); val u = hooks.usageOn()
-        choice("Notification access", "Notification dots and previews, music controls, lyrics on the music screen", n, if (n) "Allowed" else "Allow") { if (!n) hooks.openNotificationAccess() }
+        title("One optional permission")
+        text("Off unless you allow it, and it stays on this phone. LIFE.OS works without it, and never asks for SMS, accessibility, notification access or drawing over other apps, so banking and UPI apps keep working.")
+        val u = hooks.usageOn()
         choice("Usage access", "Screen time, smart suggestions and data used today", u, if (u) "Allowed" else "Allow") {
             if (!u) try { act.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) } catch (e: Exception) {}
         }
@@ -216,7 +213,6 @@ class Guide(private val act: Activity, private val host: FrameLayout, private va
             act.startActivity(Intent(act, me.khanamir.lifeos.SettingsActivity::class.java).apply { if (section != null) putExtra("section", section) })
         }
         go("Life Call", "LIFE.OS as your phone app: call screen with your clips, keypad and calls on one screen", "phone")
-        go("Life Text", "Messages sorted for you: Important first, OTP copy, bank summary, clean-up", "messages")
         go("Caller screen", "A dancing clip when someone calls: random, or one per contact", "call")
         go("Live wallpaper", "Prism, Galaxy, Aurora, Pulse, your photos or a clip, on home and lock screen", "wallpaper")
         go("Standby and always-on", "Clock faces for charging and night: Glass, Orbit, Dot matrix, Horizon", "standby")

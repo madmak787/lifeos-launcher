@@ -5,7 +5,19 @@ import me.khanamir.lifeos.data.Diag
 
 /** Starts before anything else so every crash, in any screen or service, is written to the on-phone error log. */
 class LifeApp : Application() {
-    override fun onCreate() { super.onCreate(); Diag.install(this); me.khanamir.lifeos.data.AppCtx.ctx = this; me.khanamir.lifeos.widgets.SystemWidgets.watchBattery(this) }
+    override fun onCreate() { super.onCreate(); Diag.install(this); me.khanamir.lifeos.data.AppCtx.ctx = this; me.khanamir.lifeos.widgets.SystemWidgets.watchBattery(this); watchScreen() }
+
+    /** Screen off: music snake on lock (if turned on) and tidy on lock. Battery changes: the "until about…" history. */
+    private fun watchScreen() {
+        try {
+            registerReceiver(object : android.content.BroadcastReceiver() {
+                override fun onReceive(c: android.content.Context, i: android.content.Intent) {
+                    if (i.action == android.content.Intent.ACTION_SCREEN_OFF) { me.khanamir.lifeos.standby.SnakeOnLock.onScreenOff(c); Tidy.onLock(c) }
+                    else me.khanamir.lifeos.data.BatteryLog.record(c, i)
+                }
+            }, android.content.IntentFilter().apply { addAction(android.content.Intent.ACTION_SCREEN_OFF); addAction(android.content.Intent.ACTION_BATTERY_CHANGED) })
+        } catch (e: Exception) { Diag.caught("screen watch", e) }
+    }
 
     /** Android asks every app to give memory back when it runs low; LIFE.OS lets go of everything it can rebuild. */
     override fun onTrimMemory(level: Int) {

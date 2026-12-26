@@ -268,15 +268,6 @@ class StandbyActivity : Activity() {
                 }
             }
             frame.addView(dj, android.widget.FrameLayout.LayoutParams(-2, Theme.dpi(36), android.view.Gravity.BOTTOM or android.view.Gravity.START).apply { setMargins(Theme.dpi(14), 0, 0, Theme.dpi(30)) })
-            // Opened normally: one tap locks the phone and keeps the snake going on the lock screen.
-            if (!fromLock) {
-                val lockBtn = android.widget.TextView(this).apply {
-                    Theme.style(this, 0xEEFFFFFF.toInt(), 13f, me.khanamir.lifeos.theme.Type.medium); text = "Lock + snake"; gravity = android.view.Gravity.CENTER
-                    setPadding(Theme.dpi(14), 0, Theme.dpi(14), 0); background = me.khanamir.lifeos.ui.roundBg(0x66000000, 18f); alpha = 0.7f
-                    setOnClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM); if (SnakeOnLock.setup(this@StandbyActivity) == null) finish(); SnakeOnLock.now(this@StandbyActivity) }
-                }
-                frame.addView(lockBtn, android.widget.FrameLayout.LayoutParams(-2, Theme.dpi(36), android.view.Gravity.TOP or android.view.Gravity.END).apply { setMargins(0, Theme.dpi(40), Theme.dpi(14), 0) })
-            }
             // Player bar: time, seek, previous / play-pause / next, above the song title.
             val bar = MediaBar(this)
             frame.addView(bar, android.widget.FrameLayout.LayoutParams(-1, Theme.dpi(84), android.view.Gravity.BOTTOM).apply { setMargins(Theme.dpi(8), 0, Theme.dpi(8), Theme.dpi(78)) })

@@ -26,7 +26,6 @@ import me.khanamir.lifeos.feed.News
 import me.khanamir.lifeos.feed.SignalService
 import me.khanamir.lifeos.icons.IconEngine
 import me.khanamir.lifeos.icons.IconPacks
-import me.khanamir.lifeos.lock.Locker
 import me.khanamir.lifeos.standby.StandbyActivity
 import me.khanamir.lifeos.theme.GlyphButton
 import me.khanamir.lifeos.theme.Glyphs
@@ -66,7 +65,7 @@ class SettingsActivity : Activity() {
     @Suppress("DEPRECATION")
     private fun bars(ins: WindowInsets): Pair<Int, Int> = if (Build.VERSION.SDK_INT >= 30) ins.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()).let { it.top to it.bottom } else ins.systemWindowInsetTop to ins.systemWindowInsetBottom
 
-    override fun onResume() { super.onResume(); build(); try { me.khanamir.lifeos.status.BuddyOverlay.sync(this) } catch (_: Exception) {} }
+    override fun onResume() { super.onResume(); build() }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
@@ -88,10 +87,10 @@ class SettingsActivity : Activity() {
         Cat("look", "Look and wallpaper", "Theme, colours, live wallpaper for home and lock screen", Glyphs.SUN, listOf("Look", "Live wallpaper"), listOf("look", "wallpaper")),
         Cat("home", "Home screen", "Layout, icons, gestures, app drawer, recent apps, rotation", Glyphs.HOME, listOf("Home layout", "Icons", "Gestures", "App drawer", "Recent apps", "App Library", "Rotation")),
         Cat("notif", "Notifications and Control Center", "Status bar, tiles, news feed", Glyphs.BELL, listOf("Notifications and status bar", "Control Center", "News feed"), listOf("feed")),
-        Cat("phone", "Phone and messages", "Calling, caller screen, caller photos, messages, spam", Glyphs.COMMENT, listOf("Phone", "Caller screen", "Messages", "Spam and telemarketers"), listOf("phone", "call", "messages", "spam")),
+        Cat("phone", "Phone", "Calling, caller screen, caller photos, spam", Glyphs.COMMENT, listOf("Phone", "Caller screen", "Spam and telemarketers"), listOf("phone", "call", "spam")),
         Cat("sound", "Sounds", "Ringtone, notification, alarm and keypad tones", Glyphs.VOLUME, listOf("Sounds"), listOf("sounds")),
         Cat("music", "Music and standby", "Music visualizer, snake, standby and always-on", Glyphs.PLAY, listOf("Music visualizer", "Standby and always-on"), listOf("standby")),
-        Cat("security", "Screen lock and privacy", "Gesture lock, intruder photo, permissions", Glyphs.LOCK, listOf("Screen lock", "Privacy and permissions")),
+        Cat("security", "Privacy", "Permissions and what LIFE.OS can see", Glyphs.LOCK, listOf("Privacy and permissions")),
         Cat("extras", "Widgets and extras", "Widgets, weather, Play and Characters, moments", Glyphs.WIDGETS, listOf("Widgets", "Weather & speed widgets", "Play and Characters", "Moments")),
         Cat("wellbeing", "Wellbeing and memory", "Daily limits, focus, tidying memory", Glyphs.HEART, listOf("Mindful use", "Memory")),
         Cat("about", "Backup and about", "Back up or restore your setup, version, help", Glyphs.INFO, listOf("Backup", "About")),
@@ -333,8 +332,7 @@ class SettingsActivity : Activity() {
             choose("Icon pack", listOf("None") + packs.map { it.label }, packs.indexOfFirst { it.pkg == prefs.iconPack } + 1) { prefs.iconPack = if (it == 0) "" else packs[it - 1].pkg } }
         row("Icon size", "${prefs.iconSize}%") { val o = listOf(80, 90, 100, 110, 120, 130); choose("Icon size", o.map { "$it%" }, o.indexOf(prefs.iconSize)) { prefs.iconSize = o[it] } }
         toggle("Labels", prefs.labels) { prefs.labels = it }
-        row("Notification badges", listOf("Off", "Dot", "Count")[prefs.badge], "Needs notification access") { choose("Badges", listOf("Off", "Dot", "Count"), prefs.badge) { prefs.badge = it } }
-
+        
         section("Gestures")
         gesture("Swipe up", "up", prefs.gUp) { prefs.gUp = it }
         gesture("Swipe down", "down", prefs.gDown) { prefs.gDown = it }
@@ -390,31 +388,16 @@ class SettingsActivity : Activity() {
             val bname = prefs.statusBuddy.let { b -> if (b.startsWith("peek:")) (me.khanamir.lifeos.status.Peekers.kind(b.removePrefix("peek:"))?.name ?: "") + " (peeking)" else b.ifBlank { "None" }.replaceFirstChar { it.uppercase() } }
             row("Battery buddy", bname, "Peeking: hides behind the battery with its paws on top, beams while charging, sinks down worried when low. Or a character standing beside it") {
                 val sh = Sheet(root).title("Battery buddy", "Peeking buddies hide behind the battery; the others stand beside it")
-                me.khanamir.lifeos.status.Peekers.KINDS.forEach { k -> sh.item("${k.name}, peeking", checked = prefs.statusBuddy == "peek:${k.id}") { prefs.statusBuddy = "peek:${k.id}"; changed(); me.khanamir.lifeos.status.BuddyOverlay.sync(this) } }
-                sh.item("None", checked = prefs.statusBuddy.isBlank()) { prefs.statusBuddy = ""; changed(); me.khanamir.lifeos.status.BuddyOverlay.sync(this) }
-                pals.forEach { id -> sh.item(id.replaceFirstChar { it.uppercase() }, checked = prefs.statusBuddy == id) { prefs.statusBuddy = id; changed(); me.khanamir.lifeos.status.BuddyOverlay.sync(this) } }
+                me.khanamir.lifeos.status.Peekers.KINDS.forEach { k -> sh.item("${k.name}, peeking", checked = prefs.statusBuddy == "peek:${k.id}") { prefs.statusBuddy = "peek:${k.id}"; changed()} }
+                sh.item("None", checked = prefs.statusBuddy.isBlank()) { prefs.statusBuddy = ""; changed()}
+                pals.forEach { id -> sh.item(id.replaceFirstChar { it.uppercase() }, checked = prefs.statusBuddy == id) { prefs.statusBuddy = id; changed()} }
                 sh.show()
-            }
-            if (prefs.statusBuddy.isNotBlank()) {
-                val ok = me.khanamir.lifeos.status.BuddyOverlay.allowed(this)
-                toggle("Buddy over all apps", prefs.buddyEverywhere && ok, "Sits in Android's status-bar row, left of the battery, in every app. Moves for a few seconds when the battery changes, then holds still; hides in full-screen apps. Needs Display over other apps") { on ->
-                    if (on && !ok) { startSafely(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName"))); prefs.buddyEverywhere = true }
-                    else prefs.buddyEverywhere = on
-                    me.khanamir.lifeos.status.BuddyOverlay.sync(this)
-                }
-                if (prefs.buddyEverywhere && ok) row("Buddy position", "${prefs.buddyOffset} dp from the right", "Move it until it sits just left of Android's battery icon") {
-                    val opts = listOf(48, 64, 80, 96, 112, 128, 144, 160, 180, 200)
-                    choose("Distance from the right edge", opts.map { "$it dp" }, opts.indexOf(prefs.buddyOffset).coerceAtLeast(3)) { prefs.buddyOffset = opts[it]; me.khanamir.lifeos.status.BuddyOverlay.sync(this) }
-                }
             }
             row("Bar height", "${prefs.statusHeight} dp", "Taller gives the buddy more room") {
                 choose("Bar height", listOf("Slim (26 dp)", "Normal (32 dp)", "Tall (38 dp)", "Extra tall (44 dp)"), listOf(26, 32, 38, 44).indexOf(prefs.statusHeight).coerceAtLeast(1)) { prefs.statusHeight = listOf(26, 32, 38, 44)[it] } }
             row("Side margins", "${prefs.statusMargin} dp", "Space at the left and right edges, for rounded screen corners") {
                 choose("Side margins", listOf("Tight (8 dp)", "Normal (12 dp)", "Roomy (16 dp)", "Wide (24 dp)"), listOf(8, 12, 16, 24).indexOf(prefs.statusMargin).coerceAtLeast(1)) { prefs.statusMargin = listOf(8, 12, 16, 24)[it] } }
         }
-        val nOn = SignalService.isEnabled(this)
-        row("Notification access", if (nOn) "Allowed" else "Off", "For the notification panel, badges, list-home previews and media controls") {
-            startSafely(if (Build.VERSION.SDK_INT >= 30) Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, SignalService.component(this).flattenToString()) else Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
 
         if (News.available(this)) {
             section("News feed", key = "feed", note = "Swipe right on the first home page. Lists come from dev.to, Hacker News, GitHub, Lobsters, Reddit and the job boards listed in the Jobs tab, loaded while the feed is open. Daily job alerts (off by default) check the same job boards in the background. Nothing about you is sent.")
@@ -506,14 +489,6 @@ class SettingsActivity : Activity() {
         section("Music visualizer", note = "Double-tap to close, swipe left or right to change the look, long-press for the full list, tap the sun in the corner for brightness. 11 looks: Groove, Snake, and nine more, including Vortex and Kaleido, which zoom into their own picture forever. Shows while anything plays, in any app. Android doesn't let apps draw while the screen is off, so on lock it turns the screen back on, dim and nearly all black, and lets it sleep 20 seconds after the music stops.")
         row("Style", me.khanamir.lifeos.standby.Viz.NAMES[prefs.musicStyle.coerceIn(0, me.khanamir.lifeos.standby.Viz.NAMES.size - 1)], "Change it on the music screen with the arrows on the right, or swipe") { choose("Visualizer style", me.khanamir.lifeos.standby.Viz.NAMES.indices.map { "${me.khanamir.lifeos.standby.Viz.NAMES[it]}: ${me.khanamir.lifeos.standby.Viz.ABOUT[it]}" }, prefs.musicStyle) { prefs.musicStyle = it } }
         toggle("Auto-change style", prefs.vizAuto, "A new visualizer every 32 beats") { prefs.vizAuto = it }
-        toggle("Show every time I lock the phone while music plays", prefs.snakeOnLock, if (!me.khanamir.lifeos.feed.SignalService.isEnabled(this)) "Needs notification access (to see what plays in other apps)" else if (!me.khanamir.lifeos.standby.SnakeOnLock.canFullScreen(this)) "Needs \"Full screen notifications\" for LIFE.OS: tap to allow" else "Uses more battery while music plays with the screen locked") {
-            prefs.snakeOnLock = it
-            if (it) {
-                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 41)
-                if (!me.khanamir.lifeos.standby.SnakeOnLock.canFullScreen(this)) startSafely(Intent("android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT", android.net.Uri.parse("package:$packageName")))
-                else if (!me.khanamir.lifeos.feed.SignalService.isEnabled(this)) startSafely(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-            }
-        }
         toggle("Sync to music", prefs.snakeRealBars && me.khanamir.lifeos.standby.Spectrum.granted(this), "Recommended: the visuals hit on the real beat. Reads the sound the phone plays through Android's audio Visualizer, which Android puts behind the microphone permission; LIFE.OS records nothing. Off: a steady made-up beat") {
             prefs.snakeRealBars = it
             if (it && !me.khanamir.lifeos.standby.Spectrum.granted(this)) requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 42)
@@ -533,16 +508,10 @@ class SettingsActivity : Activity() {
         toggle("Snake in standby when music plays", prefs.snakeAuto, "Opening standby shows the snake instead of the clock while something plays") { prefs.snakeAuto = it }
         toggle("Snake as screen saver when music plays", prefs.snakeDream, "While charging, if you use LIFE.OS standby as Android's screen saver") { prefs.snakeDream = it }
         toggle("Clock and song name", prefs.snakeClock) { prefs.snakeClock = it }
-        row("Snake button", if (prefs.snakeButton == "lock") "Locks too" else "Just opens", "What the Snake button on the music card, the Control Center tile and gestures do. Just opens: the snake fills the screen and keeps it on, nothing is locked, so no PIN when you leave. Locks too: locks the phone and shows the snake over the lock screen (unlocking asks for your PIN). Android's Quick Settings has a tile for each, so the other is always one tap away") {
-            choose("Snake button", listOf("Just opens (no lock, no PIN)", "Locks too (over the lock screen)"), if (prefs.snakeButton == "lock") 1 else 0) {
-                prefs.snakeButton = if (it == 1) "lock" else "open"; changed()
-                if (it == 1) me.khanamir.lifeos.standby.SnakeOnLock.setup(this)?.let { s -> Snack.show(root, s.second); startSafely(s.first) }
-            } }
         row("Preview", null, "Tap the snake to leave") { startActivity(Intent(this, me.khanamir.lifeos.standby.StandbyActivity::class.java).putExtra("demo", true)) }
 
         liveWallpaper()
         phone()
-        messages()
         callScreen()
 
         section("Standby and always-on", key = "standby", note = "Android doesn't let apps replace the lock screen or the built-in always-on display. LIFE.OS standby is a full always-on style screen you open with a gesture, as the screen saver while charging, or automatically on charge.")
@@ -552,7 +521,7 @@ class SettingsActivity : Activity() {
         toggle("Date", prefs.standbyDate) { prefs.standbyDate = it }
         toggle("Next alarm", prefs.standbyAlarm) { prefs.standbyAlarm = it }
         toggle("Battery", prefs.standbyBattery) { prefs.standbyBattery = it }
-        toggle("Now playing", prefs.standbyMedia, "Needs notification access") { prefs.standbyMedia = it }
+        toggle("Now playing", prefs.standbyMedia, "LIFE.OS's own music player") { prefs.standbyMedia = it }
         toggle("Focus timer", prefs.standbyFocus) { prefs.standbyFocus = it }
         toggle("Lifespan bar", prefs.standbyLife) { prefs.standbyLife = it }
         toggle("Notification icons", prefs.standbyNotifs) { prefs.standbyNotifs = it }
@@ -560,24 +529,6 @@ class SettingsActivity : Activity() {
         toggle("Open on charge", prefs.standbyCharging, "When you plug in while the home screen is showing") { prefs.standbyCharging = it }
         row("Open standby now", null, "Pure black, shifts every minute to protect the screen; shows over the lock screen. Tap to leave") { startActivity(Intent(this, StandbyActivity::class.java)) }
         row("Use as screen saver", null, "Android Settings → Display → Screen saver → LIFE.OS standby. Runs while charging or docked (if Vivo offers the screen saver setting)") { startSafely(Intent(Settings.ACTION_DREAM_SETTINGS)) }
-
-        section("Screen lock")
-        val adm = Locker.isActive(this)
-        row("Gesture lock", if (adm) "Allowed" else "Off", "Optional, like Nova and Lawnchair: lets a gesture lock the screen. Android asks for your PIN at the next unlock. Turn off before uninstalling") {
-            if (adm) { Locker.disable(this); Snack.show(root, "Screen lock permission removed") } else Locker.lock(this)?.let { startSafely(it) } }
-        val I = me.khanamir.lifeos.lock.Intruder
-        val iOn = prefs.intruder
-        row("Intruder photo", when { !iOn -> "Off"; I.ready(this) -> "On"; !I.cameraOk(this) -> "Needs camera"; else -> "Needs permission" },
-            "After a wrong PIN, pattern or password, the front camera quietly takes a photo. When you next unlock, LIFE.OS shows who tried, to delete or keep. Android doesn't tell apps about failed fingerprint or face attempts. Photos stay on this phone") {
-            if (iOn && I.ready(this)) { prefs.intruder = false; Snack.show(root, "Intruder photo off"); recreate(); return@row }
-            prefs.intruder = true
-            when {
-                !I.cameraOk(this) -> requestPermissions(arrayOf(android.Manifest.permission.CAMERA), 43)
-                !I.watching(this) -> startSafely(I.adminIntent(this))
-                else -> Snack.show(root, "Intruder photo on")
-            }
-        }
-        if (I.kept(this).isNotEmpty()) row("Kept intruder photos", "${I.kept(this).size}", "Look through them or delete them") { me.khanamir.lifeos.lock.IntruderSheet.show(root, I.kept(this), kept = true) }
 
         section("Widgets")
         row("Birth date", if (prefs.birthEpochDay >= 0) LocalDate.ofEpochDay(prefs.birthEpochDay).toString() else "Not set", "For the Lifespan widget only") {
@@ -590,11 +541,9 @@ class SettingsActivity : Activity() {
         row("Default home app", if (rm?.isRoleHeld(RoleManager.ROLE_HOME) == true) "Yes" else "No") {
             try { @Suppress("DEPRECATION") startActivityForResult(rm!!.createRequestRoleIntent(RoleManager.ROLE_HOME), 1) } catch (e: Exception) { startSafely(Intent(Settings.ACTION_HOME_SETTINGS)) } }
         row("Usage access", if (repo.hasUsageAccess()) "Allowed" else "Off", "Optional: screen time, suggestions, recent apps opened elsewhere, data used today") { startSafely(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
-        if (Build.VERSION.SDK_INT >= 33) row("Restricted settings", null, "If notification access is greyed out: App info → ⋮ → Allow restricted settings") {
-            startSafely(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
         row("Granted at install", null, "Network state (status bar icons), expand status bar, request uninstall, biometrics, vibrate" + if (News.available(this)) ", internet (Discover, music, weather and speed widgets)" else "", onTap = null)
         row("Asked only when you use a feature", null, "Microphone (music sync, room music, voice notes), music files (offline MP3s), notifications (music player, job alerts, visualizer on lock), usage access (screen time, suggestions, data used today). Caller screen only, when you turn it on: phone and call log (see a call ringing and its number, answer, decline), contacts (caller names), display over other apps (show the screen when a call arrives)", onTap = null)
-        row("Never requested", null, "Location, SMS, camera, photos and videos, accessibility, all-apps query", onTap = null)
+        row("Never requested", null, "SMS, camera, photos and videos, accessibility, notification access, display over other apps, device admin, all-apps query. Banking and UPI apps check for these, so LIFE.OS never asks", onTap = null)
 
         section("Backup", note = "A backup holds settings, layout, notes, habits, job tracker and player history. Voice-memo audio and widgets from other apps aren't included.")
         val auto = prefs.autoBackupUri.isNotBlank(); val last = Backup.lastAuto(this)
@@ -787,10 +736,8 @@ class SettingsActivity : Activity() {
             if (bonded.isEmpty()) sh.note("To pick a particular earbud or headset by name, allow Nearby devices for LIFE.OS in Android settings.")
             sh.show()
         }
-        // Caller ID app (Truecaller…): its names in LIFE.OS, and its own pop-up.
-        val cid = me.khanamir.lifeos.phone.CallerNames.installed(this)
-        toggle("Names from ${cid ?: "Truecaller"}", prefs.callerIdNames, if (cid != null) "Unknown callers show the name $cid gave them, read from its notifications on this phone (marked \"via $cid\"). Needs notification access for LIFE.OS" else "Install Truecaller (or Whoscall, Hiya, CallApp) and LIFE.OS shows the names it finds for unknown callers") { prefs.callerIdNames = it }
-        row("${cid ?: "Truecaller"} pop-up during calls", "Caller ID & spam app", "Its pop-up works with LIFE.OS as your phone app when it is chosen as Android's Caller ID & spam app and may display over other apps. Tap to choose it") {
+        // Caller ID app (Truecaller…): its own pop-up, through Android's Caller ID & spam app setting.
+        row("Caller ID app pop-up", "Caller ID & spam app", "Truecaller's (or another caller ID app's) pop-up works with LIFE.OS as your phone app when it is chosen as Android's Caller ID & spam app and may display over other apps. Tap to choose it") {
             startSafely(Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
         }
         // Lock screen: Android 14+ needs "full-screen notifications" allowed, and vivo/OPPO/Xiaomi have their own lock-screen switch.
@@ -807,50 +754,6 @@ class SettingsActivity : Activity() {
         row("Blocked numbers", if (def) "${me.khanamir.lifeos.phone.Blocks.list(this).size}" else "When default", "Numbers you blocked one by one. Android's own list, kept if you switch phone apps") {
             if (me.khanamir.lifeos.phone.Blocks.can(this)) me.khanamir.lifeos.phone.blockedSheet(root) { changed() } else Snack.show(root, "Make LIFE.OS your phone app to manage blocked numbers") }
         spam(def)
-    }
-
-    /** Life Text: LIFE.OS's own messages app. */
-    private fun messages() {
-        val M = me.khanamir.lifeos.sms.SmsRole
-        if (!M.included(this)) {
-            section("Messages", key = "messages", note = "Life Text, LIFE.OS's messages app, is in a separate download: LifeOS-Launcher-Messages.apk. Google Play Protect in India blocks installing any app that can read SMS when it comes from a browser, messaging app or file manager, whatever the app does, so this build leaves it out and installs normally.")
-            row("Get Life Text", "Releases", "Install LifeOS-Launcher-Messages.apk from a computer with: adb install -r LifeOS-Launcher-Messages.apk. Installing over USB isn't blocked, it replaces this build and keeps your settings. Play Protect stays on") {
-                startSafely(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/madmak787/lifeos-launcher/releases/latest"))) }
-            return
-        }
-        val def = M.isDefault(this)
-        section("Messages", key = "messages", note = "Life Text is LIFE.OS's messages app: texts sorted into Personal, OTP, Banking, Bills, Orders, Travel, Updates and Offers (one text can be in several), \"Important\" shown first, OTP copy from the notification, reply from the notification, search across every message, scheduled texts, picture messages, and clean-up rules. Sorting happens on your phone; nothing is uploaded. Make it your default messages app to receive texts in it.")
-        row("Default messages app", if (def) "Life Text" else "Another app", if (def) "Tap to switch to another app" else if (M.available(this)) "Tap to make Life Text your messages app. RCS chats (Google Messages' internet chat) continue as normal texts" else "This phone doesn't let other apps handle texts") {
-            if (def || !M.ask(this, REQ_SMS_ROLE)) startSafely(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
-        row("Open Life Text", null, "Also on your home screen and app list") { startSafely(Intent(this, me.khanamir.lifeos.sms.MessagesActivity::class.java)) }
-        val imp = me.khanamir.lifeos.sms.SmsStore.important(this)
-        row("Important shows", imp.joinToString { it.label }, "The first tab when you open Life Text") {
-            val picked = LinkedHashSet(imp)
-            val s = Sheet(root).title("Important shows", "Pick the kinds of texts you want first")
-            me.khanamir.lifeos.sms.Cat.values().filter { it != me.khanamir.lifeos.sms.Cat.SPAM }.forEach { c -> s.toggle(c.label, { c in picked }, { if (!picked.remove(c)) picked.add(c) }) }
-            s.button("Save", primary = true) { Sheet.back(root); prefs.smsImportant = picked.ifEmpty { me.khanamir.lifeos.sms.Cat.IMPORTANT_DEFAULT }.joinToString(",") { it.name }; changed() }
-            s.show()
-        }
-        toggle("Notify for offers", prefs.smsNotifyOffers, "Off: promotional texts arrive quietly in Offers") { prefs.smsNotifyOffers = it }
-        toggle("Notify for updates", prefs.smsNotifyUpdates, "Service and government updates (low priority)") { prefs.smsNotifyUpdates = it }
-        toggle("Show text in notifications", prefs.smsPreview, "Off: \"New message\" only, for privacy on the lock screen") { prefs.smsPreview = it }
-        val otpOpts = listOf(0 to "Keep", 24 to "After 24 hours", 72 to "After 3 days", 168 to "After a week")
-        row("Delete old OTPs", otpOpts.firstOrNull { it.first == prefs.smsOtpDelete }?.second ?: "Keep", "Only texts that are just a code; starred ones stay") {
-            choose("Delete old OTPs", otpOpts.map { it.second }, otpOpts.indexOfFirst { it.first == prefs.smsOtpDelete }.coerceAtLeast(0)) { prefs.smsOtpDelete = otpOpts[it].first } }
-        val offOpts = listOf(0 to "Keep", 7 to "After a week", 30 to "After a month", 90 to "After 3 months")
-        row("Delete old offers", offOpts.firstOrNull { it.first == prefs.smsOfferDelete }?.second ?: "Keep", "Promotional texts only; starred ones stay") {
-            choose("Delete old offers", offOpts.map { it.second }, offOpts.indexOfFirst { it.first == prefs.smsOfferDelete }.coerceAtLeast(0)) { prefs.smsOfferDelete = offOpts[it].first } }
-        toggle("One conversation per company", prefs.smsMerge, "VM-HDFCBK, AD-HDFCBK, JD-HDFCBK… shown together. Their offers (-P) stay separate") { prefs.smsMerge = it; me.khanamir.lifeos.sms.SmsStore.forgetCats() }
-        toggle("Delivery reports", prefs.smsDelivery, "Shows \"Delivered\" under texts you send") { prefs.smsDelivery = it }
-        val sims = me.khanamir.lifeos.sms.SmsSend.sims(this)
-        if (sims.size > 1) row("Send texts with", sims.firstOrNull { it.id.toString() == prefs.smsSim }?.label ?: "Phone's default SIM", "You can switch SIM in any conversation") {
-            val s = Sheet(root).title("Send texts with")
-            s.item("Phone's default SIM", checked = prefs.smsSim.isBlank()) { prefs.smsSim = ""; changed() }
-            sims.forEach { sim -> s.item(sim.label, checked = prefs.smsSim == sim.id.toString()) { prefs.smsSim = sim.id.toString(); changed() } }
-            s.show()
-        }
-        row("Signature", prefs.smsSignature.ifBlank { "None" }, "Added under texts you send") {
-            Sheet(root).title("Signature").input("For example: MAK", prefs.smsSignature) { prefs.smsSignature = it.trim(); changed() }.show() }
     }
 
     /** Spam and telemarketers: one action per category. */
@@ -882,20 +785,10 @@ class SettingsActivity : Activity() {
     private var pendingContact: Pair<String, String>? = null   // name, number waiting for a new video
 
     private fun callScreen() {
-        section("Caller screen", key = "call", note = "When a call rings, a dancing clip plays full screen behind the caller's name, with their photo in the look you choose. Swipe up to answer, tap red to decline, or decline with a quick text. A random clip on each call, or a fixed one for a contact. Needs phone access and Display over other apps; nothing is recorded or sent.")
+        section("Caller screen", key = "call", note = "When a call rings, a dancing clip plays full screen behind the caller's name, with their photo in the look you choose. Swipe up to answer, tap red to decline, or decline with a quick text. A random clip on each call, or a fixed one for a contact. Plays when LIFE.OS is your phone app; nothing is recorded or sent.")
         val phoneDefault = me.khanamir.lifeos.phone.PhoneRole.isDefault(this)
-        if (phoneDefault) row("Used by LIFE.OS Phone", null, "LIFE.OS is your phone app, so these clips play on its own call screen. No overlay or extra permission needed", onTap = null)
-        else toggle("Caller screen", prefs.callScreen, "Over your phone's own app. Or make LIFE.OS your phone app (Phone, above) for its own call screen") { on -> prefs.callScreen = on; if (on) callPerms() }
-        if (prefs.callScreen && !phoneDefault) {
-            row("Phone access", if (CallLooks.phoneOk(this)) "Allowed" else "Tap to allow", "See that a call is ringing and who it's from, answer and decline") {
-                @Suppress("DEPRECATION") requestPermissions(CallLooks.PHONE_PERMS, REQ_CALL_PERMS) }
-            row("Display over other apps", if (CallLooks.overlayOk(this)) "Allowed" else "Tap to allow", "Lets the caller screen open when a call arrives") {
-                startSafely(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
-            row("Contact names", if (CallLooks.contactsOk(this)) "Allowed" else "Optional", "Shows callers by their name in your contacts. Names you set under Per contact show either way") {
-                @Suppress("DEPRECATION") requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS), REQ_CALL_PERMS) }
-            if (Build.MANUFACTURER.equals("vivo", true)) row("On vivo phones", null, "If it doesn't appear on a call: App info → Permissions → allow \"Display pop-up windows while running in the background\" and \"Display on lock screen\"") {
-                startSafely(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
-        }
+        if (phoneDefault) row("Used by LIFE.OS Phone", null, "LIFE.OS is your phone app, so these clips play on its own call screen", onTap = null)
+        else row("Make LIFE.OS your phone app", null, "The clips play on LIFE.OS Phone's own call screen") { if (!me.khanamir.lifeos.phone.PhoneRole.ask(this, REQ_PHONE_ROLE)) startSafely(me.khanamir.lifeos.phone.PhoneRole.defaultsScreen(this)) }
         row("Plays", if (prefs.callDefault.isBlank()) "Random clip" else CallLooks.label(this, prefs.callDefault), "The clip for every call, unless a contact has their own") { playsSheet() }
         row("Clips", "${CallLooks.allVideos(this).size}", "Built-in clips and your own videos: preview, add, rename, remove") { clipsSheet() }
         if (prefs.callDefault.isBlank()) {
@@ -918,17 +811,10 @@ class SettingsActivity : Activity() {
         toggle("Say the caller's name", prefs.callSpeak) { prefs.callSpeak = it }
     }
 
-    private fun callPerms() {
-        if (!CallLooks.phoneOk(this)) @Suppress("DEPRECATION") requestPermissions(CallLooks.PHONE_PERMS + android.Manifest.permission.READ_CONTACTS, REQ_CALL_PERMS)
-        else if (!CallLooks.overlayOk(this)) { Snack.show(root, "Allow LIFE.OS to display over other apps"); startSafely(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
-    }
-
     @Deprecated("Deprecated in Java")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        // Intruder photo: after the camera, Android's admin screen if the "wrong attempts" part isn't allowed yet.
-        if (requestCode == 43 && me.khanamir.lifeos.lock.Intruder.cameraOk(this) && !me.khanamir.lifeos.lock.Intruder.watching(this)) startSafely(me.khanamir.lifeos.lock.Intruder.adminIntent(this))
         @Suppress("DEPRECATION") super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQ_CALL_PERMS) { if (CallLooks.phoneOk(this) && !CallLooks.overlayOk(this)) callPerms(); build() }
+        if (requestCode == REQ_CALL_PERMS) build()
         me.khanamir.lifeos.widgets.Utility.onPermissionResult(this, requestCode)
     }
 
@@ -1073,5 +959,5 @@ class SettingsActivity : Activity() {
         }
     }
 
-    companion object { const val REQ_EXPORT = 21; const val REQ_IMPORT = 22; const val REQ_AUTO = 23; const val REQ_CALL_VIDEO = 24; const val REQ_CALL_CONTACT = 25; const val REQ_CALL_PERMS = 26; const val REQ_WP_CARD = 27; const val REQ_PHONE_ROLE = 28; const val REQ_SMS_ROLE = 29 }
+    companion object { const val REQ_EXPORT = 21; const val REQ_IMPORT = 22; const val REQ_AUTO = 23; const val REQ_CALL_VIDEO = 24; const val REQ_CALL_CONTACT = 25; const val REQ_CALL_PERMS = 26; const val REQ_WP_CARD = 27; const val REQ_PHONE_ROLE = 28 }
 }

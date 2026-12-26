@@ -592,36 +592,12 @@ object SnakeOnLock {
      * Returns false if it had to ask for a permission (start [setup] from a tile with [TileService.startActivityAndCollapse]).
      */
     /** The Snake button: does what you picked in Settings → Music snake → Snake button (open, or lock too). */
-    fun button(ctx: Context): Boolean = if (Prefs.get(ctx).snakeButton == "lock") now(ctx) else { open(ctx); true }
+    /** The Snake button, tile and gesture just open the snake: nothing is locked, so no PIN afterwards. */
+    fun button(ctx: Context): Boolean { open(ctx); return true }
 
-    /** Just opens the snake: screen stays on, nothing gets locked, so no PIN afterwards. Locking the phone closes it. */
+    /** Opens the snake: screen stays on, nothing gets locked. Locking the phone closes it. */
     fun open(ctx: Context) {
         try { ctx.startActivity(Intent(ctx, StandbyActivity::class.java).putExtra(StandbyActivity.SNAKE, true).putExtra(StandbyActivity.WHY, "open").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
-    }
-
-    fun now(ctx: Context): Boolean {
-        val app = ctx.applicationContext
-        val setup = setup(app)
-        if (setup != null) {
-            android.widget.Toast.makeText(app, setup.second, android.widget.Toast.LENGTH_LONG).show()
-            try { ctx.startActivity(setup.first.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {
-                ctx.startActivity(Intent(ctx, StandbyActivity::class.java).putExtra(StandbyActivity.SNAKE, true).putExtra(StandbyActivity.WHY, "open").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }
-            return false
-        }
-        me.khanamir.lifeos.lock.Locker.lock(app)
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ onScreenOff(app, force = true) }, 700)
-        return true
-    }
-
-    /** The permission still missing for Lock + snake, as the settings page to open and a line explaining it; null when ready. */
-    fun setup(ctx: Context): Pair<Intent, String>? {
-        if (!me.khanamir.lifeos.lock.Locker.isActive(ctx))
-            return (me.khanamir.lifeos.lock.Locker.lock(ctx) ?: return null) to "Lock + snake: allow LIFE.OS to lock the screen (once)"
-        if (!canFullScreen(ctx) && Build.VERSION.SDK_INT >= 34)
-            return Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, android.net.Uri.parse("package:" + ctx.packageName)) to
-                "Lock + snake: allow full-screen notifications for LIFE.OS (once), so the snake can show on the lock screen"
-        return null
     }
 
     fun clear(ctx: Context) { try { ctx.getSystemService(NotificationManager::class.java)?.cancel(ID) } catch (_: Exception) {} }

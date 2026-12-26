@@ -2,15 +2,14 @@
 
 A fast, private home screen for Android that takes the best ideas from Nova, Niagara, Smart Launcher, Lawnchair, Kvaesitso and Action Launcher, without ads, accounts or trackers.
 
-**Download (ready-made APKs, no building needed):** **[LIFE.OS](https://github.com/madmak787/lifeos-launcher/releases/latest/download/LifeOS-Launcher.apk)** · **[Offline build](https://github.com/madmak787/lifeos-launcher/releases/latest/download/LifeOS-Launcher-Offline.apk)** · **[Messages build](https://github.com/madmak787/lifeos-launcher/releases/latest/download/LifeOS-Launcher-Messages.apk)** · Android 10+ · about 16 MB · [all releases](https://github.com/madmak787/lifeos-launcher/releases)
+**Download (ready-made APKs, no building needed):** **[LIFE.OS](https://github.com/madmak787/lifeos-launcher/releases/latest/download/LifeOS-Launcher.apk)** · **[Offline build](https://github.com/madmak787/lifeos-launcher/releases/latest/download/LifeOS-Launcher-Offline.apk)** · Android 10+ · about 16 MB · [all releases](https://github.com/madmak787/lifeos-launcher/releases)
 
 | Build | Internet | News feed |
 |---|---|---|
 | [`LifeOS-Launcher.apk`](https://github.com/madmak787/lifeos-launcher/releases/latest/download/LifeOS-Launcher.apk) | Yes, for the news feed only, and only to dev.to, Hacker News, GitHub and Lobsters | Yes |
 | [`LifeOS-Launcher-Offline.apk`](https://github.com/madmak787/lifeos-launcher/releases/latest/download/LifeOS-Launcher-Offline.apk) | No internet permission at all | No |
-| [`LifeOS-Launcher-Messages.apk`](https://github.com/madmak787/lifeos-launcher/releases/latest/download/LifeOS-Launcher-Messages.apk) | Like the standard build, plus Life Text (SMS app). Download it like the others; on phones where Play Protect blocks it (India blocks SMS apps opened from a browser or file manager), install the downloaded file from a computer with `adb install -r LifeOS-Launcher-Messages.apk`. Nothing to build | Yes |
 
-All are signed with the same key; install any and switch any time.
+Both are signed with the same key; install either and switch any time.
 
 How the features were chosen: [docs/LAUNCHER-RESEARCH.md](docs/LAUNCHER-RESEARCH.md). Design rules: [docs/DESIGN.md](docs/DESIGN.md).
 
@@ -78,10 +77,21 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### No sensitive permissions, so banking and UPI apps keep working (v2.73)
+v2.71's reel counter used an accessibility service, and with it switched on banking and UPI apps refused to open. LIFE.OS now leaves out **everything** that banking apps check for and that Google Play Protect blocks in sideloaded apps:
+- **Accessibility service**: the reel counter (and its Planner card) is removed.
+- **SMS** (READ_SMS, RECEIVE_SMS, SEND_SMS, MMS): Life Text and the separate Messages build are removed. Use your phone's own messages app.
+- **Notification access**: the notification list in Control Center, icon badges, previews in list home, music controls for other apps' music, and caller names read from Truecaller's notifications are removed. Android's own shade shows notifications; Control Center's card opens it. LIFE.OS's own music player still has full controls.
+- **Display over other apps**: the battery buddy over all apps and the caller screen over another phone app are removed. The caller clips still play when LIFE.OS is your phone app (that's a normal Android role, not an overlay).
+- **Device admin**: gesture lock, Lock + snake and the intruder photo are removed (so the camera permission is gone too). The Lock gesture and tile now open the dark standby screen.
+
+CI fails any build whose manifest contains any of these, plus app installs, VPN, screen capture, autofill and all-apps queries. What's left needs no special access beyond optional usage access, and LIFE.OS as your phone app (Android's own role).
+
+If you turned anything on before: **Settings → Accessibility → LIFE.OS Reel counter → Off**, and **App info → Display over other apps → Off**. Updating also removes them, since the app no longer declares them.
+
 ### Standard downloads install from a browser again (v2.72.1)
 v2.71 put the reel counter's accessibility service into every build, and Play Protect in India blocks browser installs of any app with one. The counter now ships only in **LifeOS-Launcher-Messages.apk** (with Life Text), so the standard and offline downloads install with Play Protect on, as before. The Planner's Reels card says so when the counter isn't in the build. CI now reads each manifest, not only its permission list, so this can't slip through again.
 
-To install the Messages build on the phone itself without a computer: Play Store → your profile picture → Play Protect → settings (gear) → turn off **Scan apps with Play Protect** → install the file → turn scanning back on. Or install it from a computer with `adb install -r LifeOS-Launcher-Messages.apk`.
 
 ### Rain wallpaper, rebuilt with twelve rules of real rain (v2.72)
 
@@ -564,7 +574,7 @@ Long-press the page dots (or Home menu → Pages) to see every home page as a pi
 ### Dock (v2.32.2)
 Dock icons are always centred as a group: one icon sits in the middle, two or three around it. Drag an app between icons and a gap opens where it will go; the others make room. Only dropping right onto an icon's centre (it lights up) makes a folder. A full dock says so instead of guessing.
 
-### Play Protect and the Messages build (v2.32.1)
+### Play Protect and the Messages build (v2.32.1, Messages build removed in v2.73)
 Google Play Protect in India blocks installing any app that declares SMS permissions (READ_SMS, RECEIVE_SMS) when it comes from a browser, messaging app or file manager, whatever the app does. So Life Text lives in its own file, **LifeOS-Launcher-Messages.apk**, and the normal downloads install without any warning, Play Protect on. To use Life Text, install the Messages build from a computer (USB install isn't covered by that check):
 
 ```
@@ -905,15 +915,11 @@ At a Glance · Clock · Watch face · Now playing · Month · Battery · any And
 | `ACCESS_NOTIFICATION_POLICY` | Off until you allow Do Not Disturb access | Do not disturb and silent-mode tiles in Control Center |
 | `WRITE_SETTINGS` | Off until you allow "Modify system settings" | Brightness slider, auto-brightness and auto-rotate tiles |
 | `ACCESS_HIDDEN_PROFILES` | Android 15+, only while LIFE.OS is your home app | Lists apps in **Private space** under their own drawer tab, with lock and unlock. They never appear in All, search or suggestions |
-| Notification access | Off until you allow it | Panel, badges, previews, media. Kept in memory only |
-| Device admin (force-lock only) | Off until you allow it | Gesture to lock the screen. Can't wipe or read anything; disable before uninstalling |
 | Bind widget | Asked per app | Placing other apps' widgets |
 
 | Motion sensor (no permission needed) | Only while a LIFE.OS live wallpaper is on screen | Tilt effects in the wallpaper. Nothing is stored |
 | `READ_PHONE_STATE`, `READ_CALL_LOG`, `ANSWER_PHONE_CALLS` | Off until you turn on the Caller screen | See that a call is ringing and its number, and answer or decline it from the caller screen. Call history isn't read; nothing is stored or sent |
 | `READ_CONTACTS` | Optional, asked with the Caller screen | Shows the caller's name. Only the ringing number is looked up |
-| `SYSTEM_ALERT_WINDOW` (Display over other apps) | Off until you allow it for the Caller screen | Android's only way for an app that isn't your phone app to open a screen when a call arrives. Used for that alone |
-| `READ_SMS`, `SEND_SMS`, `RECEIVE_SMS`, `RECEIVE_MMS`, `RECEIVE_WAP_PUSH`, `READ_PHONE_NUMBERS` | Life Text, granted by Android when you make it the default messages app | Show, sort and send your texts and receive picture messages; your own number tells group picture messages apart. Texts stay in Android's message store; nothing is uploaded |
 | `ACCESS_COARSE_LOCATION` | Only when you tap "Use my location" for weather | Sets your weather city once; no tracking, no background location |
 | `CALL_PHONE`, `WRITE_CALL_LOG`, `WRITE_CONTACTS` (plus phone, call log and contacts) | LIFE.OS Phone, granted by Android when you make LIFE.OS the default phone app | Place calls; show recents and mark missed calls seen; star favourites. Call history, contacts, notes and block rules stay on the phone; nothing is uploaded |
 

@@ -81,7 +81,7 @@ class NowPlaying(ctx: Context, private val filter: ((String) -> Boolean)? = null
         addView(bar, LayoutParams(-1, Theme.dpi(24))); me.khanamir.lifeos.ui.SwipeBack.exclude(bar)
         if (!compact) {
             val extra = LinearLayout(ctx).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            extra.addView(chip(if (me.khanamir.lifeos.data.Prefs.get(context).snakeButton == "lock") "Lock + snake" else "Snake") { me.khanamir.lifeos.standby.SnakeOnLock.button(context) })
+            extra.addView(chip("Snake") { me.khanamir.lifeos.standby.SnakeOnLock.button(context) })
             extra.addView(chip("Lyrics") { lyricsOn = !lyricsOn; loadLyrics(); bind() })
             extra.addView(chip("Open app") { mc?.packageName?.let { pk -> context.packageManager.getLaunchIntentForPackage(pk)?.let { context.startActivity(it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } } })
             addView(extra, LayoutParams(-1, -2))

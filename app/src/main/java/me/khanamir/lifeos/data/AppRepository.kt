@@ -125,7 +125,7 @@ class AppRepository private constructor(private val ctx: Context) {
             val serial = um.getSerialNumberForUser(user)
             val priv = user != me && isPrivate(user)
             for (info in la.getActivityList(null, user)) {
-                if (info.componentName.packageName == ctx.packageName && user == me && !info.componentName.className.endsWith(".phone.DialerActivity") && !info.componentName.className.endsWith(".sms.MessagesActivity")) continue   // Life Call and Life Text are listed like any app
+                if (info.componentName.packageName == ctx.packageName && user == me && !info.componentName.className.endsWith(".phone.DialerActivity")) continue   // Life Call is listed like any app
                 val key = "${info.componentName.flattenToString()}#$serial"
                 val orig = info.label?.toString() ?: info.componentName.packageName
                 val ai = info.applicationInfo

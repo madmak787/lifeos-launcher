@@ -60,7 +60,7 @@ object Tiles {
         Def("location", "Location", Glyphs.GLOBE, false), Def("airplane", "Airplane", Glyphs.ARROW, false), Def("hotspot", "Hotspot", Glyphs.SHARE, false),
         Def("ringer", "Sound", Glyphs.BELL, true), Def("autobright", "Auto bright", Glyphs.SUN, true), Def("nfc", "NFC", Glyphs.CELL, false),
         Def("battery", "Battery saver", Glyphs.BATTERY, false), Def("dark", "Dark theme", Glyphs.DISPLAY, false), Def("cast", "Cast", Glyphs.DISPLAY, false),
-        Def("voicenote", "Voice note", Glyphs.MIC, true), Def("snake", "Music snake", Glyphs.SWIPE, true), Def("play", "Play", Glyphs.PLAY, true), Def("pals", "Characters", Glyphs.HEART, true), Def("planner", "Planner", Glyphs.CHECK, true), Def("focus", "Focus", Glyphs.BOLT, true), Def("lock", "Lock screen", Glyphs.LOCK, true), Def("standby", "Standby", Glyphs.CLOCK, true),
+        Def("voicenote", "Voice note", Glyphs.MIC, true), Def("snake", "Music snake", Glyphs.SWIPE, true), Def("play", "Play", Glyphs.PLAY, true), Def("pals", "Characters", Glyphs.HEART, true), Def("planner", "Planner", Glyphs.CHECK, true), Def("focus", "Focus", Glyphs.BOLT, true), Def("lock", "Dark screen", Glyphs.LOCK, true), Def("standby", "Standby", Glyphs.CLOCK, true),
         Def("camera", "Camera", Glyphs.EYE_OFF, true), Def("alarm", "Alarms", Glyphs.ALARM, true), Def("timer", "Timer", Glyphs.CLOCK, true),
         Def("calc", "Calculator", Glyphs.CALC, true), Def("vault", "Vault", Glyphs.UNLOCK, true), Def("settings", "Settings", Glyphs.GEAR, true)
     )
@@ -72,7 +72,7 @@ object Tiles {
     /** Name that fits under a small tile's icon. */
     fun short(d: Def) = when (d.key) {
         "data" -> "Data"; "dnd" -> "DND"; "rotate" -> "Rotate"; "autobright" -> "Auto"; "battery" -> "Saver"; "dark" -> "Dark"
-        "voicenote" -> "Voice"; "snake" -> "Snake"; "pals" -> "Pals"; "lock" -> "Lock"; "calc" -> "Calc"; "settings" -> "Settings"; "ringer" -> "Sound"; else -> d.label
+        "voicenote" -> "Voice"; "snake" -> "Snake"; "pals" -> "Pals"; "lock" -> "Dark"; "calc" -> "Calc"; "settings" -> "Settings"; "ringer" -> "Sound"; else -> d.label
     }
 }
 
@@ -168,12 +168,12 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
 
         access.orientation = LinearLayout.VERTICAL; access.background = roundBg(p.surface, 24f)
         access.setPadding(Theme.dpi(20), Theme.dpi(18), Theme.dpi(20), Theme.dpi(18))
-        access.addView(TextView(ctx).apply { Theme.style(this, p.text1, 16f, Type.medium); text = "Turn on notification access" })
+        access.addView(TextView(ctx).apply { Theme.style(this, p.text1, 16f, Type.medium); text = "Notifications are in Android's shade" })
         access.addView(TextView(ctx).apply {
             Theme.style(this, p.text2, 14f); setLineSpacing(Theme.dp(3), 1f); setPadding(0, Theme.dpi(8), 0, Theme.dpi(14))
-            text = "To show notifications here with replies and buttons, counts on icons and media controls. They stay in memory on this phone and are never saved or sent."
+            text = "LIFE.OS doesn't read other apps' notifications, so Play Protect lets it install and banking and UPI apps keep working. Pull down from the top edge, or tap below, for Android's own notifications."
         })
-        access.addView(pill("Open settings", true) { openAccess() }, LinearLayout.LayoutParams(-2, Theme.dpi(44)))
+        access.addView(pill("Open notifications", true) { openAccess() }, LinearLayout.LayoutParams(-2, Theme.dpi(44)))
         col.addView(access, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Theme.dpi(16) })
 
         list.orientation = LinearLayout.VERTICAL
@@ -226,10 +226,11 @@ class NotificationPanel(ctx: Context, private val startSafely: (Intent) -> Unit,
     }
 
     private fun openAccess() {
-        val i = if (Build.VERSION.SDK_INT >= 30) Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
-            .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, SignalService.component(context).flattenToString())
-        else Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-        startSafely(i)
+        close()
+        try {
+            @Suppress("WrongConstant") val sbs = context.getSystemService("statusbar")
+            Class.forName("android.app.StatusBarManager").getMethod("expandNotificationsPanel").invoke(sbs)
+        } catch (_: Throwable) {}
     }
 
     fun open() {

@@ -12,14 +12,17 @@ Please open a private report through **Security → Report a vulnerability** on 
 | Fetch public news lists from dev.to, hn.algolia.com, api.github.com, lobste.rs and www.reddit.com, trends from trends.google.com and en.wikipedia.org, and job lists from remotive.com, remoteok.com, jobicy.com, himalayas.app and www.arbeitnow.com (standard build, feed only, HTTPS) | Fetch lists from any other host: the list code rejects every other host |
 | Media: show one browser tab you control (starts on YouTube), stream the radio station or song you pick, fetch station lists from radio-browser.info, songs from api.jamendo.com (with your key) and lyrics from lrclib.net or api.lrcmux.dev | Browse or play anything you didn't open; send your music history anywhere |
 | Load a story you tap: its images, and for linked articles the article's own page in an in-app view (HTTPS only, cookies off, no file access, cleared on close) | Load anything in the background, or keep cookies, storage or history from those pages |
-| Read notifications, **only** after you enable notification access | Read SMS, location, files, photos or the camera |
-| Caller screen, **only** after you turn it on and allow it: know a call is ringing and its number, answer or decline it, look up the caller's name in your contacts, and open its screen over other apps when a call arrives | Record calls, read your call history, read or keep your contact list, or send anything about calls anywhere: the number is used only to pick the name and clip, in memory |
+| Read your call log and contacts, place and answer calls, **only** when LIFE.OS is your phone app | Read notifications, SMS, files, photos or the camera |
+| Caller screen clips, **only** on LIFE.OS Phone's own call screen (no overlay) | Record calls, or send anything about calls anywhere: the number is used only to pick the name and clip, in memory |
 | Read app usage time, **only** after you enable usage access | See your screen or other apps' content: no accessibility service |
 | Ask Android to show the uninstall dialog | Uninstall anything without your confirmation |
 | Host widgets you choose, and offer its own Clock and Glance widgets to any home or lock screen | Read what other widgets show |
 | Draw a live wallpaper while it's on screen, reading the motion sensor only then (Pulse also uses the sound visualizer if you allowed "Real music bars") | Run the wallpaper, sensor or visualizer while the wallpaper isn't visible |
 | Run in the background only for what you turned on: the music player (while playing), hourly weather and speed updates (while those widgets are placed), job alerts and the weekly backup | Anything else in the background |
-| Lock the screen, and hear about wrong unlock attempts for the intruder photo, if you allow the optional device admin (force-lock and watch-login policies only) | Wipe the phone, change passwords, disable cameras or read data |
+| — | Accessibility service, notification access, SMS, display over other apps or device admin: none are declared, and CI fails any build that has them |
+
+## No sensitive access (v2.73)
+Banking and UPI apps refuse to run while a sideloaded app holds an accessibility service or can draw over other apps, and Play Protect blocks installing sideloaded apps that declare SMS, accessibility or notification-listener access. LIFE.OS declares none of these, nor device admin, app installs, VPN, screen capture, autofill or an all-apps query. CI reads each APK's manifest with `aapt2 dump xmltree` and fails the build if any appears.
 
 ## Verifying a download
 
@@ -46,7 +49,7 @@ Every future version is signed with the same certificate. If an update ever show
 - Releases are built only by `.github/workflows/build.yml` from a tagged commit; the signing key lives in repository secrets, never in the repository.
 - R8 minification is off so the shipped bytecode can be compared against this source.
 
-## Reel counter (v2.71)
+## Reel counter (v2.71, removed in v2.73)
 
 The Reel counter is an accessibility service you switch on yourself in Android's Accessibility settings. It is limited to short-video apps (Instagram, YouTube, Facebook, Snapchat, Moj, Josh, Mitron, TikTok) and listens only to scroll and screen-change events. From each scroll it takes the scrolling view's size and position number to tell a swipe to the next full-screen video; it reads no text, messages, names or images, performs no actions, and sends nothing anywhere. Counts per day and app stay in LIFE.OS's private settings (last 60 days). Turn it off in Accessibility settings at any time.
 
@@ -70,7 +73,7 @@ The AI live wallpaper listens through the microphone only while it's on screen, 
 recorded, saved or sent anywhere, and no camera is used by the wallpaper. "Voice detected", "Capturing face" and the
 REC timer it shows are on-screen effects only. Android shows its green microphone dot while it listens.
 
-## Intruder photo (v2.53)
+## Intruder photo (v2.53, removed in v2.73)
 Off unless you turn it on in Settings, Screen lock. It needs the camera permission and the device admin's
 watch-login policy, which tells LIFE.OS that a wrong PIN, pattern or password was entered (Android doesn't report
 failed fingerprint or face attempts). After a wrong attempt LIFE.OS opens an invisible screen over the lock screen
