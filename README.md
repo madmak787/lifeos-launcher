@@ -78,6 +78,18 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Rain wallpaper, rebuilt with twelve rules of real rain (v2.72)
+
+The Rain live wallpaper is now a rainy café street seen through a misted window:
+- **Overcast light**: a soft, shadowless night sky over lit buildings.
+- **Warm light inside**: the café window glows warm (about 2,400 K) with people at the counter, and spills onto the street.
+- **Wet cloth**: a heavy, darker red awning; **drip timing**: drops gather on its edge, grow, and fall about every 0.8 s.
+- **Backlit rain**: falling streaks show brightly only in front of the lamp, the café and the neon sign, faint elsewhere.
+- **Wet darkening** and **stretched reflections**: the street is dark with a sheen, and every light is smeared down it, shimmering.
+- **Puddles** that are flatter and darker, with **ripples** spreading where drops land, and **splash crowns** where they hit the street.
+- **Condensation**: mist over the glass that slowly comes back; **droplet trails**: running drops (steered by tilt) clear thin paths through it; **touch the home screen to wipe the glass** with your finger.
+- A flickering neon cup sign with steam (an original sign).
+
 ### Reel counter (v2.71)
 
 - **Counts the reels you scroll** in Instagram Reels, YouTube Shorts, Facebook, Snapchat, Moj, Josh, Mitron and TikTok: each swipe to the next full-screen video counts once (quick double swipes count once, going back doesn't count).

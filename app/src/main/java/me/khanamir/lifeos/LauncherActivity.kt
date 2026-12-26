@@ -1002,6 +1002,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "Rainy café wallpaper" to "Rain is now a café street through a misted window: neon reflections, puddle ripples, dripping awning. Touch to wipe the glass",
             "Reel counter" to "Counts reels you scroll in Instagram, YouTube Shorts and more, with a floating brain that gets tired; turn it on from Planner → Reels today",
             "Planner that changes with your day" to "A living meadow, koi pond, night sky, reef or village that grows as you finish things, habit tiles, levels, sleep and energy",
             "Themes change everything" to "Soft, Glass and Paper styles reshape every panel, card, sheet and text field; pick one in Settings → Look → Interface style",
@@ -1076,8 +1077,15 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         private fun overlayOpen() = drawer.isOpen || notif.isOpen || feed.isOpen || library.isOpen || media.isOpen || folderView?.isOpen == true || resizing != null ||
             Sheet.open.any { it.host === this } || Popup.current != null
 
+        private var wpTouchAt = 0L
         override fun dispatchTouchEvent(e: MotionEvent): Boolean {
             lastX = e.rawX; lastY = e.rawY
+            // Rain wallpaper: let the finger wipe the misted glass (a few times a second, only on the home screen).
+            if ((e.actionMasked == MotionEvent.ACTION_DOWN || e.actionMasked == MotionEvent.ACTION_MOVE) && prefs.wpMode == me.khanamir.lifeos.wallpaper.Scene.RAIN && !overlayOpen()) {
+                val now = android.os.SystemClock.uptimeMillis()
+                if (now - wpTouchAt > 40) { wpTouchAt = now
+                    try { android.app.WallpaperManager.getInstance(context).sendWallpaperCommand(windowToken, "lifeos.touch", e.rawX.toInt(), e.rawY.toInt(), 0, null) } catch (_: Exception) {} }
+            }
             if (drag.isArmed) {
                 when (e.actionMasked) {
                     MotionEvent.ACTION_MOVE -> if (drag.move(e.rawX, e.rawY)) return true

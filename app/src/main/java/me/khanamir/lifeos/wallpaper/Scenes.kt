@@ -27,6 +27,8 @@ class Input {
     var bands = FloatArray(48); var pulse = 0f; var playing = false
     // AI scene: voice level (0..1), whether someone's speaking, recent levels, and whether the microphone is live.
     var voice = 0f; var speaking = false; val voiceHist = FloatArray(48); var micLive = false
+    // Finger on the home screen (0..1 of the screen), for scenes you can touch (wiping the misted glass); -1 = none.
+    var touchX = -1f; var touchY = -1f; var touchAt = -10f
     var accent = 0xFF7AA7FF.toInt()
 }
 
@@ -53,7 +55,7 @@ abstract class Scene {
             PULSE -> "Moves with your music: a breathing orb, sound rays and ripples on every beat"
             AI -> "Looks like an assistant listening: reacts to voices around the phone and puts on a face scan. Uses the microphone; nothing is recorded or kept"
             MESH -> "Soft colour fields melting into each other, slowly changing palette"
-            RAIN -> "Rain on the window over blurred city lights; drops run the way you tilt"
+            RAIN -> "A rainy café street through a misted window: neon and lamp light on the wet street, puddle ripples, splash crowns, the awning dripping. Touch to wipe the glass; drops run the way you tilt"
             BLACKHOLE -> "A glowing disk whirling round a black hole, its far side bent over the top"
             DAYLIGHT -> "The sky follows your real time: dawn, bright day, golden dusk, starry night"
             FIREFLIES -> "A forest at dusk with fireflies drifting and blinking under the moon"
@@ -407,55 +409,175 @@ class Mesh : Scene() {
 
 /** Rain: drops on a window over soft, out-of-focus city lights. Running drops slide the way gravity pulls as you tilt. */
 class Rain : Scene() {
-    private val bk = 46
-    private val bx = FloatArray(bk); private val by = FloatArray(bk); private val bsz = FloatArray(bk); private val bc = IntArray(bk); private val bph = FloatArray(bk)
-    private val st = 170
-    private val sx = FloatArray(st); private val sy = FloatArray(st); private val ssz = FloatArray(st)
-    private val run = 9
-    private val rx = FloatArray(run); private val ry = FloatArray(run); private val rsz = FloatArray(run); private val rv = FloatArray(run)
-    private val tx = Array(run) { FloatArray(14) }; private val ty = Array(run) { FloatArray(14) }
+    /*
+     * A rainy café street seen through a misted window, built from twelve rules of real rain:
+     *  1 overcast light (soft, shadowless sky)      7 stretched reflections (lights smeared down the wet street)
+     *  2 wet darkening (the street goes dark, sheen)  8 condensation (mist on the glass; wipe it with a finger)
+     *  3 puddles (flat, darker, mirror-like)          9 droplet trails (running drops clear a path through the mist)
+     *  4 ripples (rings that spread and fade)        10 drip timing (the awning drips about every 0.8 s)
+     *  5 splash crowns (tiny crowns where drops hit) 11 wet cloth (the awning sags, darker, drops gather)
+     *  6 backlit rain (streaks show where lit)       12 warm light inside (the café glows ~2400 K)
+     * Tilt steers the running drops on the glass.
+     */
     private val rnd = Rnd(31)
     private var last = -1f
+    // Glass: still drops, running drops with trails
+    private val st = 110; private val sx = FloatArray(st); private val sy = FloatArray(st); private val ssz = FloatArray(st)
+    private val run = 8; private val rx = FloatArray(run); private val ry = FloatArray(run); private val rsz = FloatArray(run); private val rv = FloatArray(run)
+    // Condensation: a coarse grid of mist (1 = fully misted), cleared by drops and fingers, slowly returning
+    private val gw = 44; private val gh = 92; private val fog = FloatArray(gw * gh) { val k = it % gw; val j = it / gw; 0.86f + 0.14f * sin(k * 0.37f + j * 0.11f) * cos(j * 0.23f - k * 0.05f) }
+    // Falling rain
+    private val rn = 140; private val fx = FloatArray(rn); private val fy = FloatArray(rn); private val fs = FloatArray(rn)
+    // Ground hits: ripples in puddles and splash crowns on the street
+    private val hn = 24; private val hx = FloatArray(hn); private val hy = FloatArray(hn); private val ht = FloatArray(hn) { -9f }; private val hp = BooleanArray(hn); private var hk = 0
+    // Awning drips
+    private val dn = 7; private val dph = FloatArray(dn)
+    private val puddles = arrayOf(floatArrayOf(0.22f, 0.86f, 0.17f, 0.025f), floatArrayOf(0.62f, 0.92f, 0.22f, 0.03f), floatArrayOf(0.84f, 0.82f, 0.1f, 0.018f))
     init {
-        val warm = intArrayOf(0xFFFFB36B.toInt(), 0xFFFF7A59.toInt(), 0xFFFFD58A.toInt(), 0xFF7FB7FF.toInt(), 0xFFB48CFF.toInt(), 0xFFFF8FB8.toInt())
-        for (k in 0 until bk) { bx[k] = rnd.next(); by[k] = 0.25f + rnd.next() * 0.7f; bsz[k] = 0.03f + rnd.next() * 0.07f; bc[k] = warm[rnd.int(warm.size)]; bph[k] = rnd.next() * 6.28f }
-        for (k in 0 until st) { sx[k] = rnd.next(); sy[k] = rnd.next(); ssz[k] = 0.004f + rnd.next().pow(2.2f) * 0.018f }
-        for (k in 0 until run) reset(k, true)
+        for (k in 0 until st) { sx[k] = rnd.next(); sy[k] = rnd.next(); ssz[k] = 0.004f + rnd.next().pow(2.2f) * 0.016f }
+        for (k in 0 until run) resetRun(k, true)
+        for (k in 0 until rn) { fx[k] = rnd.next(); fy[k] = rnd.next(); fs[k] = 0.7f + rnd.next() * 0.6f }
+        for (k in 0 until dn) dph[k] = rnd.next()
     }
-    private fun reset(k: Int, anywhere: Boolean) {
-        rx[k] = rnd.next(); ry[k] = if (anywhere) rnd.next() else -0.05f; rsz[k] = 0.012f + rnd.next() * 0.012f; rv[k] = 0.02f + rnd.next() * 0.05f
-        for (q in 0 until 14) { tx[k][q] = rx[k]; ty[k][q] = ry[k] }
+    private fun resetRun(k: Int, anywhere: Boolean) { rx[k] = rnd.next(); ry[k] = if (anywhere) rnd.next() * 0.8f else -0.03f; rsz[k] = 0.011f + rnd.next() * 0.012f; rv[k] = 0.03f + rnd.next() * 0.06f }
+    private fun clearFog(x: Float, y: Float, r: Float) {
+        val cx = (x * gw).toInt(); val cy = (y * gh).toInt(); val rr = (r * gw).toInt().coerceAtLeast(1)
+        // Soft-edged: clear in the middle, thinning out towards the rim.
+        for (j in cy - rr..cy + rr) for (i in cx - rr..cx + rr) if (i in 0 until gw && j in 0 until gh) {
+            val d = sqrt(((i - cx) * (i - cx) + (j - cy) * (j - cy)).toFloat()) / (rr + 0.5f)
+            if (d <= 1f) fog[j * gw + i] = minOf(fog[j * gw + i], (d - 0.55f).coerceAtLeast(0f) / 0.45f) }
     }
+    private fun hit(x: Float, y: Float, puddle: Boolean, t: Float) { hx[hk] = x; hy[hk] = y; ht[hk] = t; hp[hk] = puddle; hk = (hk + 1) % hn }
+
     override fun draw(p: Pen, i: Input) {
-        val dt = if (last < 0) 0.033f else (i.t - last).coerceIn(0f, 0.1f); last = i.t
-        p.rect(0f, 0f, w, h, f.linearN(0f, 0f, 0f, h, intArrayOf(0xFF070A14.toInt(), 0xFF0E1426.toInt(), 0xFF1A1424.toInt()), floatArrayOf(0f, 0.6f, 1f)))
-        // City lights, blurred.
-        for (k in 0 until bk) {
-            val x = (bx[k] + i.tx * 0.02f) * w; val y = (by[k] + i.ty * 0.02f) * h; val r = bsz[k] * w * 1.6f
-            val a = 0.16f + 0.08f * sin(i.t * 0.4f + bph[k])
-            p.oval(x, y, r, r, f.radialN(x, y, r, intArrayOf(Col.alpha(bc[k], a), Col.alpha(bc[k], a * 0.8f), Col.alpha(bc[k], 0f)), floatArrayOf(0f, 0.6f, 1f), add = true))
-        }
-        // A cool haze over the glass.
-        p.rect(0f, 0f, w, h, f.linear(0f, 0f, 0f, h, 0x22202C44, 0x10101828))
-        // Still drops: lit from above, darker rim.
-        for (k in 0 until st) drop(p, sx[k] * w, sy[k] * h, ssz[k] * w)
-        // Running drops: gravity follows the tilt.
-        val gx = (-i.tx * 0.9f).coerceIn(-0.8f, 0.8f); val gy = 1f
-        for (k in 0 until run) {
-            rx[k] += gx * rv[k] * dt * 0.6f; ry[k] += gy * rv[k] * dt * (0.6f + 0.6f * sin(i.t * 2f + k).coerceAtLeast(0f))
-            for (q in 13 downTo 1) { tx[k][q] = tx[k][q - 1]; ty[k][q] = ty[k][q - 1] }
-            tx[k][0] = rx[k]; ty[k][0] = ry[k]
-            for (q in 1 until 14 step 2) {   // the wet trail it leaves
-                val a = (1f - q / 14f) * 0.18f
-                p.oval(tx[k][q] * w, ty[k][q] * h, rsz[k] * w * 0.35f, rsz[k] * w * 0.6f, f.solid(Col.alpha(0xFFB8C8E8.toInt(), a), add = true))
+        val t = i.t; val dt = if (last < 0) 0.033f else (t - last).coerceIn(0f, 0.1f); last = t
+        val horizon = h * 0.66f
+        // 1 Overcast light: a soft, even night sky; no sun, no hard shadows.
+        p.rect(0f, 0f, w, horizon, f.linearN(0f, 0f, 0f, horizon, intArrayOf(0xFF161B2A.toInt(), 0xFF262C3E.toInt(), 0xFF35344A.toInt()), floatArrayOf(0f, 0.6f, 1f)))
+        // Buildings, softly lit windows
+        for (k in 0 until 6) { val bl = w * (k / 6f) - w * 0.02f; val bt = h * (0.12f + 0.1f * ((k * 37) % 5) / 5f)
+            p.rect(bl, bt, bl + w / 6f + w * 0.03f, horizon, f.solid(Col.mix(0xFF1C2130.toInt(), 0xFF262B3B.toInt(), (k % 3) / 3f)))
+            for (q in 0 until 10) { val wx = bl + w * 0.025f + (q % 3) * w * 0.045f; val wy = bt + h * 0.03f + (q / 3) * h * 0.05f
+                if (wy < horizon - h * 0.22f && ((k * 13 + q * 7) % 5) < 2) p.rect(wx, wy, wx + w * 0.025f, wy + h * 0.02f, f.solid(0x66FFC27A)) } }
+        // 12 Warm light inside: the café window glows ~2400 K and spills onto the street.
+        val cl = w * 0.14f; val cr = w * 0.72f; val ct = horizon - h * 0.2f
+        p.rect(cl - w * 0.03f, ct - h * 0.05f, cr + w * 0.03f, horizon, f.solid(0xFF2A1E1C.toInt()))
+        p.rect(cl, ct, cr, horizon - h * 0.005f, f.linear(0f, ct, 0f, horizon, 0xFFFFB25A.toInt(), 0xFFE07B35.toInt()))
+        for (q in 0 until 3) p.rect(cl + w * 0.02f, ct + h * (0.04f + q * 0.045f), cr - w * 0.02f, ct + h * (0.045f + q * 0.045f), f.solid(0x553A1E10))
+        for (q in 0 until 2) { val px = cl + (cr - cl) * (0.3f + q * 0.35f) + sin(t * 0.3f + q) * w * 0.01f
+            p.oval(px, horizon - h * 0.06f, w * 0.035f, h * 0.05f, f.solid(0x993A2216.toInt())); p.oval(px, horizon - h * 0.12f, w * 0.022f, w * 0.022f, f.solid(0x993A2216.toInt())) }
+        p.oval((cl + cr) / 2, horizon, (cr - cl) * 0.9f, h * 0.12f, f.radial((cl + cr) / 2, horizon, (cr - cl) * 0.9f, 0x55FFA040, 0x00FFA040, add = true))
+        // Neon sign (an original moon-and-cup sign) with its glow
+        val nx = (cl + cr) / 2; val ny = ct - h * 0.085f; val nr = w * 0.05f
+        val flick = if (sin(t * 7.3f) > 0.97f) 0.5f else 1f
+        p.oval(nx, ny, nr * 3.2f, nr * 2.2f, f.radial(nx, ny, nr * 3.2f, Col.alpha(0xFFFF3B4A.toInt(), 0.35f * flick), 0x00FF3B4A, add = true))
+        // Neon cup: an outlined cup with a ring handle and three wavy wisps of steam (an original sign)
+        val neon = Col.alpha(0xFFFF4D5A.toInt(), flick)
+        p.rect(nx - nr * 0.8f, ny - nr * 0.2f, nx + nr * 0.5f, ny + nr * 0.8f, f.solid(neon))
+        p.rect(nx - nr * 0.66f, ny - nr * 0.2f, nx + nr * 0.36f, ny + nr * 0.66f, f.solid(0xFF2A1E1C.toInt()))
+        ring(p, nx + nr * 0.62f, ny + nr * 0.25f, nr * 0.28f, nr * 0.12f, neon)
+        p.rect(nx - nr * 1.0f, ny + nr * 0.9f, nx + nr * 0.7f, ny + nr * 1.02f, f.solid(neon))
+        for (q in 0..2) { val sx0 = nx - nr * 0.45f + q * nr * 0.35f
+            for (z in 0 until 6) { val y0 = ny - nr * 0.35f - z * nr * 0.14f; val xx = sx0 + sin(z * 1.2f + t * 2f + q) * nr * 0.08f
+                p.oval(xx, y0, nr * 0.05f, nr * 0.08f, f.solid(Col.alpha(neon, (1f - z / 6f) * flick))) } }
+        // 11 Wet cloth: the awning, heavy and dark, sagging between its scallops.
+        val al = cl - w * 0.06f; val ar = cr + w * 0.06f; val at = ct - h * 0.035f; val ab = ct + h * 0.012f
+        quad(p, al + w * 0.03f, at, ar - w * 0.03f, at, ar, ab, al, ab, f.linear(0f, at, 0f, ab, 0xFF8E1F27.toInt(), 0xFF6A141B.toInt()))
+        for (k in 0 until 7) { val sx0 = al + (ar - al) * k / 7f; val sw = (ar - al) / 7f
+            p.oval(sx0 + sw / 2, ab, sw / 2, h * 0.012f, f.solid(if (k % 2 == 0) 0xFF7A1820.toInt() else 0xFFE9E1D4.toInt().let { Col.shade(it, 0.62f) }))
+            p.rect(sx0, at + (ab - at) * 0.1f, sx0 + sw, ab, f.solid(if (k % 2 == 0) 0x00000000 else 0x30E9E1D4)) }
+        // Street lamp (right) with its light cone
+        val lx = w * 0.88f; val ly = h * 0.42f
+        p.rect(lx - w * 0.006f, ly, lx + w * 0.006f, horizon, f.solid(0xFF14161E.toInt()))
+        p.oval(lx, ly, w * 0.02f, w * 0.02f, f.solid(0xFFFFE2A8.toInt()))
+        p.oval(lx, ly, w * 0.22f, w * 0.22f, f.radial(lx, ly, w * 0.22f, 0x66FFD58A, 0x00FFD58A, add = true))
+        quad(p, lx - w * 0.02f, ly, lx + w * 0.02f, ly, lx + w * 0.16f, horizon, lx - w * 0.16f, horizon, f.linear(0f, ly, 0f, horizon, 0x30FFD58A, 0x08FFD58A, add = true))
+
+        // 2 Wet darkening: the street is dark, with a cool sheen.
+        p.rect(0f, horizon, w, h, f.linearN(0f, horizon, 0f, h, intArrayOf(0xFF0E1018.toInt(), 0xFF14182A.toInt(), 0xFF0A0C14.toInt()), floatArrayOf(0f, 0.5f, 1f)))
+        // 7 Stretched reflections: each light smeared downward on the wet street, shimmering.
+        fun refl(x: Float, wid: Float, col: Int, a: Float) { for (q in 0 until 5) { val yy = horizon + h * (0.02f + q * 0.05f); val sw = wid * (1f - q * 0.12f) * (0.9f + 0.1f * sin(t * 2f + q + x))
+            p.oval(x + sin(t * 1.3f + q) * w * 0.004f, yy, sw, h * 0.035f, f.radial(x, yy, sw, Col.alpha(col, a * (1f - q * 0.18f)), Col.alpha(col, 0f), add = true)) } }
+        refl((cl + cr) / 2, (cr - cl) * 0.5f, 0xFFFFA24A.toInt(), 0.35f)
+        refl(nx, nr * 1.6f, 0xFFFF3B4A.toInt(), 0.45f * flick)
+        refl(lx, w * 0.05f, 0xFFFFD58A.toInt(), 0.4f)
+        // 3 Puddles: flatter and darker, like mirrors; 4 ripples spread across them.
+        for (pd in puddles) { val px = pd[0] * w; val py = pd[1] * h; val prx = pd[2] * w; val pry = pd[3] * h
+            p.oval(px, py, prx, pry, f.solid(0xCC07080E.toInt()))
+            p.oval(px, py, prx * 0.8f, pry * 0.6f, f.radial(px, py, prx, 0x22FFB25A, 0x00FFB25A, add = true)) }
+        // Falling rain: 6 backlit, it shows brightly only in front of the lamp, the café and the neon.
+        val wind = -i.tx * 0.08f
+        for (k in 0 until rn) {
+            fy[k] += dt * 1.6f * fs[k]; fx[k] += dt * wind
+            val x = fx[k] * w; val y = fy[k] * h
+            if (fy[k] > 1f || y > horizon + (fy[k] * 37 % 1f) * (h - horizon)) {
+                // Hits the ground: a ripple if it lands in a puddle, a splash crown if on the street.
+                val gy = y.coerceAtMost(h); val inP = puddles.any { pd -> val dx = (x - pd[0] * w) / (pd[2] * w); val dy = (gy - pd[1] * h) / (pd[3] * h); dx * dx + dy * dy < 1f }
+                if (y > horizon && k % 3 == 0) hit(fx[k], gy / h, inP, t)
+                fy[k] = -rnd.next() * 0.2f; fx[k] = rnd.next(); continue
             }
-            drop(p, rx[k] * w, ry[k] * h, rsz[k] * w)
-            if (ry[k] > 1.06f || rx[k] < -0.05f || rx[k] > 1.05f) reset(k, false)
+            val lit = maxOf(glow(x, y, lx, ly, w * 0.3f), glow(x, y, (cl + cr) / 2, horizon - h * 0.1f, w * 0.38f), glow(x, y, nx, ny, nr * 3.5f))
+            val a = 0.06f + 0.5f * lit
+            val len = h * 0.028f * fs[k]
+            quad(p, x, y, x + w * 0.0018f, y, x + w * 0.0018f + wind * len, y + len, x + wind * len, y + len, f.solid(Col.alpha(if (lit > 0.3f) 0xFFFFE6C0.toInt() else 0xFFC8D4F0.toInt(), a)))
         }
+        // 4 ripples and 5 splash crowns
+        for (k in 0 until hn) { val age = t - ht[k]; if (age < 0f || age > 1.2f) continue
+            val x = hx[k] * w; val y = hy[k] * h
+            if (hp[k]) { val r = w * 0.004f + age * w * 0.05f; val a = (1f - age / 1.2f) * 0.5f
+                ring(p, x, y, r, r * 0.08f, Col.alpha(0xFFB8C8E8.toInt(), a), squash = 0.3f) }
+            else if (age < 0.35f) { val e = age / 0.35f
+                for (q in 0 until 7) { val ang = PI.toFloat() * (0.12f + 0.76f * q / 6f); val d = w * 0.018f * e
+                    p.oval(x + cos(ang) * d, y - sin(ang) * d * 1.2f + e * e * h * 0.012f, w * 0.0025f, w * 0.0025f, f.solid(Col.alpha(0xFFD8E2F5.toInt(), (1 - e) * 0.8f))) } } }
+        // 10 Drip timing: drops gather on the awning's edge, grow, and fall about every 0.8 s.
+        for (k in 0 until dn) {
+            val period = 0.8f + k * 0.13f; val ph = fract(t / period + dph[k])
+            val dx = al + (ar - al) * (k + 0.5f) / dn
+            if (ph < 0.6f) { val r = w * 0.004f * (0.4f + ph / 0.6f); p.oval(dx, ab + h * 0.012f + r, r * 0.85f, r * 1.1f, f.solid(0xCCDCE6F5.toInt())) }
+            else { val e = (ph - 0.6f) / 0.4f; val yy = ab + h * 0.012f + e * e * (horizon - ab)
+                p.oval(dx, yy, w * 0.0035f, w * 0.006f, f.solid(0xCCDCE6F5.toInt()))
+                if (e > 0.96f) hit(dx / w, horizon / h + 0.01f, false, t) }
+        }
+
+        // ---- The glass ----
+        // 8 Condensation: mist over the glass; clears where drops run or where you touch, then slowly returns.
+        if (i.touchX >= 0f && t - i.touchAt < 0.25f) clearFog(i.touchX, i.touchY, 0.09f)
+        for (q in fog.indices) fog[q] = (fog[q] + dt * 0.012f).coerceAtMost(1f)
+        // Drawn as runs of equal mist (5 levels) on whole pixels, so there are no seams and few shapes.
+        for (j in 0 until gh) {
+            val top = floor(j * h / gh); val bot = floor((j + 1) * h / gh)
+            // a little thicker towards the bottom of the pane, where mist gathers
+            val base = 0.17f + 0.08f * j / gh
+            var k = 0
+            while (k < gw) {
+                val lv = (fog[j * gw + k] * 4f + 0.5f).toInt()
+                var e = k + 1; while (e < gw && (fog[j * gw + e] * 4f + 0.5f).toInt() == lv) e++
+                if (lv > 0) p.rect(floor(k * w / gw), top, floor(e * w / gw), bot, f.solid(Col.alpha(0xFFC4CCDA.toInt(), base * lv / 4f)))
+                k = e
+            }
+        }
+        // Still drops (bigger and brighter on clear glass)
+        for (k in 0 until st) drop(p, sx[k] * w, sy[k] * h, ssz[k] * w)
+        // 9 Droplet trails: running drops follow the tilt and eat a clear path through the mist.
+        val gx = (-i.tx * 0.9f).coerceIn(-0.8f, 0.8f)
+        for (k in 0 until run) {
+            val surge = 0.5f + 0.9f * sin(t * 2.2f + k * 1.7f).coerceAtLeast(0f)
+            rx[k] += gx * rv[k] * dt * 0.6f; ry[k] += rv[k] * dt * surge
+            clearFog(rx[k], ry[k], 0.012f)
+            drop(p, rx[k] * w, ry[k] * h, rsz[k] * w)
+            if (ry[k] > 1.04f || rx[k] < -0.04f || rx[k] > 1.04f) resetRun(k, false)
+        }
+    }
+    private fun glow(x: Float, y: Float, cx: Float, cy: Float, r: Float): Float { val d = sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)) / r; return (1f - d).coerceIn(0f, 1f) }
+    /** A thin ring made of short segments (optionally squashed flat for puddles). */
+    private fun ring(p: Pen, cx: Float, cy: Float, r: Float, th: Float, col: Int, squash: Float = 1f) {
+        val n = 20; val fl = f.solid(col)
+        for (q in 0 until n) { val a0 = q * 2 * PI.toFloat() / n; val a1 = (q + 1) * 2 * PI.toFloat() / n
+            quad(p, cx + cos(a0) * r, cy + sin(a0) * r * squash, cx + cos(a1) * r, cy + sin(a1) * r * squash, cx + cos(a1) * (r - th), cy + sin(a1) * (r - th) * squash, cx + cos(a0) * (r - th), cy + sin(a0) * (r - th) * squash, fl) }
     }
     private fun drop(p: Pen, x: Float, y: Float, r: Float) {
-        p.oval(x, y + r * 0.08f, r, r * 1.12f, f.radialN(x, y - r * 0.4f, r * 1.4f, intArrayOf(0x55DCE6FF, 0x22233250, 0x66040610), floatArrayOf(0f, 0.55f, 1f)))
-        p.oval(x - r * 0.3f, y - r * 0.35f, r * 0.28f, r * 0.2f, f.solid(0x99FFFFFF.toInt(), add = true))
+        p.oval(x, y + r * 0.08f, r, r * 1.12f, f.radialN(x, y - r * 0.4f, r * 1.4f, intArrayOf(0x66DCE6FF, 0x22233250, 0x77040610), floatArrayOf(0f, 0.55f, 1f)))
+        p.oval(x - r * 0.3f, y - r * 0.35f, r * 0.28f, r * 0.2f, f.solid(0xAAFFFFFF.toInt(), add = true))
     }
 }
 

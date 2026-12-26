@@ -93,6 +93,15 @@ class LifeWallpaper : WallpaperService() {
         }
         override fun onWallpaperFlagsChanged(which: Int) { main.post { if (visible) start() } }
 
+        /** The home screen tells us where a finger is ("lifeos.touch"), or a tap: the Rain scene wipes its misted glass there. */
+        override fun onCommand(action: String?, x: Int, y: Int, z: Int, extras: android.os.Bundle?, resultRequested: Boolean): android.os.Bundle? {
+            if (action == "lifeos.touch" || action == android.app.WallpaperManager.COMMAND_TAP) {
+                val dm = resources.displayMetrics
+                inp.touchX = x / dm.widthPixels.toFloat(); inp.touchY = y / dm.heightPixels.toFloat(); inp.touchAt = inp.t
+            }
+            return null
+        }
+
         /** Is this showing on the lock screen? Android 14+ says so when the wallpaper is on one screen only;
          *  set on both, it's the lock screen while the phone is locked. */
         private fun lockShown(): Boolean {
