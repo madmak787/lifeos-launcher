@@ -81,7 +81,13 @@ class DialerActivity : Activity() {
     private var searching = false
     private var unseen = 0
     private var sims: List<Sims.Sim> = emptyList()
-    private var filter = 0   // recents: 0 all, 1 missed, 2 contacts, 3 unknown
+    private var filter = 0   // recents: 0 all, 1 missed, 2 contacts, 3 unknown, 4 to call back
+    // Recents for a chosen date (or span), read from the whole call log, not only what recents holds.
+    private var dateRange: CallHistory.Range? = null
+    private var dateLog: List<PhoneBook.Entry> = emptyList()
+    private var dateChip: TextView? = null
+    private var searchToken = 0
+    private var refreshChipsFn: () -> Unit = {}
     private var tone: ToneGenerator? = null
     /** LIFE.OS's soft key taps (Settings → Sounds → Keypad sound); the classic beeps are the other choice. */
     private var soft: me.khanamir.lifeos.sound.Tones.Keypad? = null
@@ -130,7 +136,7 @@ class DialerActivity : Activity() {
             else -> setTab(tab)
         }
         if (addMode) { setTab(TAB_RECENTS); setDock(true); numberV.text = ""; onNumberChanged() }
-        searchBox.hint = if (addMode) "Add call: search, or dial below" else "Search contacts and numbers"
+        searchBox.hint = if (addMode) "Add call: search, or dial below" else "Search contacts, numbers or a date"
     }
 
     override fun onResume() {
@@ -177,7 +183,8 @@ class DialerActivity : Activity() {
     private fun load() {
         PhoneBook.async({ PhoneBook.loadPeople(this); PhoneBook.loadLog(this); unseen = PhoneBook.unseenMissed(this) }) {
             if (isFinishing || isDestroyed) return@async
-            recentsAdapter.rebuild(); contactsAdapter.rebuild(); buildFavourites()
+            if (dateRange != null) setDate(dateRange) else recentsAdapter.rebuild()
+            contactsAdapter.rebuild(); buildFavourites()
             if (::numberV.isInitialized) onNumberChanged()
             if (searching) runSearch(searchBox.text.toString())
             for (k in 0 until tabBar.childCount) tabBar.getChildAt(k).invalidate()
@@ -195,7 +202,7 @@ class DialerActivity : Activity() {
         field.addView(object : View(this) { override fun onDraw(c: Canvas) { Glyphs.draw(c, Glyphs.SEARCH, width / 2f, height / 2f, Theme.dp(20), p.text2) } }, LinearLayout.LayoutParams(Theme.dpi(28), Theme.dpi(28)))
         titleV = TextView(this)   // kept for older call sites; the search box is the title now
         searchBox = EditText(this).apply {
-            Theme.style(this, p.text1, 16f); hint = "Search contacts and numbers"; setHintTextColor(p.text3); background = null
+            Theme.style(this, p.text1, 16f); hint = "Search contacts, numbers or a date"; setHintTextColor(p.text3); background = null
             setPadding(Theme.dpi(8), 0, Theme.dpi(8), 0); setSingleLine(); imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
             addTextChangedListener(object : TextWatcher { override fun afterTextChanged(s: Editable?) { val q = s?.toString().orEmpty(); showSearch(q.isNotBlank()); runSearch(q) }; override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}; override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {} })
         }
@@ -255,11 +262,20 @@ class DialerActivity : Activity() {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         home.addView(col, FrameLayout.LayoutParams(-1, -1))
         val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(Theme.dpi(16), 0, Theme.dpi(16), Theme.dpi(6)) }
-        fun refreshChips() { for (k in 0 until chips.childCount) (chips.getChildAt(k) as TextView).let { v -> val on = k == filter; v.setTextColor(if (on) p.onAccent else p.text1); v.background = roundBg(if (on) p.accent else p.surface2, 18f) } }
-        listOf("All", "Missed", "Contacts", "Unknown").forEachIndexed { k, n ->
-            chips.addView(TextView(this).apply { Theme.style(this, p.text1, 14f, Type.medium); text = n; gravity = Gravity.CENTER; setPadding(Theme.dpi(16), 0, Theme.dpi(16), 0)
-                setOnClickListener { filter = k; refreshChips(); recentsAdapter.rebuild() } }, LinearLayout.LayoutParams(-2, Theme.dpi(34)).apply { rightMargin = Theme.dpi(8) })
+        val ids = listOf(0 to "All", 1 to "Missed", 4 to "To call back", 2 to "Contacts", 3 to "Unknown")
+        fun paint(v: TextView, on: Boolean) { v.setTextColor(if (on) p.onAccent else p.text1); v.background = roundBg(if (on) p.accent else p.surface2, 18f) }
+        fun refreshChips() {
+            ids.forEachIndexed { k, (id, _) -> paint(chips.getChildAt(k) as TextView, id == filter) }
+            dateChip?.let { d -> val r = dateRange; d.text = if (r == null) "Date" else r.label + "  \u00D7"; paint(d, r != null) }
         }
+        ids.forEach { (id, n) ->
+            chips.addView(TextView(this).apply { Theme.style(this, p.text1, 14f, Type.medium); text = n; gravity = Gravity.CENTER; setPadding(Theme.dpi(16), 0, Theme.dpi(16), 0)
+                setOnClickListener { filter = id; refreshChips(); recentsAdapter.rebuild() } }, LinearLayout.LayoutParams(-2, Theme.dpi(34)).apply { rightMargin = Theme.dpi(8) })
+        }
+        dateChip = TextView(this).apply { Theme.style(this, p.text1, 14f, Type.medium); gravity = Gravity.CENTER; setPadding(Theme.dpi(16), 0, Theme.dpi(16), 0)
+            setOnClickListener { if (dateRange != null) { setDate(null); refreshChips() } else dateSheet { refreshChips() } } }
+        chips.addView(dateChip, LinearLayout.LayoutParams(-2, Theme.dpi(34)))
+        refreshChipsFn = ::refreshChips
         refreshChips()
         chipsScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(chips) }
         col.addView(chipsScroll)
@@ -354,6 +370,21 @@ class DialerActivity : Activity() {
 
     private fun runSearch(q: String) {
         val t = q.trim()
+        val token = ++searchToken
+        // A date ("23 dec", "23/12", "yesterday", "monday"): that day's calls, newest first.
+        CallHistory.parseDate(t)?.let { r ->
+            var found: List<PhoneBook.Entry> = emptyList()
+            PhoneBook.async({ found = PhoneBook.logBetween(this, r.from, r.to) }) {
+                if (token != searchToken || isFinishing) return@async
+                val head = Match(if (found.isEmpty()) "No calls on ${r.label}" else "${r.label}: ${found.sumOf { it.ids.size }} calls", "",
+                    if (found.isEmpty()) "Try another date, like 23 dec, 23/12 or monday" else "Show them in Recents", null, null, plain = true,
+                    action = if (found.isEmpty()) null else ({ searchBox.setText(""); setTab(TAB_RECENTS); setDate(r) }))
+                searchAdapter.set(listOf(head) + found.take(200).map { e ->
+                    Match(e.name ?: e.number.ifBlank { "Private number" }, e.number, callLine(e.type, e.date, e.duration, e.ids.size), e.photo, null, plain = true)
+                }, null)
+            }
+            return
+        }
         val digitsOnly = t.isNotEmpty() && t.all { it.isDigit() || it in "+ -()" }
         val people = if (t.isEmpty()) emptyList() else PhoneBook.search(t, false).map { Match(it.first.name, it.second.number, it.second.label, it.first.photo, it.first) }
         val qd = t.filter { it.isDigit() }
@@ -527,7 +558,6 @@ class DialerActivity : Activity() {
     private fun numberSheet(number: String, name: String?, entry: PhoneBook.Entry?) {
         val who = PhoneBook.lookup(this, number)
         val title = name ?: who?.name ?: number.ifBlank { "Private number" }
-        val hist = if (number.isBlank()) emptyList() else PhoneBook.history(this, number, 6)
         val sub = listOfNotNull(if (title != number) number else null, who?.label, if (Rules.isPromo(number)) "140 series · promotional" else null).joinToString(" · ")
         val s = Sheet(root).title(title, sub.ifEmpty { null })
         if (number.isBlank()) { s.note("The caller hid their number."); s.show(); return }
@@ -537,11 +567,70 @@ class DialerActivity : Activity() {
         if (who != null) s.item("Open in Contacts", glyph = Glyphs.EDIT) { Dial.openContact(this, who.id, who.lookup) } else s.item("Add to contacts", glyph = Glyphs.PLUS) { Dial.addContact(this, number) }
         if (entry != null && PhoneRole.has(this, Manifest.permission.WRITE_CALL_LOG)) s.item(if (entry.ids.size > 1) "Delete these ${entry.ids.size} calls" else "Delete from recents", danger = true) {
             PhoneBook.async({ PhoneBook.deleteLog(this, entry.ids) }) { load() } }
-        if (hist.isNotEmpty()) {
-            s.section("History")
-            hist.forEach { (type, date, dur) -> s.note(typeName(type) + " · " + When.full(date) + if (dur > 0) " · " + When.duration(dur) else "") }
-        }
+        // History is read in the background (it can be thousands of calls) and filled in when ready.
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        s.custom(box)
         s.show()
+        var hist: List<CallHistory.Call> = emptyList()
+        PhoneBook.async({ hist = PhoneBook.history(this, number) }) { if (!isFinishing) fillHistory(box, hist, title, number) }
+    }
+
+    /**
+     * A number's history: a summary, then every call by day with the time since the call before it, and for missed
+     * calls how long until it was returned. The first 15 show; the rest on request.
+     */
+    private fun fillHistory(box: LinearLayout, hist: List<CallHistory.Call>, title: String, number: String) {
+        box.removeAllViews()
+        val sum = CallHistory.summary(hist) ?: return
+        fun text(t: CharSequence, size: Float, color: Int, top: Int = 0, face: android.graphics.Typeface = Type.regular) = TextView(this).apply {
+            Theme.style(this, color, size, face); text = t; setLineSpacing(Theme.dp(3), 1f); setPadding(0, Theme.dpi(top), 0, 0)
+        }.also { box.addView(it) }
+        text("History", 13f, p.text3, 20, Type.medium)
+        val since = java.text.SimpleDateFormat(if (System.currentTimeMillis() - sum.first > 300 * 86_400_000L) "d MMM yyyy" else "d MMM", java.util.Locale.getDefault()).format(sum.first)
+        val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = roundBg(p.surface2, 16f); setPadding(Theme.dpi(16), Theme.dpi(12), Theme.dpi(16), Theme.dpi(14)) }
+        box.addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Theme.dpi(8) })
+        fun line(t: String, c: Int = p.text2, big: Boolean = false) = card.addView(TextView(this).apply { Theme.style(this, c, if (big) 16f else 13f, if (big) Type.medium else Type.regular); text = t; setPadding(0, Theme.dpi(if (big) 0 else 4), 0, 0) })
+        line("${sum.total} call" + (if (sum.total > 1) "s" else "") + " since $since", p.text1, big = true)
+        line(listOfNotNull(if (sum.incoming > 0) "${sum.incoming} in" else null, if (sum.outgoing > 0) "${sum.outgoing} out" else null, if (sum.missed > 0) "${sum.missed} missed" else null).joinToString(" · "))
+        if (sum.talk > 0) line("Talked " + When.duration(sum.talk) + (if (sum.total > 1) " · longest " + When.duration(sum.longest) + " · average " + When.duration(sum.average) else ""))
+        val rhythm = listOfNotNull(sum.usualGap?.let { "usually every " + CallHistory.gap(it) }, sum.usualTime?.let { "mostly $it" }).joinToString(" · ")
+        if (rhythm.isNotEmpty()) line(rhythm.replaceFirstChar { it.uppercase() })
+        line("Last call " + CallHistory.gap(System.currentTimeMillis() - sum.last) + " ago")
+        if (sum.unreturned > 0) line("${sum.unreturned} missed call" + (if (sum.unreturned > 1) "s" else "") + " not returned yet", p.accent)
+
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        box.addView(list)
+        fun rows(n: Int) {
+            list.removeAllViews()
+            var lastDay = ""
+            hist.take(n).forEachIndexed { i, c ->
+                val d = CallHistory.dayLabel(c.date)
+                if (d != lastDay) { list.addView(TextView(this).apply { Theme.style(this, p.text3, 13f, Type.medium); text = d; setPadding(0, Theme.dpi(16), 0, Theme.dpi(2)) }); lastDay = d }
+                val missed = CallHistory.isMissed(c)
+                list.addView(TextView(this).apply { Theme.style(this, if (missed) p.accent else p.text1, 15f); text = callLine(c.type, c.date, c.duration); setPadding(0, Theme.dpi(8), 0, 0) })
+                // Time since the call before it, and whether a missed call was returned.
+                val notes = ArrayList<String>()
+                hist.getOrNull(i + 1)?.let { prev -> notes.add(CallHistory.gap(c.date - prev.date) + " after the previous call") }
+                if (missed) notes.add(CallHistory.returnedAfter(hist, i)?.let { "returned " + CallHistory.gap(it) + " later" } ?: "not returned yet")
+                if (notes.isNotEmpty()) list.addView(TextView(this).apply { Theme.style(this, p.text3, 12f); text = notes.joinToString(" · "); setPadding(0, Theme.dpi(2), 0, 0) })
+            }
+            if (hist.size > n) list.addView(TextView(this).apply {
+                // In steps of 100, so a number with thousands of calls stays smooth.
+                Theme.style(this, p.accent, 14f, Type.medium); text = if (hist.size - n <= 100) "Show all ${hist.size} calls" else "Show 100 more (${hist.size - n} left)"; setPadding(0, Theme.dpi(16), 0, Theme.dpi(8))
+                setOnClickListener { rows(n + 100) }
+            })
+        }
+        rows(15)
+        box.addView(TextView(this).apply {
+            Theme.style(this, p.accent, 14f, Type.medium); text = "Copy history"; setPadding(0, Theme.dpi(12), 0, Theme.dpi(4))
+            setOnClickListener {
+                val txt = buildString {
+                    append(title); if (title != number) append(" (").append(number).append(")"); append('\n')
+                    hist.forEach { c -> append(When.full(c.date)).append(" · ").append(typeName(c.type)); if (c.duration > 0) append(" · ").append(When.duration(c.duration)); append('\n') }
+                }
+                try { getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("Call history", txt)); Snack.show(root, "History copied") } catch (_: Exception) {}
+            }
+        })
     }
 
     /** Items every number gets: message, WhatsApp, note, caller clip, SIM, copy, block. */
@@ -609,6 +698,51 @@ class DialerActivity : Activity() {
         s.show()
     }
 
+    /** Recents for a date span from the whole call log, or back to normal recents with null. */
+    private fun setDate(r: CallHistory.Range?) {
+        dateRange = r
+        if (r == null) { dateLog = emptyList(); recentsAdapter.rebuild(); return }
+        var l: List<PhoneBook.Entry> = emptyList()
+        PhoneBook.async({ l = PhoneBook.logBetween(this, r.from, r.to) }) { if (dateRange === r) { dateLog = l; recentsAdapter.rebuild(); recentsList.setSelection(0); refreshChipsFn() } }
+    }
+
+    private fun dateSheet(done: () -> Unit) {
+        val now = System.currentTimeMillis()
+        val s = Sheet(root).title("Calls on a date", "Tip: type a date in search too, like 23 dec, 23/12, yesterday or monday")
+        listOf("today", "yesterday", "this week", "last week", "this month", "last month").forEach { w ->
+            val r = CallHistory.parseDate(w, now)!!
+            s.item(r.label, glyph = Glyphs.CLOCK) { setDate(r); done() }
+        }
+        s.item("Pick a day", glyph = Glyphs.PLUS) { pickDay("Pick a day", now) { d -> setDate(CallHistory.day(d)); done() } }
+        s.item("Pick a range", "From one day to another", glyph = Glyphs.PLUS) {
+            pickDay("From", now - 7 * 86_400_000L) { a -> pickDay("To", maxOf(a, minOf(now, a + 6 * 86_400_000L))) { b -> setDate(CallHistory.span(a, b)); done() } }
+        }
+        s.show()
+    }
+
+    private fun pickDay(title: String, start: Long, then: (Long) -> Unit) {
+        val c = java.util.Calendar.getInstance().apply { timeInMillis = start }
+        android.app.DatePickerDialog(this, { _, y, m, d -> then(java.util.Calendar.getInstance().apply { set(y, m, d, 12, 0, 0) }.timeInMillis) },
+            c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH), c.get(java.util.Calendar.DAY_OF_MONTH)).apply {
+            datePicker.maxDate = System.currentTimeMillis(); setTitle(title); show()
+        }
+    }
+
+    /** Missed calls from numbers you haven't called (or talked to) since. [src] newest first. */
+    private fun toCallBack(src: List<PhoneBook.Entry>): Set<PhoneBook.Entry> {
+        val reached = HashSet<String>(); val out = HashSet<PhoneBook.Entry>()
+        for (e in src) {
+            val k = e.key.ifEmpty { e.number }; if (k.isEmpty()) continue
+            if (e.types.any { it == CallLog.Calls.OUTGOING_TYPE || it == CallLog.Calls.INCOMING_TYPE && e.duration > 0 }) { reached.add(k); continue }
+            if (e.missed && k !in reached && out.none { (it.key.ifEmpty { it.number }) == k }) out.add(e)
+        }
+        return out
+    }
+
+    /** "Incoming · 4:12 pm · 3m 2s", with "(3)" for grouped calls. */
+    private fun callLine(type: Int, date: Long, dur: Long, n: Int = 1): String =
+        typeName(type) + (if (n > 1) " ($n)" else "") + " · " + java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(date).lowercase() + if (dur > 0) " · " + When.duration(dur) else ""
+
     private fun typeName(t: Int) = when (t) {
         CallLog.Calls.INCOMING_TYPE -> "Incoming"; CallLog.Calls.OUTGOING_TYPE -> "Outgoing"; CallLog.Calls.MISSED_TYPE -> "Missed"
         CallLog.Calls.REJECTED_TYPE -> "Declined"; CallLog.Calls.BLOCKED_TYPE -> "Blocked"; CallLog.Calls.VOICEMAIL_TYPE -> "Voicemail"; CallLog.Calls.ANSWERED_EXTERNALLY_TYPE -> "Answered elsewhere"
@@ -622,7 +756,7 @@ class DialerActivity : Activity() {
     }
 
     // Adapters ------------------------------------------------------------------------------------------
-    class Match(val name: String, val number: String, val detail: String, val photo: String?, val person: PhoneBook.Person?)
+    class Match(val name: String, val number: String, val detail: String, val photo: String?, val person: PhoneBook.Person?, val plain: Boolean = false, val action: (() -> Unit)? = null)
 
     /** Keypad suggestions and search results. */
     inner class MatchAdapter : BaseAdapter() {
@@ -636,7 +770,12 @@ class DialerActivity : Activity() {
             val d = dialRow
             if (d != null && i == items.size) { v.bindSimple("Call $d", "Not in contacts", null, false) { Dial.call(this@DialerActivity, root, d) }; v.setOnClickListener { Dial.call(this@DialerActivity, root, d) }; return v }
             val m = items[i]
-            v.bindSimple(m.name, m.detail + if (m.detail.startsWith("Recent")) "" else " · " + m.number, m.photo, m.person != null) { Dial.call(this@DialerActivity, root, m.number, m.name) }
+            val act = m.action
+            if (m.number.isEmpty()) {
+                v.bindSimple(m.name, m.detail, null, false) { act?.invoke() }
+                v.setOnClickListener { act?.invoke() }; return v
+            }
+            v.bindSimple(m.name, m.detail + if (m.plain || m.detail.startsWith("Recent")) "" else " · " + m.number, m.photo, m.person != null) { Dial.call(this@DialerActivity, root, m.number, m.name) }
             v.setOnClickListener { if (m.person != null) personSheet(m.person) else numberSheet(m.number, m.name.takeIf { it != m.number }, null) }
             return v
         }
@@ -649,10 +788,20 @@ class DialerActivity : Activity() {
             rows.clear()
             var lastDay = ""
             val now = System.currentTimeMillis()
-            PhoneBook.log.filter { e -> when (filter) { 1 -> e.missed; 2 -> e.name != null; 3 -> e.name == null; else -> true } }.forEach { e ->
-                val d = When.day(e.date, now); if (d != lastDay) { rows.add(d); lastDay = d }; rows.add(e)
+            val range = dateRange
+            val src = if (range != null) dateLog else PhoneBook.log
+            val waiting = if (filter == 4) toCallBack(src) else emptySet()
+            val shown = src.filter { e -> when (filter) { 1 -> e.missed; 2 -> e.name != null; 3 -> e.name == null; 4 -> e in waiting; else -> true } }
+            if (range != null && shown.isNotEmpty()) {
+                val n = shown.sumOf { it.ids.size }; val missed = shown.filter { it.missed }.sumOf { it.ids.size }; val talk = shown.sumOf { it.duration }
+                rows.add("${range.label} · $n call" + (if (n > 1) "s" else "") + (if (missed > 0) " · $missed missed" else "") + (if (talk > 0) " · talked " + When.duration(talk) else ""))
             }
-            if (rows.isEmpty()) rows.add(if (!PhoneRole.has(this@DialerActivity, Manifest.permission.READ_CALL_LOG)) "Allow call history to see your recent calls" else if (filter == 0) "No calls yet" else "Nothing here")
+            shown.forEach { e ->
+                // Within a chosen date every day gets its own header; otherwise Today / Yesterday / This week / Earlier.
+                val d = if (range != null) CallHistory.dayLabel(e.date, now) else When.day(e.date, now)
+                if (d != lastDay) { rows.add(d); lastDay = d }; rows.add(e)
+            }
+            if (rows.isEmpty()) rows.add(if (!PhoneRole.has(this@DialerActivity, Manifest.permission.READ_CALL_LOG)) "Allow call history to see your recent calls" else if (dateRange != null) "No calls on ${dateRange?.label}" else if (filter == 4) "Nobody waiting for a call back" else if (filter == 0) "No calls yet" else "Nothing here")
             notifyDataSetChanged()
         }
         override fun getCount() = rows.size

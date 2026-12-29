@@ -77,6 +77,13 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Call history by date, and time between calls (v2.74)
+In Life Call:
+- **Search by date**: type a date in search, like `23 dec`, `23/12`, `23-12-2025`, `yesterday`, `monday`, `this week`, `last month` or `december`. That day's calls show, with a row that opens them in Recents.
+- **Date chip** in Recents: Today, Yesterday, This week, Last week, This month, Last month, any day, or a range from one day to another. It reads the whole call log, not only recent calls, and shows a summary: calls, missed, talk time. Tap the chip again to clear it.
+- **To call back** chip: missed calls from people you haven't called or talked to since.
+- **A number's history** now lists every call by day, each with the **time since the call before it** ("2 h 14 min after the previous call"), and for missed calls **how long until you returned it**, or "not returned yet". Above the list, a summary: total calls since the first one, in, out and missed, total, longest and average talk time, how often you usually talk and at what time of day, how long since the last call, and missed calls still waiting. Shows 15 calls, then 100 more at a time. **Copy history** copies it as text.
+
 ### No sensitive permissions, so banking and UPI apps keep working (v2.73)
 v2.71's reel counter used an accessibility service, and with it switched on banking and UPI apps refused to open. LIFE.OS now leaves out **everything** that banking apps check for and that Google Play Protect blocks in sideloaded apps:
 - **Accessibility service**: the reel counter (and its Planner card) is removed.

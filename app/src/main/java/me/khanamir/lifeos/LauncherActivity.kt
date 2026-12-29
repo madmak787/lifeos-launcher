@@ -991,6 +991,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "Calls by date" to "Search calls by date (23 dec, yesterday, monday), a Date and a To call back filter, and time between calls in each number's history",
             "Banking apps work again" to "Removed everything banking apps and Play Protect object to: reel counter, Life Text, notification reading, overlays, gesture lock and intruder photo",
             "Installs from a browser again" to "The reel counter moved to the Messages build, so the standard download isn't blocked by Play Protect",
             "Rainy café wallpaper" to "Rain is now a café street through a misted window: neon reflections, puddle ripples, dripping awning. Touch to wipe the glass",

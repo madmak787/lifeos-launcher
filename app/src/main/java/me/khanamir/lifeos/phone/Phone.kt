@@ -437,13 +437,19 @@ object PhoneBook {
         }.also { people = it }
     }
 
-    fun loadLog(ctx: Context, limit: Int = 800): List<Entry> {
+    fun loadLog(ctx: Context, limit: Int = 800): List<Entry> { val out = queryLog(ctx, limit, null, null); log = out; return out }
+
+    /** Calls in [from, to), grouped like recents. For searching by date beyond what recents holds. */
+    fun logBetween(ctx: Context, from: Long, to: Long): List<Entry> =
+        queryLog(ctx, 3000, CallLog.Calls.DATE + " >= ? AND " + CallLog.Calls.DATE + " < ?", arrayOf("$from", "$to"))
+
+    private fun queryLog(ctx: Context, limit: Int, sel: String?, args: Array<String>?): List<Entry> {
         if (!PhoneRole.has(ctx, Manifest.permission.READ_CALL_LOG)) return emptyList()
         val out = ArrayList<Entry>()
         try {
             ctx.contentResolver.query(CallLog.Calls.CONTENT_URI.buildUpon().appendQueryParameter(CallLog.Calls.LIMIT_PARAM_KEY, "$limit").build(),
                 arrayOf(CallLog.Calls._ID, CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.TYPE, CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls.PHONE_ACCOUNT_ID, CallLog.Calls.CACHED_PHOTO_URI, CallLog.Calls.CACHED_NUMBER_LABEL, CallLog.Calls.CACHED_NUMBER_TYPE),
-                null, null, CallLog.Calls.DATE + " DESC")?.use { c ->
+                sel, args, CallLog.Calls.DATE + " DESC")?.use { c ->
                 while (c.moveToNext()) {
                     val num = c.getString(1) ?: ""; val type = c.getInt(3); val date = c.getLong(4)
                     val prev = out.lastOrNull()
@@ -456,18 +462,20 @@ object PhoneBook {
         } catch (e: Exception) { Diag.caught("call log", e) }
         // Names the call log hasn't cached yet.
         out.filter { it.name == null }.forEach { e -> lookup(ctx, e.number)?.let { e.name = it.name; e.photo = it.photo; e.label = it.label } }
-        log = out; return out
+        return out
     }
 
-    fun history(ctx: Context, number: String, max: Int = 20): List<Triple<Int, Long, Long>> {
+    /** Every call with this number (newest first), looking through the last 5,000 calls. */
+    fun history(ctx: Context, number: String, max: Int = 2000): List<CallHistory.Call> {
         if (!PhoneRole.has(ctx, Manifest.permission.READ_CALL_LOG)) return emptyList()
         val k = CallLooks.key(number)
-        val out = ArrayList<Triple<Int, Long, Long>>()
+        val out = ArrayList<CallHistory.Call>()
         try {
-            ctx.contentResolver.query(CallLog.Calls.CONTENT_URI, arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.TYPE, CallLog.Calls.DATE, CallLog.Calls.DURATION), null, null, CallLog.Calls.DATE + " DESC LIMIT 600")?.use { c ->
-                while (c.moveToNext() && out.size < max) if (CallLooks.key(c.getString(0)) == k) out.add(Triple(c.getInt(1), c.getLong(2), c.getLong(3)))
+            ctx.contentResolver.query(CallLog.Calls.CONTENT_URI.buildUpon().appendQueryParameter(CallLog.Calls.LIMIT_PARAM_KEY, "5000").build(),
+                arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.TYPE, CallLog.Calls.DATE, CallLog.Calls.DURATION), null, null, CallLog.Calls.DATE + " DESC")?.use { c ->
+                while (c.moveToNext() && out.size < max) if (CallLooks.key(c.getString(0) ?: "") == k) out.add(CallHistory.Call(c.getInt(1), c.getLong(2), c.getLong(3)))
             }
-        } catch (e: Exception) {}
+        } catch (e: Exception) { Diag.caught("number history", e) }
         return out
     }
 
