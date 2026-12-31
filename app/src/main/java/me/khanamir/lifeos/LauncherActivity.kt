@@ -174,6 +174,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         val saved = LayoutStore.load(this)
         layout = if (saved != null && prefs.layoutVersion >= LAYOUT_VERSION) saved
                  else defaultLayout(saved?.dock).also { LayoutStore.save(this, it); prefs.layoutVersion = LAYOUT_VERSION }
+        pinned = layout.shortcuts()
         buildHome()
 
         repo.addListener(appsChanged)
@@ -218,7 +219,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         super.onResume(); resumed = true; idleArm()
         if (prefs.rev != rev) { recreate(); return }
         applyRotation(); lastOrientation = resources.configuration.orientation
-        repo.reloadAsync()
+        repo.reloadAsync(); placePins()
         // Morning greeting, night journal or weekly review: at most one, at most once a day.
         if (me.khanamir.lifeos.Rescue.safe(this)) root.postDelayed({ if (resumed) Snack.show(root, "Safe mode: widgets and extras are paused", "Exit") { me.khanamir.lifeos.Rescue.setSafe(this, false); recreate() } }, 600)
         else root.postDelayed({ if (resumed && !drawer.isOpen && !notif.isOpen && !feed.isOpen && !library.isOpen && !media.isOpen) try { me.khanamir.lifeos.widgets.Moments.check(root) { m -> Focus.start(prefs, m) } } catch (e: Exception) { me.khanamir.lifeos.data.Diag.caught("moments", e) } }, 700)
@@ -369,7 +370,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
             "com.android.settings", "com.android.vending", "com.google.android.apps.photos", "com.vivo.gallery")
         var x = 0
         for (pkg in extras) { if (x >= c) break; repo.findByPackage(pkg)?.let { if (p0.none { i -> i.app == it.key }) { p0.add(Item.app(it.key, x, r - 1)); x++ } } }
-        val dock = keepDock?.filter { it.type == Item.TYPE_APP || it.type == Item.TYPE_FOLDER }?.toMutableList() ?: mutableListOf<Item>().also { d ->
+        val dock = keepDock?.filter { it.type == Item.TYPE_APP || it.type == Item.TYPE_FOLDER || it.type == Item.TYPE_SHORTCUT }?.toMutableList() ?: mutableListOf<Item>().also { d ->
             val intents = listOf(Intent(Intent.ACTION_DIAL), Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING),
                 Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")), Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA),
                 Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_GALLERY))
@@ -383,6 +384,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
     private fun buildHome() {
         icons.clear(); homeBox.removeAllViews(); listHome = null; statusStrip = null; indicator = null
         layout.prune { repo.find(it) != null }
+        layout.pruneShortcuts { me.khanamir.lifeos.home.Pins.find(this, it).gone }
         if (prefs.statusBar == 1) {
             statusStrip = StatusStrip(this, { expandShade() }, { s -> openLive(s) }).apply { setPadding(Theme.dpi(prefs.statusMargin), 0, Theme.dpi(prefs.statusMargin), 0) }
             homeBox.addView(statusStrip, LinearLayout.LayoutParams(-1, Theme.dpi(prefs.statusHeight.coerceIn(24, 48))))
@@ -453,6 +455,10 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
     private fun itemView(item: Item, source: DragSource, dockLabel: Boolean = true): View? = when (item.type) {
         Item.TYPE_APP -> repo.find(item.app)?.let { e -> AppIconView(this, e, item, this, source, showLabel = prefs.labels && dockLabel).also { icons.add(it) } }
         Item.TYPE_FOLDER -> FolderIconView(this, item, this, source).also { icons.add(it) }
+        Item.TYPE_SHORTCUT -> me.khanamir.lifeos.data.ShortcutKey.parse(item.kind)?.let { k ->
+            me.khanamir.lifeos.home.ShortcutIconView(this, item, me.khanamir.lifeos.home.Pins.find(this, k).info, k, prefs.labels && dockLabel,
+                { v -> openShortcut(k, item.title, v) }) { v -> itemLongPress(v, item, null, source) }
+        }
         // A widget that fails to build shows a quiet placeholder instead of taking the whole home screen down.
         Item.TYPE_WIDGET -> if (me.khanamir.lifeos.Rescue.safe(this)) me.khanamir.lifeos.widgets.PausedWidget(this, this, item, "Paused in safe mode")
             else try { WidgetCatalog.find(item.kind)?.make?.invoke(this, this, item) } catch (e: Throwable) { me.khanamir.lifeos.data.Diag.caught("widget ${item.kind}", e); me.khanamir.lifeos.widgets.PausedWidget(this, this, item, "Couldn't start this widget") }
@@ -464,7 +470,30 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         else -> null
     }
 
-    override fun commit() { LayoutStore.save(this, layout); buildHome() }
+    override fun commit() {
+        LayoutStore.save(this, layout)
+        val now = layout.shortcuts()
+        if (now != pinned) { me.khanamir.lifeos.home.Pins.release(this, pinned - now, now); pinned = now }
+        buildHome()
+    }
+
+    // Pinned shortcuts (websites from Chrome, chats, contacts) ---------------------------------
+    private var pinned: Set<me.khanamir.lifeos.data.ShortcutKey> = emptySet()
+    /** Puts shortcuts you accepted in another app on the home screen. */
+    private fun placePins() {
+        val have = layout.shortcuts().map { it.toString() }.toSet()
+        val add = me.khanamir.lifeos.home.Pins.take(this).distinctBy { it.kind }.filter { it.kind !in have }
+        if (add.isEmpty()) return
+        var page = pager.current.coerceIn(0, (layout.pages.size - 1).coerceAtLeast(0))
+        add.forEach { page = layout.place(it, page, cols, rows) }
+        commit()
+        if (prefs.homeMode == 0) pager.post { pager.snapTo(page) }
+    }
+    private fun openShortcut(k: me.khanamir.lifeos.data.ShortcutKey, title: String, v: View) {
+        val go = { me.khanamir.lifeos.home.Pins.start(this, k, v.screenRect())?.let { Snack.show(root, it) }; Unit }
+        // An app that asks for unlock also asks when opened through its shortcut.
+        if (repo.findByPackage(k.pkg)?.key?.let { it in prefs.lockedApps } == true) authenticate("Open $title", go) else go()
+    }
 
     override fun addPage(): Int { layout.pages.add(mutableListOf()); commit(); return layout.pages.size - 1 }
 
@@ -586,6 +615,10 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
                     pop.row("Widget settings", Glyphs.GEAR) { try { widgetHost.startAppWidgetConfigureActivityForResult(this, item.widgetId, 0, REQ_RECONFIG, null) } catch (_: Exception) {} }
                 }
                 if (!locked) pop.action(Glyphs.TRASH, "Remove widget", true) { removeItem(item) }
+            }
+            item?.type == Item.TYPE_SHORTCUT -> {
+                me.khanamir.lifeos.data.ShortcutKey.parse(item.kind)?.let { repo.findByPackage(it.pkg) }?.let { e -> pop.row("${e.label} info", Glyphs.INFO) { repo.openInfo(e) } }
+                if (!locked) pop.action(Glyphs.TRASH, "Remove shortcut", true) { removeItem(item) }
             }
             entry != null -> {
                 pop.action(Glyphs.INFO, "App info") { repo.openInfo(entry) }
@@ -991,6 +1024,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         if (first) return
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
+            "Add websites and shortcuts to home" to "Chrome's Install app and Add to Home screen now work with LIFE.OS, and so do shortcuts from other apps, like chats and contacts",
             "Calls by date" to "Search calls by date (23 dec, yesterday, monday), a Date and a To call back filter, and time between calls in each number's history",
             "Banking apps work again" to "Removed everything banking apps and Play Protect object to: reel counter, Life Text, notification reading, overlays, gesture lock and intruder photo",
             "Installs from a browser again" to "The reel counter moved to the Messages build, so the standard download isn't blocked by Play Protect",

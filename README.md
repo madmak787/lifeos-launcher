@@ -77,6 +77,13 @@ Editing in grid mode:
 - **Organise into folders**: one tap groups apps not yet on your home screen into category folders on a new page (with undo).
 - Optional: add newly installed apps to home automatically.
 
+### Install websites and add shortcuts from other apps (v2.75)
+- **Chrome's "Install app" and "Add to Home screen" now work.** Android tells apps whether the home screen accepts new icons, and LIFE.OS never said yes, so Chrome left both out of its menu.
+- Any app can now offer an icon: a website, a chat, a contact, a file. A small sheet shows the icon and name, and **nothing is added until you tap Add**.
+- The icon goes to the first free spot on your grid home. Drag it anywhere, including the dock; long-press to remove it. It can't go into a folder.
+- Installed web apps are listed in the app drawer like any app. If you require unlock for an app, its shortcuts ask too.
+- No new permission: this is Android's own home-screen feature.
+
 ### Call history by date, and time between calls (v2.74)
 In Life Call:
 - **Search by date**: type a date in search, like `23 dec`, `23/12`, `23-12-2025`, `yesterday`, `monday`, `this week`, `last month` or `december`. That day's calls show, with a row that opens them in Recents.

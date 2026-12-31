@@ -129,6 +129,22 @@
             </intent-filter>
         </activity>
 
+        <!-- "Add to home screen?" sheet. Android shows it when an app (Chrome, a chat app) asks to pin a shortcut, and only
+             then tells apps this home screen accepts them. Nothing is added until you tap Add. No permission needed. -->
+        <activity
+            android:name=".home.PinActivity"
+            android:exported="true"
+            android:label="Add to home screen"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode"
+            android:theme="@style/Theme.LifeOS.Pin">
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name=".SettingsActivity"
             android:exported="false"

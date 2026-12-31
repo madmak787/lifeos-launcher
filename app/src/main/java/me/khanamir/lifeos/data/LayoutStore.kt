@@ -4,15 +4,28 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** One thing on the home screen or in the dock: an app, a folder, a built-in widget or an Android widget. */
+/** A shortcut another app pinned: its package, the profile's serial number and the app's own id for it. */
+data class ShortcutKey(val pkg: String, val serial: Long, val id: String) {
+    override fun toString() = "$pkg|$serial|$id"
+    companion object {
+        /** The id comes last and may itself contain "|". */
+        fun parse(s: String?): ShortcutKey? {
+            val p = s?.split("|", limit = 3) ?: return null
+            if (p.size != 3 || p[0].isBlank() || p[2].isEmpty()) return null
+            return ShortcutKey(p[0], p[1].toLongOrNull() ?: return null, p[2])
+        }
+    }
+}
+
+/** One thing on the home screen or in the dock: an app, a folder, a pinned shortcut, a built-in widget or an Android widget. */
 class Item(
     val id: Long,
     var type: String,
     var x: Int, var y: Int, var w: Int, var h: Int,
     var app: String? = null,              // app key
-    var kind: String? = null,             // built-in widget kind
+    var kind: String? = null,             // built-in widget kind, or a pinned shortcut's ShortcutKey
     var widgetId: Int = -1,               // Android AppWidget id
-    var title: String = "",               // folder name
+    var title: String = "",               // folder or shortcut name
     val children: MutableList<String> = mutableListOf(), // folder contents (app keys)
     var cover: Boolean = false            // folder shown as its first app: tap opens it, swipe up opens the folder
 ) {
@@ -20,11 +33,12 @@ class Item(
         put("id", id); put("type", type); put("x", x); put("y", y); put("w", w); put("h", h)
         app?.let { put("app", it) }; kind?.let { put("kind", it) }; put("wid", widgetId)
         if (type == TYPE_FOLDER) { put("title", title); put("children", JSONArray(children)); put("cover", cover) }
+        if (type == TYPE_SHORTCUT) put("title", title)
     }
     fun overlaps(ox: Int, oy: Int, ow: Int, oh: Int) = ox < x + w && ox + ow > x && oy < y + h && oy + oh > y
 
     companion object {
-        const val TYPE_APP = "app"; const val TYPE_WIDGET = "widget"; const val TYPE_HOSTED = "hosted"; const val TYPE_FOLDER = "folder"
+        const val TYPE_APP = "app"; const val TYPE_WIDGET = "widget"; const val TYPE_HOSTED = "hosted"; const val TYPE_FOLDER = "folder"; const val TYPE_SHORTCUT = "shortcut"
         fun fromJson(o: JSONObject): Item {
             val ch = o.optJSONArray("children")
             return Item(
@@ -61,6 +75,24 @@ class Layout(val pages: MutableList<MutableList<Item>>, val dock: MutableList<It
     }
 
     fun itemAt(page: Int, x: Int, y: Int, ignore: Item? = null) = pages.getOrNull(page)?.firstOrNull { it !== ignore && it.overlaps(x, y, 1, 1) }
+
+    /** Pinned shortcuts on any page or in the dock. */
+    fun shortcuts(): Set<ShortcutKey> = all().filter { it.type == Item.TYPE_SHORTCUT }.mapNotNull { ShortcutKey.parse(it.kind) }.toSet()
+
+    /** Removes pinned shortcuts that no longer exist. */
+    fun pruneShortcuts(gone: (ShortcutKey) -> Boolean) {
+        (pages + listOf(dock)).forEach { l -> l.removeAll { i -> i.type == Item.TYPE_SHORTCUT && (ShortcutKey.parse(i.kind)?.let(gone) ?: true) } }
+        dock.forEachIndexed { idx, i -> i.x = idx }
+    }
+
+    /** Puts [item] in the first free cell from page [start] on, then earlier pages, or on a new page. Returns the page. */
+    fun place(item: Item, start: Int, cols: Int, rows: Int): Int {
+        for (p in (start.coerceAtLeast(0) until pages.size) + (0 until start.coerceIn(0, pages.size))) {
+            val sp = findSpace(p, item.w, item.h, cols, rows) ?: continue
+            item.x = sp.first; item.y = sp.second; pages[p].add(item); return p
+        }
+        item.x = 0; item.y = 0; pages.add(mutableListOf(item)); return pages.size - 1
+    }
 
     fun remove(item: Item) { pages.forEach { it.remove(item) }; dock.remove(item) }
 

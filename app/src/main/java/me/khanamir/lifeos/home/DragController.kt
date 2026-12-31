@@ -136,7 +136,8 @@ class DragController(private val ctx: Context, private val host: DragHost) {
             val n = order.size - (if (own >= 0) 1 else 0)
             val full = own < 0 && n >= host.dock.slots
             val (m, ins) = host.dock.target(rawX - dockR.left, n)
-            val folder = a.item?.type == Item.TYPE_FOLDER   // a folder can't go into another folder
+            // a folder can't go into another folder, and pinned shortcuts don't go into folders
+            val folder = a.item?.type == Item.TYPE_FOLDER || a.item?.type == Item.TYPE_SHORTCUT || order.filter { it !== a.item }.getOrNull(m)?.type == Item.TYPE_SHORTCUT
             when {
                 m >= 0 && !folder -> host.dock.hint(m, -1, own)             // onto an icon: folder
                 full -> host.dock.hint(-1, -1, own)                         // a full dock only takes folder drops
@@ -163,7 +164,7 @@ class DragController(private val ctx: Context, private val host: DragHost) {
             val (cx, cy) = page.cellAt(rawX - pr.left, rawY - pr.top)
             val x = (cx - (w - 1) / 2).coerceIn(0, host.cols - w); val y = (cy - (h - 1) / 2).coerceIn(0, host.rows - h)
             val under = host.layout.itemAt(page.page, cx, cy, ignore = a.item)
-            val merge = w == 1 && h == 1 && under != null && (under.type == Item.TYPE_APP || under.type == Item.TYPE_FOLDER) && a.item?.type != Item.TYPE_FOLDER && nearCentre(page, under, rawX - pr.left, rawY - pr.top)
+            val merge = w == 1 && h == 1 && under != null && (under.type == Item.TYPE_APP || under.type == Item.TYPE_FOLDER) && a.item?.type != Item.TYPE_FOLDER && a.item?.type != Item.TYPE_SHORTCUT && nearCentre(page, under, rawX - pr.left, rawY - pr.top)
             page.hintOk = merge || host.layout.fits(page.page, x, y, w, h, host.cols, host.rows, ignore = a.item)
             page.hint = if (merge) intArrayOf(under!!.x, under.y, 1, 1) else intArrayOf(x, y, w, h)
         }
@@ -225,7 +226,7 @@ class DragController(private val ctx: Context, private val host: DragHost) {
             if (own >= 0) order.removeAt(own)
             val (m, ins) = host.dock.target(rawX - dockR.left, order.size)
             val target = order.getOrNull(m)
-            if (target != null && moving.type != Item.TYPE_FOLDER) {
+            if (target != null && moving.type == Item.TYPE_APP && target.type != Item.TYPE_SHORTCUT) {
                 // Right onto an icon: folder (or add to that folder).
                 if (!merge(a, moving, target, L.dock)) return
                 L.dock.sortBy { it.x }; L.dock.forEachIndexed { i, it -> it.x = i }
