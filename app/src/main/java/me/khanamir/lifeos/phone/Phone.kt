@@ -386,10 +386,38 @@ object PhoneBook {
         val letter: String get() = name.firstOrNull()?.uppercaseChar()?.let { if (it.isLetter()) it.toString() else "#" } ?: "#"
     }
     class Entry(val ids: MutableList<Long>, val number: String, var name: String?, val types: MutableList<Int>, val date: Long, val duration: Long, val account: String?, var photo: String? = null, var label: String? = null) {
+        /** Talk time of every call in the row (duration is the newest call's). */
+        var talk: Long = duration
         val type get() = types.first()
         val missed get() = type == CallLog.Calls.MISSED_TYPE || type == CallLog.Calls.REJECTED_TYPE
         val key = CallLooks.key(number)
+        /** Extra words for the row ("3 missed", a call's length). */
+        var note: String? = null
+        val missedCount get() = types.count { it == CallLog.Calls.MISSED_TYPE || it == CallLog.Calls.REJECTED_TYPE }
+        fun sameCaller(o: Entry) = key == o.key && (key.isNotEmpty() || number == o.number)
     }
+
+    /** How recents are grouped: 0 by day (calls in a row on one day are one row), 1 by person, 2 every call. */
+    const val BY_DAY = 0; const val BY_PERSON = 1; const val EVERY_CALL = 2
+
+    /** Groups single calls (newest first). Each row takes the newest call's details; lengths add up. */
+    fun group(raw: List<Entry>, mode: Int): List<Entry> {
+        if (mode == EVERY_CALL) return raw
+        val out = ArrayList<Entry>()
+        val byKey = HashMap<String, Entry>()
+        for (c in raw) {
+            val into = if (mode == BY_PERSON) byKey[c.key.ifEmpty { "#" + c.number }]
+                else out.lastOrNull()?.takeIf { it.sameCaller(c) && sameDay(it.date, c.date) && it.types.size < 99 }
+            if (into != null) { into.ids.addAll(c.ids); into.types.addAll(c.types); into.talk += c.duration; continue }
+            val e = Entry(c.ids.toMutableList(), c.number, c.name, c.types.toMutableList(), c.date, c.duration, c.account, c.photo, c.label)
+            e.talk = c.duration
+            out.add(e); if (mode == BY_PERSON) byKey[c.key.ifEmpty { "#" + c.number }] = e
+        }
+        return out
+    }
+
+    /** Single calls as last read (newest first); [log] groups them by day. */
+    @Volatile var raw: List<Entry> = emptyList(); private set
     class Who(val name: String, val label: String?, val photo: String?, val id: Long, val lookup: String)
 
     @Volatile var people: List<Person> = emptyList(); private set
@@ -437,9 +465,9 @@ object PhoneBook {
         }.also { people = it }
     }
 
-    fun loadLog(ctx: Context, limit: Int = 800): List<Entry> { val out = queryLog(ctx, limit, null, null); log = out; return out }
+    fun loadLog(ctx: Context, limit: Int = 800): List<Entry> { val r = queryLog(ctx, limit, null, null); raw = r; val out = group(r, BY_DAY); log = out; return out }
 
-    /** Calls in [from, to), grouped like recents. For searching by date beyond what recents holds. */
+    /** Single calls in [from, to), newest first. For searching by date beyond what recents holds. */
     fun logBetween(ctx: Context, from: Long, to: Long): List<Entry> =
         queryLog(ctx, 3000, CallLog.Calls.DATE + " >= ? AND " + CallLog.Calls.DATE + " < ?", arrayOf("$from", "$to"))
 
@@ -452,16 +480,14 @@ object PhoneBook {
                 sel, args, CallLog.Calls.DATE + " DESC")?.use { c ->
                 while (c.moveToNext()) {
                     val num = c.getString(1) ?: ""; val type = c.getInt(3); val date = c.getLong(4)
-                    val prev = out.lastOrNull()
-                    // Consecutive calls with the same number, same day, are one row ("3 calls").
-                    if (prev != null && prev.key == CallLooks.key(num) && (prev.key.isNotEmpty() || prev.number == num) && sameDay(prev.date, date) && prev.types.size < 99) { prev.ids.add(c.getLong(0)); prev.types.add(type); continue }
                     val label = c.getString(8)?.takeIf { it.isNotBlank() } ?: if (!c.isNull(9) && c.getInt(9) != 0) ContactsContract.CommonDataKinds.Phone.getTypeLabel(ctx.resources, c.getInt(9), "").toString() else null
                     out.add(Entry(mutableListOf(c.getLong(0)), num, c.getString(2)?.takeIf { it.isNotBlank() }, mutableListOf(type), date, c.getLong(5), c.getString(6), c.getString(7), label))
                 }
             }
         } catch (e: Exception) { Diag.caught("call log", e) }
-        // Names the call log hasn't cached yet.
-        out.filter { it.name == null }.forEach { e -> lookup(ctx, e.number)?.let { e.name = it.name; e.photo = it.photo; e.label = it.label } }
+        // Names the call log hasn't cached yet (looked up once per number).
+        val seen = HashMap<String, Who?>()
+        out.filter { it.name == null && it.number.isNotBlank() }.forEach { e -> seen.getOrPut(e.number) { lookup(ctx, e.number) }?.let { e.name = it.name; e.photo = it.photo; e.label = it.label } }
         return out
     }
 

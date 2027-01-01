@@ -1025,6 +1025,8 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
             "Add websites and shortcuts to home" to "Chrome's Install app and Add to Home screen now work with LIFE.OS, and so do shortcuts from other apps, like chats and contacts",
+            "Equalizer" to "Ten bands, preamp, bass, surround, loudness, reverb, balance, 18 presets, your own presets and a preset per output",
+            "Recents by person" to "Group recents by day, by person or every call, and filter by SIM",
             "Calls by date" to "Search calls by date (23 dec, yesterday, monday), a Date and a To call back filter, and time between calls in each number's history",
             "Banking apps work again" to "Removed everything banking apps and Play Protect object to: reel counter, Life Text, notification reading, overlays, gesture lock and intruder photo",
             "Installs from a browser again" to "The reel counter moved to the Messages build, so the standard download isn't blocked by Play Protect",

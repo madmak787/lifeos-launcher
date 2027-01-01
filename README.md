@@ -84,6 +84,20 @@ Editing in grid mode:
 - Installed web apps are listed in the app drawer like any app. If you require unlock for an app, its shortcuts ask too.
 - No new permission: this is Android's own home-screen feature.
 
+### Equalizer, and recents grouped by person (v2.76)
+**Equalizer** (Music screen, the Snake chip's row, or Settings → Equalizer):
+- A true **ten-band** equalizer (31 Hz to 16 kHz) you drag on a curve, in half-dB steps. Double-tap a point to set it back to 0.
+- **Preamp**, **bass boost**, **surround** (virtualizer), **loudness**, **reverb** (rooms, halls, plate) and left/right **balance**. A limiter and automatic headroom keep boosts from clipping.
+- **18 built-in presets**: Flat, Bass boost, Deep bass, Less bass, Treble boost, Vocal, Podcast and speech, Pop, Rock, Hip-hop, Electronic, Bollywood, Jazz, Classical, Acoustic, Late night, Small speaker, Surround.
+- **Your own presets, as many as you like**: save, update, rename, delete (long-press a preset).
+- **A preset per output**: phone speaker, wired or USB, and each Bluetooth device by name. LIFE.OS switches when it connects.
+- Works on LIFE.OS's own music always. For Spotify, YouTube Music and most players, choose **Equalizer** in that app's settings and pick LIFE.OS: it then works on that app's sound. An "All music on the phone" switch tries every app, where the phone allows it.
+- Needs no special permission.
+
+**Recents** in Life Call:
+- **Group recents** (⋮ menu): **By day** (as before), **By person** (one row per person, newest on top, with the count, missed calls and talk time) or **Every call** (each call with its length). Tap any row for the full history.
+- **SIM 1 / SIM 2** chips on dual-SIM phones.
+
 ### Call history by date, and time between calls (v2.74)
 In Life Call:
 - **Search by date**: type a date in search, like `23 dec`, `23/12`, `23-12-2025`, `yesterday`, `monday`, `this week`, `last month` or `december`. That day's calls show, with a row that opens them in Recents.

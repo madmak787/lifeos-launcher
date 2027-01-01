@@ -5,7 +5,9 @@ import me.khanamir.lifeos.data.Diag
 
 /** Starts before anything else so every crash, in any screen or service, is written to the on-phone error log. */
 class LifeApp : Application() {
-    override fun onCreate() { super.onCreate(); Diag.install(this); me.khanamir.lifeos.data.AppCtx.ctx = this; me.khanamir.lifeos.widgets.SystemWidgets.watchBattery(this); watchScreen() }
+    override fun onCreate() { super.onCreate(); Diag.install(this); me.khanamir.lifeos.data.AppCtx.ctx = this; me.khanamir.lifeos.widgets.SystemWidgets.watchBattery(this); watchScreen()
+        // Equalizer: presets per output, and "all music" if you turned it on.
+        try { me.khanamir.lifeos.media.EqStore.load(this); me.khanamir.lifeos.media.EqEngine.watchOutputs(this); if (me.khanamir.lifeos.media.EqStore.everywhere) me.khanamir.lifeos.media.EqEngine.applyAll(this) } catch (e: Exception) { Diag.caught("eq start", e) } }
 
     /** Screen off: music snake on lock (if turned on) and tidy on lock. Battery changes: the "until about…" history. */
     private fun watchScreen() {

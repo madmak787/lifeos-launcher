@@ -142,6 +142,8 @@ class MusicService : Service() {
         mp = p
         try {
             p.setAudioAttributes(attrs())
+            // One session for the app's life, so the equalizer stays attached from song to song.
+            EqEngine.own(this).takeIf { it > 0 }?.let { p.audioSessionId = it }
             p.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK)
             p.setDataSource(this, Uri.parse(t.uri))
             p.setOnPreparedListener { if (mp === it) { it.start(); Player.preparing = false; Player.playing = true; meta(t); state(); Player.publish() } }

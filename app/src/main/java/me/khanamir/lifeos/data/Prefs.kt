@@ -140,6 +140,8 @@ class Prefs private constructor(ctx: Context) {
     var phoneSim by s("phoneSim", "")              // "" = ask when there are two SIMs, else a phone account id
     var phoneVideo by i("phoneVideo", 2)           // clip on the call screen: 0 never, 1 while ringing, 2 ringing and talking
     /** Where LIFE.OS calls start: 0 automatic (Android decides), 1 phone earpiece, 2 speaker, 3 Bluetooth. */
+    /** Life Call recents: 0 by day, 1 by person, 2 every call. */
+    var recentsView by i("recentsView", 0)
     var phoneRoute by i("phoneRoute", 0)
     /** With phoneRoute 3: the Bluetooth device's name to prefer ("" = whichever is connected). */
     var phoneBt by s("phoneBt", "")

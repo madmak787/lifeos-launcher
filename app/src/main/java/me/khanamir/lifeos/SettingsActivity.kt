@@ -486,6 +486,9 @@ class SettingsActivity : Activity() {
         toggle("Do not disturb during focus", prefs.focusDnd, "Needs Do not disturb access") { prefs.focusDnd = it
             if (it && getSystemService(android.app.NotificationManager::class.java)?.isNotificationPolicyAccessGranted != true) startSafely(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
 
+        section("Equalizer", note = "Ten bands, preamp, bass boost, surround, loudness, reverb, balance, presets and a preset per output.")
+        row("Equalizer", if (me.khanamir.lifeos.media.EqStore.on) me.khanamir.lifeos.media.EqStore.current.name else "Off", "LIFE.OS music, and music apps that open it as their equalizer") { me.khanamir.lifeos.media.EqualizerActivity.open(this) }
+
         section("Music visualizer", note = "Double-tap to close, swipe left or right to change the look, long-press for the full list, tap the sun in the corner for brightness. 11 looks: Groove, Snake, and nine more, including Vortex and Kaleido, which zoom into their own picture forever. Shows while anything plays, in any app. Android doesn't let apps draw while the screen is off, so on lock it turns the screen back on, dim and nearly all black, and lets it sleep 20 seconds after the music stops.")
         row("Style", me.khanamir.lifeos.standby.Viz.NAMES[prefs.musicStyle.coerceIn(0, me.khanamir.lifeos.standby.Viz.NAMES.size - 1)], "Change it on the music screen with the arrows on the right, or swipe") { choose("Visualizer style", me.khanamir.lifeos.standby.Viz.NAMES.indices.map { "${me.khanamir.lifeos.standby.Viz.NAMES[it]}: ${me.khanamir.lifeos.standby.Viz.ABOUT[it]}" }, prefs.musicStyle) { prefs.musicStyle = it } }
         toggle("Auto-change style", prefs.vizAuto, "A new visualizer every 32 beats") { prefs.vizAuto = it }

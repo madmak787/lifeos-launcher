@@ -88,6 +88,7 @@ class DialerActivity : Activity() {
     private var dateChip: TextView? = null
     private var searchToken = 0
     private var refreshChipsFn: () -> Unit = {}
+    private var simFilter: String? = null
     private var tone: ToneGenerator? = null
     /** LIFE.OS's soft key taps (Settings → Sounds → Keypad sound); the classic beeps are the other choice. */
     private var soft: me.khanamir.lifeos.sound.Tones.Keypad? = null
@@ -111,6 +112,7 @@ class DialerActivity : Activity() {
         window.statusBarColor = 0; window.navigationBarColor = 0
         if (!p.dark) Theme.lightBars(window, nav = true)
         tab = prefs.phoneTab.let { if (it == TAB_KEYPAD) TAB_RECENTS else it.coerceIn(0, 2) }
+        sims = Sims.list(this)   // before building, so the SIM chips know both SIMs
         build()
         handle(intent)
         val miss = PhoneRole.missing(this)
@@ -275,6 +277,14 @@ class DialerActivity : Activity() {
         dateChip = TextView(this).apply { Theme.style(this, p.text1, 14f, Type.medium); gravity = Gravity.CENTER; setPadding(Theme.dpi(16), 0, Theme.dpi(16), 0)
             setOnClickListener { if (dateRange != null) { setDate(null); refreshChips() } else dateSheet { refreshChips() } } }
         chips.addView(dateChip, LinearLayout.LayoutParams(-2, Theme.dpi(34)))
+        // Dual SIM: show only one SIM's calls.
+        val simChips = ArrayList<Pair<String, TextView>>()
+        if (sims.size > 1) sims.mapNotNull { Sims.tag(this, it.handle.id, sims) }.distinct().forEach { lbl ->
+            val v = TextView(this).apply { Theme.style(this, p.text1, 14f, Type.medium); text = lbl; gravity = Gravity.CENTER; setPadding(Theme.dpi(16), 0, Theme.dpi(16), 0)
+                setOnClickListener { simFilter = if (simFilter == lbl) null else lbl; simChips.forEach { (l, c) -> paint(c, l == simFilter) }; recentsAdapter.rebuild() } }
+            simChips.add(lbl to v); paint(v, false)
+            chips.addView(v, LinearLayout.LayoutParams(-2, Theme.dpi(34)).apply { leftMargin = Theme.dpi(8) })
+        }
         refreshChipsFn = ::refreshChips
         refreshChips()
         chipsScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(chips) }
@@ -419,6 +429,14 @@ class DialerActivity : Activity() {
         val s = Sheet(root).title("Life Call")
         s.item(if (PhoneRole.isDefault(this)) "Life Call is your phone app" else "Make Life Call your phone app", if (PhoneRole.isDefault(this)) "Tap to choose another" else "Calls ring on the LIFE.OS call screen", checked = PhoneRole.isDefault(this)) {
             if (PhoneRole.isDefault(this) || !PhoneRole.ask(this, REQ_ROLE)) startActivity(PhoneRole.defaultsScreen(this)) }
+        val views = listOf("By day", "By person", "Every call")
+        s.item("Group recents", views[prefs.recentsView.coerceIn(0, 2)], glyph = Glyphs.LIST) {
+            Sheet(root).title("Group recents", "How calls are shown. Tap a row any time for that number's full history.").apply {
+                item("By day", "Calls in a row from the same number on one day are one row", checked = prefs.recentsView == 0) { prefs.recentsView = 0; recentsAdapter.rebuild() }
+                item("By person", "One row per person or number, newest first, with the count, missed calls and talk time", checked = prefs.recentsView == 1) { prefs.recentsView = 1; recentsAdapter.rebuild() }
+                item("Every call", "Each call on its own row, with its length", checked = prefs.recentsView == 2) { prefs.recentsView = 2; recentsAdapter.rebuild() }
+            }.show()
+        }
         s.item("Keypad when Life Call opens", if (prefs.phoneKeypadOpen) "Open" else "Folded", glyph = Glyphs.GRID) { setDock(!prefs.phoneKeypadOpen) }
         s.item("Blocked numbers", if (Blocks.can(this)) "${Blocks.list(this).size}" else "When Life Call is your phone app", glyph = Glyphs.LOCK) { if (Blocks.can(this)) blockedSheet(root) { load() } else Snack.show(root, "Make Life Call your phone app to manage blocked numbers") }
         s.item("Phone settings", "SIM, spam, call screen, quick replies", glyph = Glyphs.GEAR) {
@@ -728,13 +746,13 @@ class DialerActivity : Activity() {
         }
     }
 
-    /** Missed calls from numbers you haven't called (or talked to) since. [src] newest first. */
-    private fun toCallBack(src: List<PhoneBook.Entry>): Set<PhoneBook.Entry> {
-        val reached = HashSet<String>(); val out = HashSet<PhoneBook.Entry>()
-        for (e in src) {
+    /** Numbers with a missed call you haven't returned: no outgoing or answered call since. [raw] single calls, newest first. */
+    private fun toCallBack(raw: List<PhoneBook.Entry>): Set<String> {
+        val reached = HashSet<String>(); val out = HashSet<String>()
+        for (e in raw) {
             val k = e.key.ifEmpty { e.number }; if (k.isEmpty()) continue
-            if (e.types.any { it == CallLog.Calls.OUTGOING_TYPE || it == CallLog.Calls.INCOMING_TYPE && e.duration > 0 }) { reached.add(k); continue }
-            if (e.missed && k !in reached && out.none { (it.key.ifEmpty { it.number }) == k }) out.add(e)
+            if (e.type == CallLog.Calls.OUTGOING_TYPE || e.type == CallLog.Calls.INCOMING_TYPE && e.duration > 0) { reached.add(k); continue }
+            if (e.missed && k !in reached) out.add(k)
         }
         return out
     }
@@ -789,11 +807,27 @@ class DialerActivity : Activity() {
             var lastDay = ""
             val now = System.currentTimeMillis()
             val range = dateRange
-            val src = if (range != null) dateLog else PhoneBook.log
-            val waiting = if (filter == 4) toCallBack(src) else emptySet()
-            val shown = src.filter { e -> when (filter) { 1 -> e.missed; 2 -> e.name != null; 3 -> e.name == null; 4 -> e in waiting; else -> true } }
+            val mode = prefs.recentsView
+            // Single calls, filtered by SIM first, then grouped the way you chose.
+            val sim = simFilter
+            val single = (if (range != null) dateLog else PhoneBook.raw).let { l -> if (sim == null) l else l.filter { Sims.tag(this@DialerActivity, it.account, sims) == sim } }
+            val src = PhoneBook.group(single, mode)
+            val waiting = if (filter == 4) toCallBack(single) else emptySet()
+            val firstOf = HashSet<String>()
+            val shown = src.filter { e -> when (filter) {
+                1 -> e.missedCount > 0
+                2 -> e.name != null; 3 -> e.name == null
+                4 -> e.missed && e.key.ifEmpty { e.number }.let { k -> k in waiting && firstOf.add(k) }   // newest row per number
+                else -> true } }
+            shown.forEach { e ->
+                e.note = when {
+                    mode == PhoneBook.BY_PERSON && e.missedCount > 0 && e.types.size > 1 -> "${e.missedCount} missed"
+                    mode == PhoneBook.EVERY_CALL && e.duration > 0 -> When.duration(e.duration)
+                    mode == PhoneBook.BY_PERSON && e.talk > 0 -> "talked " + When.duration(e.talk)
+                    else -> null }
+            }
             if (range != null && shown.isNotEmpty()) {
-                val n = shown.sumOf { it.ids.size }; val missed = shown.filter { it.missed }.sumOf { it.ids.size }; val talk = shown.sumOf { it.duration }
+                val n = shown.sumOf { it.ids.size }; val missed = shown.sumOf { it.missedCount }; val talk = shown.sumOf { it.talk }
                 rows.add("${range.label} · $n call" + (if (n > 1) "s" else "") + (if (missed > 0) " · $missed missed" else "") + (if (talk > 0) " · talked " + When.duration(talk) else ""))
             }
             shown.forEach { e ->
@@ -917,7 +951,7 @@ class RowView(ctx: Context) : LinearLayout(ctx) {
         icon.invalidate()
         val kind = when (e.type) { CallLog.Calls.REJECTED_TYPE -> "Declined"; CallLog.Calls.BLOCKED_TYPE -> "Blocked"; else -> null }
         val tag = if (e.name != null) e.label ?: e.number else if (Spam.isReported(context, e.number)) "Spam" else if (Rules.isPromo(e.number)) "140 · promotional" else null
-        sub.text = listOfNotNull(kind, tag, sim, When.short(e.date)).joinToString(" · ")
+        sub.text = listOfNotNull(kind, e.note, tag, sim, When.short(e.date)).joinToString(" · ")
         glyphV.visibility = View.GONE; av.visibility = View.VISIBLE
         av.set(e.name, e.photo)
         callB.visibility = if (e.number.isBlank()) View.INVISIBLE else View.VISIBLE; callB.setOnClickListener { call() }

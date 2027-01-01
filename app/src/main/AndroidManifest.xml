@@ -330,6 +330,26 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <!-- Equalizer. Music apps open it from their "Equalizer" setting and hand over their audio session. -->
+        <activity
+            android:name=".media.EqualizerActivity"
+            android:exported="true"
+            android:label="LIFE.OS Equalizer"
+            android:taskAffinity="me.khanamir.lifeos.eq"
+            android:configChanges="orientation|screenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.CATEGORY_CONTENT_MUSIC" />
+            </intent-filter>
+        </activity>
+        <receiver android:name=".media.EqSessionReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.media.action.OPEN_AUDIO_EFFECT_CONTROL_SESSION" />
+                <action android:name="android.media.action.CLOSE_AUDIO_EFFECT_CONTROL_SESSION" />
+            </intent-filter>
+        </receiver>
+
         <service
             android:name=".media.MusicService"
             android:exported="false"

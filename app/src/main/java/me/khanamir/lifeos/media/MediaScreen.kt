@@ -340,6 +340,7 @@ class MediaScreen(ctx: Context, private val start: (Intent) -> Unit, private val
     private fun musicChipsBuild() {
         musicChips.removeAllViews()
         musicTabs.forEach { n -> musicChips.addView(chip(n, n == musicTab) { musicTab = n; musicField.setText(""); musicChipsBuild(); renderMusic() }) }
+        musicChips.addView(chip(if (EqStore.on) "Equalizer · on" else "Equalizer", false) { EqualizerActivity.open(context) })
     }
 
     private fun renderMusic(reload: Boolean = true) {
