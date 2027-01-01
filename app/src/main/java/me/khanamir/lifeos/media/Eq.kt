@@ -84,6 +84,9 @@ object EqMath {
         return -(peak * 0.5f).coerceAtMost(6f)
     }
 
+    /** Volume percent to gain: 100 % = 0 dB, 200 % = +6 dB (twice the amplitude), 50 % = −6 dB, 0 = silent. */
+    fun volumeDb(pct: Float): Float = if (pct <= 0.01f) -80f else (20 * kotlin.math.log10(pct / 100f))
+
     /** -100 (left) .. 100 (right) to per-channel gain in dB: the other side is turned down, never up. */
     fun balanceDb(balance: Int): Pair<Float, Float> {
         val b = balance.coerceIn(-100, 100) / 100f
@@ -121,6 +124,12 @@ object EqStore {
     var custom: MutableList<EqPreset> = ArrayList(); private set
     var balance = 0; private set
     var everywhere = false; private set
+    /** Volume 0..200 %, in half steps. 100 = the phone's own level; above boosts (with the limiter catching peaks). */
+    var volume = 100f; private set
+    /** VocalSplit.OFF / VOCALS / MUSIC, for LIFE.OS's own music. */
+    var vocal = 0; private set
+    /** Which equalizer look (EqLooks index). */
+    var look = 0; private set
     /** Output ("speaker", "wired", "bt:<name>") -> preset name. */
     val byOutput = LinkedHashMap<String, String>()
     private var loaded = false
@@ -131,6 +140,7 @@ object EqStore {
             val s = me.khanamir.lifeos.data.Prefs.get(ctx).sp.getString(KEY, null) ?: return
             val o = JSONObject(s)
             on = o.optBoolean("on"); balance = o.optInt("bal").coerceIn(-100, 100); everywhere = o.optBoolean("all")
+            volume = o.optDouble("vol", 100.0).toFloat().coerceIn(0f, 200f); vocal = o.optInt("voc").coerceIn(0, 2); look = o.optInt("look").coerceAtLeast(0)
             custom = ArrayList<EqPreset>().apply { o.optJSONArray("custom")?.let { a -> for (i in 0 until a.length()) add(EqPreset.from(a.getJSONObject(i))) } }
             current = o.optJSONObject("cur")?.let { c -> val p = EqPreset.from(c); all().firstOrNull { it.name == p.name && it.same(p) } ?: p } ?: EqMath.BUILT_IN[0]
             o.optJSONObject("out")?.let { m -> m.keys().forEach { k -> byOutput[k] = m.getString(k) } }
@@ -139,6 +149,7 @@ object EqStore {
 
     private fun save(ctx: Context) {
         val o = JSONObject().put("on", on).put("bal", balance).put("all", everywhere).put("cur", current.json())
+            .put("vol", volume.toDouble()).put("voc", vocal).put("look", look)
             .put("custom", JSONArray().apply { custom.forEach { put(it.json()) } })
             .put("out", JSONObject().apply { byOutput.forEach { (k, v) -> put(k, v) } })
         me.khanamir.lifeos.data.Prefs.get(ctx).sp.edit().putString(KEY, o.toString()).apply()
@@ -155,6 +166,9 @@ object EqStore {
     /** While dragging: applies at once, saved with [commit]. */
     fun edit(ctx: Context, p: EqPreset, commit: Boolean) { current = p; if (commit) save(ctx); EqEngine.applyAll(ctx) }
     fun setBalance(ctx: Context, b: Int, commit: Boolean) { balance = b; if (commit) save(ctx); EqEngine.applyAll(ctx) }
+    fun setVolume(ctx: Context, v: Float, commit: Boolean) { volume = (Math.round(v * 2) / 2f).coerceIn(0f, 200f); if (commit) save(ctx); EqEngine.applyAll(ctx) }
+    fun setVocal(ctx: Context, v: Int) { vocal = v.coerceIn(0, 2); save(ctx); MusicService.instance?.vocalChanged() }
+    fun setLook(ctx: Context, v: Int) { look = v; save(ctx) }
     fun setEverywhere(ctx: Context, v: Boolean) { everywhere = v; save(ctx); EqEngine.everywhere(ctx, v) }
 
     fun saveAs(ctx: Context, name: String): EqPreset {
@@ -244,10 +258,12 @@ object EqEngine {
                 val cut = EqMath.cutoffs()
                 for (i in EqMath.FREQS.indices) dp.setPreEqBandAllChannelsTo(i, DynamicsProcessing.EqBand(true, cut[i], if (on) p.gains[i] else 0f))
                 val (l, r) = EqMath.balanceDb(EqStore.balance)
-                val base = if (on) p.preamp + EqMath.headroom(p) else 0f
+                val vol = EqMath.volumeDb(EqStore.volume)
+                val base = (if (on) p.preamp + EqMath.headroom(p) else 0f) + vol
                 dp.setInputGainbyChannel(0, base + l); dp.setInputGainbyChannel(1, base + r)
-                dp.setLimiterAllChannelsTo(DynamicsProcessing.Limiter(true, on, 0, 1f, 60f, 10f, -1f, 0f))
-                dp.enabled = on || EqStore.balance != 0
+                // The limiter holds peaks just under full scale, so a boost above 100% gets louder without crackling.
+                dp.setLimiterAllChannelsTo(DynamicsProcessing.Limiter(true, on || vol > 0f, 0, 1f, 60f, 10f, -1f, 0f))
+                dp.enabled = on || EqStore.balance != 0 || EqStore.volume != 100f
                 bandsInUse = EqMath.FREQS.size
             } else f.eq?.let { eq ->
                 val n = eq.numberOfBands.toInt(); val range = eq.bandLevelRange

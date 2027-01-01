@@ -433,7 +433,7 @@ class DialerActivity : Activity() {
         s.item("Group recents", views[prefs.recentsView.coerceIn(0, 2)], glyph = Glyphs.LIST) {
             Sheet(root).title("Group recents", "How calls are shown. Tap a row any time for that number's full history.").apply {
                 item("By day", "Calls in a row from the same number on one day are one row", checked = prefs.recentsView == 0) { prefs.recentsView = 0; recentsAdapter.rebuild() }
-                item("By person", "One row per person or number, newest first, with the count, missed calls and talk time", checked = prefs.recentsView == 1) { prefs.recentsView = 1; recentsAdapter.rebuild() }
+                item("By person", "One row per person each day, newest first, with that day's count, missed calls and talk time", checked = prefs.recentsView == 1) { prefs.recentsView = 1; recentsAdapter.rebuild() }
                 item("Every call", "Each call on its own row, with its length", checked = prefs.recentsView == 2) { prefs.recentsView = 2; recentsAdapter.rebuild() }
             }.show()
         }

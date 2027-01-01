@@ -406,12 +406,14 @@ object PhoneBook {
         val out = ArrayList<Entry>()
         val byKey = HashMap<String, Entry>()
         for (c in raw) {
-            val into = if (mode == BY_PERSON) byKey[c.key.ifEmpty { "#" + c.number }]
+            // By person: one row per person per day, so "Tauheed (12)" under Today counts only today's calls.
+            val pk = (c.key.ifEmpty { "#" + c.number }) + "|" + dayIndex(c.date)
+            val into = if (mode == BY_PERSON) byKey[pk]
                 else out.lastOrNull()?.takeIf { it.sameCaller(c) && sameDay(it.date, c.date) && it.types.size < 99 }
             if (into != null) { into.ids.addAll(c.ids); into.types.addAll(c.types); into.talk += c.duration; continue }
             val e = Entry(c.ids.toMutableList(), c.number, c.name, c.types.toMutableList(), c.date, c.duration, c.account, c.photo, c.label)
             e.talk = c.duration
-            out.add(e); if (mode == BY_PERSON) byKey[c.key.ifEmpty { "#" + c.number }] = e
+            out.add(e); if (mode == BY_PERSON) byKey[pk] = e
         }
         return out
     }
@@ -552,6 +554,8 @@ object PhoneBook {
 
     fun async(work: () -> Unit, then: () -> Unit) { io.execute { try { work() } catch (e: Exception) { Diag.caught("phone data", e) }; main.post(then) } }
 
+    /** Local calendar day number, for grouping. */
+    fun dayIndex(t: Long): Long { val tz = java.util.TimeZone.getDefault(); return Math.floorDiv(t + tz.getOffset(t), 86_400_000L) }
     private val cal = java.util.Calendar.getInstance()
     fun sameDay(a: Long, b: Long): Boolean { synchronized(cal) { cal.timeInMillis = a; val y = cal.get(java.util.Calendar.YEAR); val d = cal.get(java.util.Calendar.DAY_OF_YEAR); cal.timeInMillis = b; return y == cal.get(java.util.Calendar.YEAR) && d == cal.get(java.util.Calendar.DAY_OF_YEAR) } }
 }

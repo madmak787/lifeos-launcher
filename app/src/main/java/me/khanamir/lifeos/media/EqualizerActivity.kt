@@ -65,6 +65,12 @@ class EqualizerActivity : Activity() {
     }
 
     private fun build() {
+        sliders.clear(); fmt.clear(); studio = null
+        if (EqStore.look == EqLooks.STUDIO) { buildStudio(); return }
+        buildClassic()
+    }
+
+    private fun buildClassic() {
         root = FrameLayout(this).apply { setBackgroundColor(p.bg) }
         val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false; clipToPadding = false }
         col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(Theme.dpi(20), Theme.dpi(8), Theme.dpi(20), Theme.dpi(40)) }
@@ -79,6 +85,9 @@ class EqualizerActivity : Activity() {
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(GlyphButton(this, Glyphs.BACK, p.text1).apply { contentDescription = "Back"; setOnClickListener { finish() } }, LinearLayout.LayoutParams(Theme.dpi(40), Theme.dpi(40)))
         head.addView(TextView(this).apply { Theme.style(this, p.text1, 22f, Type.semibold); text = "Equalizer"; setPadding(Theme.dpi(8), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
+        head.addView(TextView(this).apply { Theme.style(this, p.text1, 13f, Type.medium); text = "Look: " + EqLooks.NAMES[EqStore.look.coerceIn(0, EqLooks.NAMES.size - 1)]
+            gravity = Gravity.CENTER; setPadding(Theme.dpi(12), 0, Theme.dpi(12), 0); background = roundBg(p.surface2, 16f); setOnClickListener { lookSheet() } },
+            LinearLayout.LayoutParams(-2, Theme.dpi(32)).apply { rightMargin = Theme.dpi(10) })
         val sw = SquashSwitch(this, EqStore.on)
         sw.setOnClickListener { val v = !EqStore.on; sw.flip(v) { EqStore.setOn(this, v); refresh() } }
         head.addView(sw)
@@ -104,6 +113,17 @@ class EqualizerActivity : Activity() {
         slider("surround", "Surround", 0, 100) { "$it%" }
         slider("loudness", "Loudness", 0, 100) { "$it%" }
         slider("balance", "Balance", 0, 200) { v -> val b = v - 100; when { b == 0 -> "Centre"; b < 0 -> "Left ${-b}%"; else -> "Right $b%" } }
+        slider("volume", "Volume", 0, 400) { v -> String.format(java.util.Locale.US, "%.1f%%", v / 2f) }
+        volWarn = note(BOOST_WARNING).apply { setTextColor(p.danger) }
+        col.addView(volWarn)
+        col.addView(note("100% is your phone's own level. Each step is 0.5%."))
+
+        // Sing along: vocals only / music only, with lyrics
+        col.addView(label("Sing along"))
+        col.addView(singChips(p.surface2, p.text1, p.accent, p.onAccent))
+        col.addView(note(SING_NOTE))
+        karaoke = KaraokeView(this, p.text1, p.text3, p.accent)
+        col.addView(karaoke, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Theme.dpi(8) })
 
         col.addView(row("Reverb", EqMath.REVERBS[EqStore.current.reverb]) {
             val s = Sheet(root).title("Reverb", "Adds the sound of a room around the music.")
@@ -191,12 +211,169 @@ class EqualizerActivity : Activity() {
         s.show()
     }
 
+    private var volWarn: TextView? = null
+    private var karaoke: KaraokeView? = null
+
+    private fun lookSheet() {
+        val s = Sheet(root).title("Equalizer look", "Changes how the whole equalizer looks. Your sound stays the same.")
+        EqLooks.NAMES.forEachIndexed { i, n -> s.item(n, when (i) { EqLooks.CLASSIC -> "Curve, sliders and every setting"; else -> "Soft dark console with glowing faders and knobs" }, checked = EqStore.look == i) { EqStore.setLook(this, i); build() } }
+        s.show()
+    }
+
+    /** Normal / Vocals only / Music only. */
+    private fun singChips(bg: Int, ink: Int, on: Int, onInk: Int): View {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf("Normal" to VocalSplit.OFF, "Vocals only" to VocalSplit.VOCALS, "Music only" to VocalSplit.MUSIC).forEach { (n, m) ->
+            val sel = EqStore.vocal == m
+            row.addView(TextView(this).apply { Theme.style(this, if (sel) onInk else ink, 14f, Type.medium); text = n; gravity = Gravity.CENTER
+                background = roundBg(if (sel) on else bg, 18f)
+                setOnClickListener { EqStore.setVocal(this@EqualizerActivity, m); me.khanamir.lifeos.standby.NowTrack.reload(); build() } },
+                LinearLayout.LayoutParams(0, Theme.dpi(38), 1f).apply { rightMargin = Theme.dpi(6) })
+        }
+        return HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; isFillViewport = true; addView(row, FrameLayout.LayoutParams(-1, -2)) }
+    }
+
+    // Studio look -----------------------------------------------------------------------------------------
+    private class Studio(val faders: List<GlowFader>, val knobs: Map<String, RingKnob>, val sw: LedSwitch, val karaoke: KaraokeView, val warn: TextView)
+    private var studio: Studio? = null
+    private val groups = listOf(0..3, 4..6, 7..9)   // LOW 31–250 Hz, MID 500 Hz–2 kHz, HIGH 4–16 kHz
+
+    private fun buildStudio() {
+        val ink = StudioInk
+        root = FrameLayout(this).apply { background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(ink.BG_TOP, ink.BG_BOTTOM)) }
+        val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false; clipToPadding = false }
+        col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(Theme.dpi(22), Theme.dpi(8), Theme.dpi(22), Theme.dpi(40)) }
+        scroll.addView(col); root.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+        root.setOnApplyWindowInsetsListener { _, ins -> val b = ins.getInsets(WindowInsets.Type.systemBars()); scroll.setPadding(0, b.top, 0, b.bottom); ins }
+        window.setDecorFitsSystemWindows(false)
+        // Always dark: light status and navigation icons, whatever the app theme.
+        window.insetsController?.setSystemBarsAppearance(0, android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
+        fun t(s: String, size: Float, c: Int, face: android.graphics.Typeface = Type.regular) = TextView(this).apply { Theme.style(this, c, size, face); text = s }
+
+        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        head.addView(GlyphButton(this, Glyphs.BACK, ink.DIM).apply { contentDescription = "Back"; setOnClickListener { finish() } }, LinearLayout.LayoutParams(Theme.dpi(40), Theme.dpi(40)))
+        head.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        head.addView(t("Look", 13f, ink.DIM, Type.medium).apply { setPadding(Theme.dpi(12), Theme.dpi(6), Theme.dpi(12), Theme.dpi(6)); background = roundBg(ink.PANEL, 16f); setOnClickListener { lookSheet() } },
+            LinearLayout.LayoutParams(-2, -2).apply { rightMargin = Theme.dpi(12) })
+        val sw = LedSwitch(this, EqStore.on) { EqStore.setOn(this, it); refreshStudio() }
+        head.addView(sw)
+        col.addView(head, LinearLayout.LayoutParams(-1, Theme.dpi(56)))
+        col.addView(t("EQ", 34f, ink.TEXT, Type.semibold).apply { letterSpacing = 0.04f; setPadding(0, Theme.dpi(6), 0, 0) })
+        col.addView(t("Set advanced audio options", 14f, ink.DIM))
+
+        // Presets, compact
+        chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        col.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(chips) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Theme.dpi(16) })
+
+        // Faders
+        val fr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(Theme.dpi(8), Theme.dpi(12), Theme.dpi(8), Theme.dpi(8)); background = roundBg(ink.PANEL, 28f) }
+        val faders = ArrayList<GlowFader>()
+        listOf("Low", "Mid", "High").forEachIndexed { gi, n ->
+            val f = GlowFader(this, n, ink.ORANGE, -EqMath.RANGE, EqMath.RANGE) { v, done -> setGroup(gi, v, done) }
+            faders.add(f); fr.addView(f, LinearLayout.LayoutParams(0, -1, 1f))
+        }
+        val all = GlowFader(this, "All", ink.GREEN, -12f, 6f) { v, done -> EqStore.edit(this, EqStore.current.copy(name = editedName(), preamp = v), done); if (done) fillStudioChips() }
+        faders.add(all); fr.addView(all, LinearLayout.LayoutParams(0, -1, 1f))
+        col.addView(fr, LinearLayout.LayoutParams(-1, Theme.dpi(260)).apply { topMargin = Theme.dpi(16) })
+        col.addView(t("Low 31–250 Hz · Mid 500 Hz–2 kHz · High 4–16 kHz · All is the preamp. Classic look has all ten bands.", 12f, ink.DIM).apply { setPadding(Theme.dpi(4), Theme.dpi(8), 0, 0) })
+
+        // Knobs
+        val knobs = LinkedHashMap<String, RingKnob>()
+        fun knob(key: String, k: RingKnob) { knobs[key] = k; col.addView(k, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Theme.dpi(16) }) }
+        knob("bass", RingKnob(this, "Bass", ink.PURPLE, 0f, 100f, 5f, { "${it.roundToInt()}%" }) { v, done -> EqStore.edit(this, EqStore.current.copy(name = editedName(), bass = v.roundToInt()), done); if (done) fillStudioChips() })
+        knob("surround", RingKnob(this, "Surround", ink.BLUE, 0f, 100f, 5f, { "${it.roundToInt()}%" }) { v, done -> EqStore.edit(this, EqStore.current.copy(name = editedName(), surround = v.roundToInt()), done); if (done) fillStudioChips() })
+        val warn = t(BOOST_WARNING, 12f, ink.RED).apply { setPadding(Theme.dpi(4), Theme.dpi(8), 0, 0) }
+        knob("master", RingKnob(this, "Master", ink.GREEN, 0f, 200f, 0.5f, { String.format(java.util.Locale.US, "%.1f%%", it) }, warnAbove = 100f,
+            onWarn = { Snack.show(root, "Above 100%: louder than your phone's normal maximum") }) { v, done ->
+            EqStore.setVolume(this, v, done); warn.visibility = if (EqStore.volume > 100f) View.VISIBLE else View.GONE })
+        col.addView(warn)
+        col.addView(t("Master: 100% is your phone's own level, up to 200%. − and + move 0.5% a tap.", 12f, ink.DIM).apply { setPadding(Theme.dpi(4), Theme.dpi(6), 0, 0) })
+
+        // Sing along
+        col.addView(t("SING ALONG", 11f, ink.DIM, Type.medium).apply { letterSpacing = 0.1f; setPadding(Theme.dpi(4), Theme.dpi(26), 0, Theme.dpi(8)) })
+        col.addView(singChips(ink.PANEL, ink.TEXT, ink.ORANGE, 0xFF1A1A1A.toInt()))
+        val kv = KaraokeView(this, ink.TEXT, ink.DIM, ink.ORANGE)
+        col.addView(kv, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Theme.dpi(6) })
+        col.addView(t(SING_NOTE, 12f, ink.DIM).apply { setPadding(Theme.dpi(4), Theme.dpi(4), 0, 0) })
+
+        // Output card
+        val (_, outName) = EqEngine.output(this)
+        val card = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(Theme.dpi(20), Theme.dpi(16), Theme.dpi(14), Theme.dpi(16)); background = roundBg(ink.PANEL, 28f) }
+        val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        info.addView(t(outName, 17f, ink.TEXT, Type.semibold))
+        info.addView(t("●  Playing here" + (EqStore.byOutput[EqEngine.output(this).first]?.let { " · preset $it" } ?: ""), 12f, ink.DIM).apply {
+            text = android.text.SpannableString(text).apply { setSpan(android.text.style.ForegroundColorSpan(ink.GREEN), 0, 1, 0) } })
+        card.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+        card.addView(object : View(this) {
+            val pp = Paint(Paint.ANTI_ALIAS_FLAG)
+            init { setLayerType(LAYER_TYPE_SOFTWARE, null) }
+            override fun onDraw(c: Canvas) { pp.color = ink.BLUE; pp.setShadowLayer(Theme.dp(10), 0f, 0f, ink.BLUE); c.drawCircle(width / 2f, height / 2f, width / 2f - Theme.dp(8), pp); pp.clearShadowLayer()
+                Glyphs.draw(c, Glyphs.GEAR, width / 2f, height / 2f, Theme.dp(18), 0xFFFFFFFF.toInt()) }
+        }.apply { contentDescription = "Sound output and Bluetooth"; setOnClickListener { try { startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) } catch (_: Exception) {} } },
+            LinearLayout.LayoutParams(Theme.dpi(58), Theme.dpi(58)))
+        card.setOnClickListener { presetForOutput() }
+        col.addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Theme.dpi(24) })
+        col.addView(t("Tap the card to choose a preset for this output. The button opens Bluetooth.", 12f, ink.DIM).apply { setPadding(Theme.dpi(4), Theme.dpi(6), 0, 0) })
+
+        studio = Studio(faders, knobs, sw, kv, warn)
+        setContentView(root)
+        refreshStudio()
+    }
+
+    private fun presetForOutput() {
+        val (outKey, outName) = EqEngine.output(this)
+        val assigned = EqStore.byOutput[outKey]
+        val s = Sheet(root).title("Preset for $outName", "LIFE.OS switches to it whenever $outName plays.")
+        s.item("Not set", checked = assigned == null) { EqStore.setForOutput(this, outKey, null); build() }
+        EqStore.all().forEach { pr -> s.item(pr.name, checked = assigned == pr.name) { EqStore.setForOutput(this, outKey, pr.name); EqStore.use(this, pr); build() } }
+        s.show()
+    }
+
+    /** Moves a group of bands together, keeping their shape. */
+    private fun setGroup(gi: Int, v: Float, done: Boolean) {
+        val c = EqStore.current; val g = c.gains.copyOf(); val r = groups[gi]
+        val avg = r.map { g[it] }.average().toFloat(); val d = v - avg
+        for (i in r) g[i] = (g[i] + d).coerceIn(-EqMath.RANGE, EqMath.RANGE)
+        EqStore.edit(this, c.copy(name = editedName(), gains = g), done)
+        if (done) fillStudioChips()
+    }
+
+    private fun fillStudioChips() {
+        chips.removeAllViews()
+        val match = EqStore.matching()
+        fun chip(t: String, on: Boolean, long: (() -> Unit)? = null, tap: () -> Unit) = chips.addView(TextView(this).apply {
+            Theme.style(this, if (on) 0xFF1A1A1A.toInt() else StudioInk.TEXT, 13f, Type.medium); text = t; gravity = Gravity.CENTER; setPadding(Theme.dpi(14), 0, Theme.dpi(14), 0)
+            background = roundBg(if (on) StudioInk.GREEN else StudioInk.PANEL, 16f); setOnClickListener { tap() }
+            if (long != null) setOnLongClickListener { long(); true }
+        }, LinearLayout.LayoutParams(-2, Theme.dpi(32)).apply { rightMargin = Theme.dpi(8) })
+        chip("Save", false) { saveSheet() }
+        if (match == null) chip("Custom", true) { saveSheet() }
+        EqStore.custom.forEach { pr -> chip(pr.name, match?.name == pr.name, { customSheet(pr) }) { EqStore.use(this, pr); refreshStudio() } }
+        EqMath.BUILT_IN.forEach { pr -> chip(pr.name, match?.name == pr.name) { EqStore.use(this, pr); refreshStudio() } }
+    }
+
+    private fun refreshStudio() {
+        val st = studio ?: return
+        val c = EqStore.current
+        groups.forEachIndexed { gi, r -> st.faders[gi].value = r.map { c.gains[it] }.average().toFloat() }
+        st.faders[3].value = c.preamp
+        st.knobs["bass"]?.value = c.bass.toFloat(); st.knobs["surround"]?.value = c.surround.toFloat(); st.knobs["master"]?.value = EqStore.volume
+        st.sw.on = EqStore.on; st.sw.invalidate()
+        st.warn.visibility = if (EqStore.volume > 100f) View.VISIBLE else View.GONE
+        st.karaoke.visibility = if (EqStore.vocal != 0) View.VISIBLE else View.GONE
+        fillStudioChips()
+    }
+
     private fun refresh() {
+        if (studio != null) { refreshStudio(); return }
         val c = EqStore.current
         curve.set(c.gains, EqStore.on)
         setSlider("preamp", (c.preamp * 10).roundToInt() + 120)
         setSlider("bass", c.bass); setSlider("surround", c.surround); setSlider("loudness", c.loudness)
         setSlider("balance", EqStore.balance + 100)
+        setSlider("volume", (EqStore.volume * 2).roundToInt())
+        volWarn?.visibility = if (EqStore.volume > 100f) View.VISIBLE else View.GONE
+        karaoke?.visibility = if (EqStore.vocal != 0) View.VISIBLE else View.GONE
         fillChips()
         (col.getChildAt(1) as? TextView)?.text = workingLine()
     }
@@ -228,6 +405,12 @@ class EqualizerActivity : Activity() {
     private fun change(key: String, v: Int, done: Boolean) {
         val c = EqStore.current
         if (key == "balance") { EqStore.setBalance(this, v - 100, done); return }
+        if (key == "volume") {
+            val was = EqStore.volume; EqStore.setVolume(this, v / 2f, done)
+            if (was <= 100f && EqStore.volume > 100f) { sliders["volume"]?.first?.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); Snack.show(root, "Above 100%: louder than your phone's normal maximum") }
+            volWarn?.visibility = if (EqStore.volume > 100f) View.VISIBLE else View.GONE
+            return
+        }
         val n = when (key) {
             "preamp" -> c.copy(name = editedName(), preamp = (v - 120) / 10f)
             "bass" -> c.copy(name = editedName(), bass = v)
@@ -261,6 +444,8 @@ class EqualizerActivity : Activity() {
     }
 
     companion object {
+        const val BOOST_WARNING = "Above 100% is louder than your phone normally allows. It can distort and, at high volume for long, harm your hearing or speakers."
+        const val SING_NOTE = "Vocals only keeps the singer; Music only removes the singer so you can sing. Works on LIFE.OS music (not radio), by separating what's in the centre of the stereo mix, so instruments mixed in the centre may stay with the voice and mono songs won't separate."
         fun open(ctx: Context) { try { ctx.startActivity(Intent(ctx, EqualizerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {} }
     }
 }

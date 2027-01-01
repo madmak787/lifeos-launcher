@@ -1025,6 +1025,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
             "Add websites and shortcuts to home" to "Chrome's Install app and Add to Home screen now work with LIFE.OS, and so do shortcuts from other apps, like chats and contacts",
+            "Sing along" to "Vocals only or Music only (karaoke) with lyrics, volume up to 200%, and a new Studio look for the equalizer",
             "Equalizer" to "Ten bands, preamp, bass, surround, loudness, reverb, balance, 18 presets, your own presets and a preset per output",
             "Recents by person" to "Group recents by day, by person or every call, and filter by SIM",
             "Calls by date" to "Search calls by date (23 dec, yesterday, monday), a Date and a To call back filter, and time between calls in each number's history",

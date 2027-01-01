@@ -77,6 +77,8 @@ class MusicService : Service() {
     }
 
     private var mp: MediaPlayer? = null
+    /** Used instead of [mp] while "Vocals only" or "Music only" is on (it decodes the song so LIFE.OS can split it). */
+    private var pcm: PcmPlayer? = null
     private lateinit var session: MediaSession
     private lateinit var am: AudioManager
     private var focus: AudioFocusRequest? = null
@@ -123,21 +125,30 @@ class MusicService : Service() {
         when (f) {
             AudioManager.AUDIOFOCUS_LOSS -> pause()
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> pause()
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> mp?.setVolume(0.3f, 0.3f)
-            AudioManager.AUDIOFOCUS_GAIN -> mp?.setVolume(1f, 1f)
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> { mp?.setVolume(0.3f, 0.3f); pcm?.setVolume(0.3f, 0.3f) }
+            AudioManager.AUDIOFOCUS_GAIN -> { mp?.setVolume(1f, 1f); pcm?.setVolume(1f, 1f) }
         }
     }
 
     private fun attrs() = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
 
-    private fun start() {
+    private fun start(startAt: Long = 0) {
         val t = Player.current ?: return
-        mp?.release(); mp = null; art = null
+        mp?.release(); mp = null; pcm?.release(); pcm = null; art = null
         Player.preparing = true; Player.playing = false; Player.error = null; Player.publish()
         meta(t); state()
         val f = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(attrs()).setOnAudioFocusChangeListener(focusListener).build()
         focus = f
         if (am.requestAudioFocus(f) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) { Player.preparing = false; Player.publish(); return }
+        val vocal = EqStore.vocal
+        if (vocal != VocalSplit.OFF && !t.live) {
+            val pp = PcmPlayer(this, Uri.parse(t.uri), EqEngine.own(this), attrs(),
+                onReady = { if (pcm != null) { Player.preparing = false; Player.playing = pcm?.isPlaying == true; meta(t); state(); Player.publish() } },
+                onDone = { if (pcm != null) Player.next(this) },
+                onError = { e -> Player.preparing = false; Player.playing = false; Player.error = "Couldn't split ${t.title}: $e"; state(); Player.publish() })
+            pcm = pp; pp.start(startAt, vocal)
+            loadArt(t); return
+        }
         val p = MediaPlayer()
         mp = p
         try {
@@ -146,7 +157,7 @@ class MusicService : Service() {
             EqEngine.own(this).takeIf { it > 0 }?.let { p.audioSessionId = it }
             p.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK)
             p.setDataSource(this, Uri.parse(t.uri))
-            p.setOnPreparedListener { if (mp === it) { it.start(); Player.preparing = false; Player.playing = true; meta(t); state(); Player.publish() } }
+            p.setOnPreparedListener { if (mp === it) { if (startAt > 0) it.seekTo(startAt.toInt()); it.start(); Player.preparing = false; Player.playing = true; meta(t); state(); Player.publish() } }
             p.setOnCompletionListener { if (mp === it && !t.live) Player.next(this) }
             p.setOnErrorListener { mp2, _, _ ->
                 if (mp === mp2) { Player.preparing = false; Player.playing = false; Player.error = "Couldn't play ${t.title}"; state(); Player.publish() }
@@ -154,6 +165,10 @@ class MusicService : Service() {
             }
             p.prepareAsync()
         } catch (e: Exception) { Player.preparing = false; Player.error = "Couldn't play ${t.title}"; Player.publish() }
+        loadArt(t)
+    }
+
+    private fun loadArt(t: Track) {
         t.art?.let { u ->
             if (u.startsWith("https://")) Net.image(this, u, 512) { b -> if (Player.current === t) { art = b; meta(t); updateNotification() } }
             else if (u.startsWith("content://")) Net.io.execute { val b = try { contentResolver.loadThumbnail(Uri.parse(u), android.util.Size(512, 512), null) } catch (e: Exception) { null }
@@ -161,7 +176,22 @@ class MusicService : Service() {
         }
     }
 
+    /**
+     * "Vocals only" / "Music only" changed. With the splitting player running, it switches at once; otherwise the
+     * song restarts from the same point on the splitting player (radio can't be split).
+     */
+    fun vocalChanged() {
+        val v = EqStore.vocal
+        pcm?.let { it.mode = v; return }
+        val t = Player.current ?: return
+        if (v == VocalSplit.OFF || t.live || mp == null) return
+        val at = position(); val wasPlaying = Player.playing
+        start(at)
+        if (!wasPlaying) pcm?.pause()
+    }
+
     private fun resume() {
+        pcm?.let { pp -> focus?.let { am.requestAudioFocus(it) }; pp.play(); Player.playing = true; state(); updateNotification(); Player.publish(); return }
         val p = mp ?: run { if (Player.current != null) { foreground(); start() }; return }
         if (Player.current?.live == true && !Player.playing) { start(); return }   // radio: reconnect to the live point
         focus?.let { am.requestAudioFocus(it) }
@@ -169,23 +199,23 @@ class MusicService : Service() {
     }
 
     private fun pause() {
-        mp?.takeIf { it.isPlaying }?.pause()
+        mp?.takeIf { it.isPlaying }?.pause(); pcm?.pause()
         Player.playing = false; state(); updateNotification(); Player.publish()
     }
 
-    fun seek(ms: Long) { try { mp?.seekTo(ms.toInt()); state() } catch (_: Exception) {} }
-    fun position(): Long = try { mp?.currentPosition?.toLong() ?: 0L } catch (e: Exception) { 0L }
-    fun duration(): Long = try { val d = mp?.duration?.toLong() ?: 0L; if (d > 0) d else Player.current?.durationMs ?: 0L } catch (e: Exception) { 0L }
+    fun seek(ms: Long) { try { pcm?.seek(ms) ?: mp?.seekTo(ms.toInt()); state() } catch (_: Exception) {} }
+    fun position(): Long = try { pcm?.position() ?: mp?.currentPosition?.toLong() ?: 0L } catch (e: Exception) { 0L }
+    fun duration(): Long = try { val d = pcm?.durationMs ?: mp?.duration?.toLong() ?: 0L; if (d > 0) d else Player.current?.durationMs ?: 0L } catch (e: Exception) { 0L }
 
     private fun stopAll() {
-        mp?.release(); mp = null
+        mp?.release(); mp = null; pcm?.release(); pcm = null
         focus?.let { am.abandonAudioFocusRequest(it) }
         Player.playing = false; Player.preparing = false; Player.publish()
         session.isActive = false
         stopForeground(STOP_FOREGROUND_REMOVE); stopSelf()
     }
 
-    override fun onDestroy() { mp?.release(); mp = null; session.release(); if (instance === this) instance = null; Player.playing = false; Player.publish(); super.onDestroy() }
+    override fun onDestroy() { mp?.release(); mp = null; pcm?.release(); pcm = null; session.release(); if (instance === this) instance = null; Player.playing = false; Player.publish(); super.onDestroy() }
 
     private fun meta(t: Track) {
         val b = MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, t.title).putString(MediaMetadata.METADATA_KEY_ARTIST, t.artist)

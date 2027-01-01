@@ -84,6 +84,12 @@ Editing in grid mode:
 - Installed web apps are listed in the app drawer like any app. If you require unlock for an app, its shortcuts ask too.
 - No new permission: this is Android's own home-screen feature.
 
+### Equalizer looks, sing along, volume to 200%, and recents per day (v2.77)
+- **Equalizer looks**: tap **Look** to switch the whole equalizer between **Classic** (curve and every setting) and **Studio** (a soft dark console with glowing Low, Mid, High and All faders, ringed Bass, Surround and Master knobs, and an output card). Your sound stays the same when you switch. More looks can be added.
+- **Volume up to 200%**: **Volume** (Classic) or **Master** (Studio) goes from 0 to 200% in 0.5% steps; 100% is the phone's own level, 200% is twice the amplitude (+6 dB). Passing 100% gives a buzz and a warning, and a limiter stops peaks from crackling. Works on LIFE.OS music and music apps using LIFE.OS as their equalizer.
+- **Sing along**: **Vocals only** keeps the singer, **Music only** removes the singer (karaoke), with the song's lyrics filling in line by line as they're sung. LIFE.OS separates the centre of the stereo mix in real time (no AI model, nothing uploaded), so instruments mixed in the centre can stay with the voice, and mono songs don't separate. On LIFE.OS music, not radio.
+- **Recents by person** now counts each day on its own: "Tauheed (12)" under Today is today's calls only.
+
 ### Equalizer, and recents grouped by person (v2.76)
 **Equalizer** (Music screen, the Snake chip's row, or Settings → Equalizer):
 - A true **ten-band** equalizer (31 Hz to 16 kHz) you drag on a curve, in half-dB steps. Double-tap a point to set it back to 0.
@@ -95,7 +101,7 @@ Editing in grid mode:
 - Needs no special permission.
 
 **Recents** in Life Call:
-- **Group recents** (⋮ menu): **By day** (as before), **By person** (one row per person, newest on top, with the count, missed calls and talk time) or **Every call** (each call with its length). Tap any row for the full history.
+- **Group recents** (⋮ menu): **By day** (as before), **By person** (one row per person each day, newest on top, with that day's count, missed calls and talk time) or **Every call** (each call with its length). Tap any row for the full history.
 - **SIM 1 / SIM 2** chips on dual-SIM phones.
 
 ### Call history by date, and time between calls (v2.74)

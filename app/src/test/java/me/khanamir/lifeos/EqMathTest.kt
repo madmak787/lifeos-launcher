@@ -39,4 +39,12 @@ class EqMathTest {
         assertEquals(EqMath.BUILT_IN.size, EqMath.BUILT_IN.map { it.name }.distinct().size)
         assertTrue(EqMath.BUILT_IN.all { it.gains.size == 10 && it.gains.all { g -> g in -EqMath.RANGE..EqMath.RANGE } && it.builtIn })
     }
+
+    @Test fun volume() {
+        assertEquals(0f, EqMath.volumeDb(100f), 0.001f)
+        assertEquals(6.02f, EqMath.volumeDb(200f), 0.01f)
+        assertEquals(-6.02f, EqMath.volumeDb(50f), 0.01f)
+        assertEquals(0.043f, EqMath.volumeDb(100.5f), 0.001f)   // one 0.5% step is a tiny, smooth change
+        assertEquals(-80f, EqMath.volumeDb(0f), 0.001f)
+    }
 }

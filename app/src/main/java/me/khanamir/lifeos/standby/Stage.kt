@@ -142,7 +142,8 @@ object NowTrack {
         val k = "$t|$a"
         if (k == key) return
         key = k; lines = emptyList()
-        if (t.isBlank() || !Prefs.get(ctx).snakeLyrics || !News.available(ctx)) return
+        // Lyrics load for the snake screen, and for singing along in the equalizer's Vocals only / Music only.
+        if (t.isBlank() || (!Prefs.get(ctx).snakeLyrics && me.khanamir.lifeos.media.EqStore.vocal == 0) || !News.available(ctx)) return
         dur = d
         Net.async({ Lyrics.find(t, a, d, Prefs.get(ctx).lyricsAnyScript) }) { r ->
             if (key != k) return@async
@@ -152,6 +153,8 @@ object NowTrack {
             lines = if (approx && d > 30_000) l.mapIndexed { i, x -> Lyrics.Line((d * (0.07 + 0.86 * i / l.size)).toLong(), x.text) } else if (approx) emptyList() else l
         }
     }
+    /** Reads the song and its lyrics again on the next refresh (after a setting that affects lyrics changed). */
+    fun reload() { key = ""; at = 0L }
     @Volatile var approx = false; private set
     var dur = 0L; private set
     fun duration(): Long = mc?.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.takeIf { it > 0 } ?: if (Player.current != null) Player.duration() else dur
