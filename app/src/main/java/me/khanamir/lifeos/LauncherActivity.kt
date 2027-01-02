@@ -1025,6 +1025,7 @@ class LauncherActivity : Activity(), HomeCallbacks, DragHost {
         val s = Sheet(root).title("What's new in $v", "Everything is in Settings; the setup guide shows the highlights")
         listOf(
             "Add websites and shortcuts to home" to "Chrome's Install app and Add to Home screen now work with LIFE.OS, and so do shortcuts from other apps, like chats and contacts",
+            "Equalizer fix" to "The Studio look no longer crashes when the equalizer opens",
             "Sing along" to "Vocals only or Music only (karaoke) with lyrics, volume up to 200%, and a new Studio look for the equalizer",
             "Equalizer" to "Ten bands, preamp, bass, surround, loudness, reverb, balance, 18 presets, your own presets and a preset per output",
             "Recents by person" to "Group recents by day, by person or every call, and filter by SIM",

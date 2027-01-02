@@ -246,8 +246,6 @@ class EqualizerActivity : Activity() {
         scroll.addView(col); root.addView(scroll, FrameLayout.LayoutParams(-1, -1))
         root.setOnApplyWindowInsetsListener { _, ins -> val b = ins.getInsets(WindowInsets.Type.systemBars()); scroll.setPadding(0, b.top, 0, b.bottom); ins }
         window.setDecorFitsSystemWindows(false)
-        // Always dark: light status and navigation icons, whatever the app theme.
-        window.insetsController?.setSystemBarsAppearance(0, android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
         fun t(s: String, size: Float, c: Int, face: android.graphics.Typeface = Type.regular) = TextView(this).apply { Theme.style(this, c, size, face); text = s }
 
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -317,6 +315,9 @@ class EqualizerActivity : Activity() {
 
         studio = Studio(faders, knobs, sw, kv, warn)
         setContentView(root)
+        // Always dark: light status and navigation icons, whatever the app theme. Only after setContentView: before
+        // it the window has no decor view yet and asking for its insets controller crashes.
+        try { window.decorView.windowInsetsController?.setSystemBarsAppearance(0, android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS) } catch (_: Exception) {}
         refreshStudio()
     }
 
